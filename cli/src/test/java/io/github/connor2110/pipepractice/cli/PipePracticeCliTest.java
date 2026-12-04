@@ -64,6 +64,26 @@ class PipePracticeCliTest {
     }
 
     @Test
+    void printsTheStreak() {
+        // The sample log's nights are 24, 26 and 28 November: no two in a row.
+        assertThat(runOnSamples("recommend", "2026-11-29")).isZero();
+        assertThat(out.toString()).contains("1 night in a row (longest 1).");
+
+        out.getBuffer().setLength(0);
+        assertThat(runOnSamples("recommend", "2026-12-04")).isZero();
+        assertThat(out.toString()).contains("No nights in a row just now (longest 1).");
+    }
+
+    @Test
+    void logsEachTunePlayedInAFixedSet() {
+        assertThat(runOnSamples("log", "2026-12-04", "--add", "set:band-msr", "--not-played", "reel-d")).isZero();
+
+        PlayedItem set = JsonFiles.readLog(log).sessions().getLast().items().getLast();
+        assertThat(set).isEqualTo(new PlayedItem.FixedSetPlayed("band-msr", List.of(
+                new PlayedTune("m24-d", true), new PlayedTune("str-d", true), new PlayedTune("reel-d", false))));
+    }
+
+    @Test
     void suggestsWholeItemsToDropForAShortSession() {
         assertThat(runOnSamples("recommend", "2026-12-04", "-m", "15")).isZero();
 
@@ -80,8 +100,8 @@ class PipePracticeCliTest {
         LoggedSession tonight = written.sessions().getLast();
         assertThat(tonight.sessionPlanId()).contains("A");
         assertThat(tonight.items()).hasSize(4);
-        assertThat(out.toString()).isEqualTo("Logged 4 item(s) for 2026-12-04, Plan A: 3/4s, MSRs and a piobaireachd."
-                + System.lineSeparator());
+        assertThat(out.toString()).isEqualTo("Logged 4 item(s) for 2026-12-04, Plan A: 3/4s, MSRs and a piobaireachd. "
+                + "1 night in a row (longest 1)." + System.lineSeparator());
 
         out.getBuffer().setLength(0);
         assertThat(runOnSamples("recommend", "2026-12-05")).isZero();
@@ -116,6 +136,40 @@ class PipePracticeCliTest {
                 .contains("Target date Thursday 10 December 2026: 6 day(s) after tonight.")
                 .contains("add --with-date-additions")
                 .contains("6/8 marches (3)");
+    }
+
+    @Test
+    void showsTheSessionWithThePipersEdits() {
+        assertThat(runOnSamples("recommend", "2026-12-04", "--replace", "2", "--remove", "4", "--add", "msr")).isZero();
+
+        String printed = out.toString();
+        String edited = printed.substring(printed.indexOf("With your edits:"));
+        assertThat(edited)
+                .contains("  1. 3/4 marches (3)", "  2. MSR", "  3. MSR", "  4. MSR")
+                .doesNotContain("piobaireachd", "  5.");
+    }
+
+    @Test
+    void warnsWhenTheEditsGoOverTonightsLength() {
+        assertThat(runOnSamples("recommend", "2026-12-04", "--add", "piobaireachd", "--add", "piobaireachd")).isZero();
+
+        assertThat(out.toString()).contains("That is 7:00 over tonight's 30:00.");
+    }
+
+    @Test
+    void logsTheEditedSession() {
+        assertThat(runOnSamples("log", "2026-12-04", "--remove", "4", "--add", "set")).isZero();
+
+        LoggedSession tonight = JsonFiles.readLog(log).sessions().getLast();
+        assertThat(tonight.items()).hasSize(4);
+        assertThat(tonight.items().getLast()).isInstanceOf(PlayedItem.FixedSetPlayed.class);
+    }
+
+    @Test
+    void refusesAnItemNumberThatIsNotThere() {
+        assertThat(runOnSamples("recommend", "2026-12-04", "--replace", "9")).isEqualTo(1);
+
+        assertThat(err.toString()).contains("Error: There is no item 9 in tonight's session");
     }
 
     @Test

@@ -4,6 +4,7 @@ import io.github.connor2110.pipepractice.engine.log.PlayedItem;
 import io.github.connor2110.pipepractice.engine.log.PlayedTune;
 import io.github.connor2110.pipepractice.engine.model.FixedSet;
 import io.github.connor2110.pipepractice.engine.model.Format;
+import io.github.connor2110.pipepractice.engine.model.ItemKind;
 import io.github.connor2110.pipepractice.engine.model.Tune;
 import io.github.connor2110.pipepractice.engine.model.TuneType;
 import java.time.Duration;
@@ -21,6 +22,12 @@ public sealed interface PracticeItem {
         return tunes().stream().map(Tune::length).reduce(Duration.ZERO, Duration::plus);
     }
 
+    /**
+     * What kind of item this is, for a replacement or another like it. A fixed set's kind is "any
+     * fixed set", so its replacement is another set.
+     */
+    ItemKind kind();
+
     /** The item as a log entry, with each tune marked played if {@code played} says so. */
     PlayedItem asPlayed(Predicate<Tune> played);
 
@@ -36,6 +43,11 @@ public sealed interface PracticeItem {
         }
 
         @Override
+        public ItemKind kind() {
+            return new ItemKind.OfFormat(format.id());
+        }
+
+        @Override
         public PlayedItem asPlayed(Predicate<Tune> played) {
             return playedTunes(tunes, played);
         }
@@ -48,24 +60,37 @@ public sealed interface PracticeItem {
         }
 
         @Override
+        public ItemKind kind() {
+            return new ItemKind.OfType(type, tunes.size());
+        }
+
+        @Override
         public PlayedItem asPlayed(Predicate<Tune> played) {
             return playedTunes(tunes, played);
         }
     }
 
-    /** A fixed set, with its tunes. It is logged as one thing, and counts only if played in full. */
+    /**
+     * A fixed set, with its tunes. It is a play of the set only if played in full; each tune
+     * played in it is a play of that tune.
+     */
     record FixedSetItem(FixedSet fixedSet, List<Tune> tunes) implements PracticeItem {
         public FixedSetItem {
             tunes = List.copyOf(tunes);
         }
 
         @Override
+        public ItemKind kind() {
+            return new ItemKind.AnyFixedSet();
+        }
+
+        @Override
         public PlayedItem asPlayed(Predicate<Tune> played) {
-            return new PlayedItem.FixedSetPlayed(fixedSet.id(), tunes.stream().allMatch(played));
+            return new PlayedItem.FixedSetPlayed(fixedSet.id(), playedTunes(tunes, played).tunes());
         }
     }
 
-    private static PlayedItem playedTunes(List<Tune> tunes, Predicate<Tune> played) {
+    private static PlayedItem.TunesPlayed playedTunes(List<Tune> tunes, Predicate<Tune> played) {
         return new PlayedItem.TunesPlayed(
                 tunes.stream().map(tune -> new PlayedTune(tune.id(), played.test(tune))).toList());
     }

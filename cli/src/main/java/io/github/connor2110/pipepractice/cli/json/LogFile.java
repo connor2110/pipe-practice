@@ -18,9 +18,9 @@ public record LogFile(List<SessionJson> sessions) {
     public record SessionJson(String date, String plan, List<ItemJson> items) {
     }
 
-    /** Either {@code tunes}, each played or not, or a {@code fixedSet} id with {@code complete}. */
+    /** {@code tunes}, each played or not, with a {@code fixedSet} id when they were a fixed set. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record ItemJson(List<PlayedTuneJson> tunes, String fixedSet, Boolean complete) {
+    public record ItemJson(String fixedSet, List<PlayedTuneJson> tunes) {
     }
 
     public record PlayedTuneJson(String id, boolean played) {
@@ -46,22 +46,23 @@ public record LogFile(List<SessionJson> sessions) {
     }
 
     private static PlayedItem toItem(ItemJson item) {
-        if (item.tunes() != null && item.fixedSet() == null) {
-            return new PlayedItem.TunesPlayed(
-                    item.tunes().stream().map(tune -> new PlayedTune(tune.id(), tune.played())).toList());
+        if (item.tunes() == null) {
+            throw new IllegalArgumentException("A logged item needs its tunes: " + item);
         }
-        if (item.fixedSet() != null && item.tunes() == null) {
-            return new PlayedItem.FixedSetPlayed(item.fixedSet(), Objects.requireNonNullElse(item.complete(), true));
-        }
-        throw new IllegalArgumentException("A logged item needs either tunes or a fixedSet: " + item);
+        List<PlayedTune> tunes = item.tunes().stream().map(tune -> new PlayedTune(tune.id(), tune.played())).toList();
+        return item.fixedSet() == null
+                ? new PlayedItem.TunesPlayed(tunes)
+                : new PlayedItem.FixedSetPlayed(item.fixedSet(), tunes);
     }
 
     private static ItemJson fromItem(PlayedItem item) {
         return switch (item) {
-            case PlayedItem.TunesPlayed tunes -> new ItemJson(
-                    tunes.tunes().stream().map(tune -> new PlayedTuneJson(tune.tuneId(), tune.played())).toList(),
-                    null, null);
-            case PlayedItem.FixedSetPlayed set -> new ItemJson(null, set.fixedSetId(), set.complete());
+            case PlayedItem.TunesPlayed tunes -> new ItemJson(null, toJson(tunes.tunes()));
+            case PlayedItem.FixedSetPlayed set -> new ItemJson(set.fixedSetId(), toJson(set.tunes()));
         };
+    }
+
+    private static List<PlayedTuneJson> toJson(List<PlayedTune> tunes) {
+        return tunes.stream().map(tune -> new PlayedTuneJson(tune.tuneId(), tune.played())).toList();
     }
 }

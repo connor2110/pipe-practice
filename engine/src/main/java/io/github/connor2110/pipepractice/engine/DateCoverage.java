@@ -57,7 +57,9 @@ final class DateCoverage {
         Set<String> fixedSetsTonight = new HashSet<>();
         for (PracticeItem item : tonight.items()) {
             if (item instanceof PracticeItem.FixedSetItem set) {
+                // A set's tunes are played tonight too; the set gives no room for its types.
                 fixedSetsTonight.add(set.fixedSet().id());
+                item.tunes().forEach(tune -> tunesTonight.add(tune.id()));
             } else {
                 item.tunes().forEach(tune -> {
                     tunesTonight.add(tune.id());

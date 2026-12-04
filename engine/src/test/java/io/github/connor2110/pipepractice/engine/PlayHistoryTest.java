@@ -4,6 +4,9 @@ import static io.github.connor2110.pipepractice.engine.Fixtures.TODAY;
 import static io.github.connor2110.pipepractice.engine.Fixtures.log;
 import static io.github.connor2110.pipepractice.engine.Fixtures.played;
 import static io.github.connor2110.pipepractice.engine.Fixtures.session;
+import static io.github.connor2110.pipepractice.engine.Fixtures.set;
+import static io.github.connor2110.pipepractice.engine.Fixtures.skipped;
+import static io.github.connor2110.pipepractice.engine.Fixtures.tune;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.connor2110.pipepractice.engine.log.PlayedItem;
@@ -51,14 +54,26 @@ class PlayHistoryTest {
     }
 
     @Test
-    void aFixedSetCountsAsOneThingAndOnlyWhenPlayedInFull() {
+    void aFixedSetIsAPlayOfTheSetOnlyWhenPlayedInFull() {
         PlayHistory history = PlayHistory.of(log(session(TODAY, null,
-                new PlayedItem.FixedSetPlayed("medley", true),
-                new PlayedItem.FixedSetPlayed("band-msr", false))), TODAY);
+                set("medley", tune("air-1"), tune("jig-1")),
+                set("band-msr", tune("march-1"), skipped("reel-1")))), TODAY);
 
         assertThat(history.fixedSetPlays("medley")).isEqualTo(1);
         assertThat(history.fixedSetPlays("band-msr")).isZero();
         assertThat(history.fixedSetLastPlayed("band-msr")).isEmpty();
+    }
+
+    @Test
+    void eachTunePlayedInAFixedSetGetsAPlayButNoPairing() {
+        PlayHistory history = PlayHistory.of(log(session(TODAY, null,
+                set("band-msr", tune("march-1"), tune("strathspey-1"), skipped("reel-1")))), TODAY);
+
+        assertThat(history.tunePlays("march-1")).isEqualTo(1);
+        assertThat(history.tunePlays("strathspey-1")).isEqualTo(1);
+        assertThat(history.tunePlays("reel-1")).isZero();
+        assertThat(history.tuneLastPlayed("march-1")).contains(TODAY);
+        assertThat(history.pairings("march-1", "strathspey-1")).isZero();
     }
 
     @Test
