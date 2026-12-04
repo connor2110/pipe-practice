@@ -69,6 +69,17 @@ change once Connor has tried it.
 - Answers are short and plain English, matter-of-fact. No preamble.
 - Commit and push only when asked. Use small PRs into `main`, each with a clear
   description.
+- **drone reviews and merges PRs** (set up 4 Dec 2026). It is the Surface's agent for this
+  repo, on the same engine as simpson and snagger (betfair-notifier's SIMPSON.md). It
+  reviews every PR into `main` from connor2110 or Dependabot and squash-merges it once
+  the review approves, CI is green and the branch is up to date with `main`. Nothing is
+  deployed, so it merges at any time. Keep a PR out with draft or the `do-not-merge`
+  label.
+  - The session that opens a PR watches for the review (a comment ending in
+    `<!-- drone-review sha=... verdict=approve|changes -->`).
+  - On `changes`, judge each finding on its merits: fix the genuine ones, with tests. For
+    one that isn't genuine, don't change the code to placate it: reply on the PR with the
+    evidence and `<!-- drone-reply -->`, once per head.
 - Don't invent figures or claims. If a piping rule is unclear, ask Connor, or ask him to
   ask his friend.
 - Never type passwords or enter payment details. Connor does those himself.
