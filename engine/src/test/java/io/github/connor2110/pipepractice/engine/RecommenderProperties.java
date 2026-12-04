@@ -45,9 +45,10 @@ class RecommenderProperties {
         return Generators.scenarios(6);
     }
 
+    /** An empty log and no fixed sets: every play is one the engine chose. */
     @Provide
     Arbitrary<Scenario> freshScenarios() {
-        return Generators.scenarios(6).map(s -> new Scenario(s.repertoire(), s.plans(), s.settings(), PracticeLog.EMPTY));
+        return Generators.scenariosWithoutFixedSets(6);
     }
 
     @Provide
@@ -64,7 +65,9 @@ class RecommenderProperties {
     // another of the same type while no play has yet dropped out of the 4-week window, and never
     // more than two after that (PLAN.md section 9). Lengths don't come into it. A type is checked
     // only on nights that play it (Connor, 5 Dec 2026): on a night without it, old plays can still
-    // drop out unevenly, and nothing can make up for that until the type is next played.
+    // drop out unevenly, and nothing can make up for that until the type is next played. This is
+    // about the plays the engine chooses: a fixed set always plays the same tunes and can put them
+    // ahead, so no fixed set is played here.
     @Property(tries = 300)
     void followingEveryRecommendationNoTuneFallsBehind(
             @ForAll("freshScenarios") Scenario scenario, @ForAll @IntRange(min = 1, max = 70) int days) {
@@ -112,9 +115,11 @@ class RecommenderProperties {
     void theTuneFurthestBehindIsInTheNextRecommendationThatUsesItsType(@ForAll("scenarios") Scenario scenario) {
         Recommendation recommendation = recommender.recommend(scenario.request());
 
-        Map<TuneType, List<Tune>> tonightByType = soloTunes(recommendation.session()).stream()
-                .collect(Collectors.groupingBy(Tune::type));
-        tonightByType.forEach((type, tonight) -> {
+        // The types the engine picked tunes for; a fixed set's tunes are in the session too.
+        List<Tune> all = recommendation.session().items().stream().flatMap(item -> item.tunes().stream()).toList();
+        Set<TuneType> typesPicked = soloTunes(recommendation.session()).stream().map(Tune::type).collect(Collectors.toSet());
+        typesPicked.forEach(type -> {
+            List<Tune> tonight = all.stream().filter(tune -> tune.type() == type).toList();
             Function<Tune, Integer> plays = tune -> LogCounts.plays(scenario.log(), tune.id(), TODAY);
             List<Tune> inRotation = scenario.repertoire().inRotation(type);
             int fewest = inRotation.stream().map(plays).min(Integer::compare).orElseThrow();
@@ -255,10 +260,13 @@ class RecommenderProperties {
         Recommendation recommendation = recommender.recommend(scenario.request(Duration.ofMinutes(minutes)));
 
         for (Session session : List.of(recommendation.session(), recommendation.sessionIfAccepted())) {
-            List<Tune> tunes = soloTunes(session);
-            for (Tune tune : tunes) {
-                if (tunes.stream().filter(tune::equals).count() > 1) {
-                    assertThat(tunes).containsAll(scenario.repertoire().inRotation(tune.type()));
+            // Repeats are among the tunes the engine picked; a fixed set's tunes are in the
+            // session too, so they count as already in it.
+            List<Tune> picked = soloTunes(session);
+            List<Tune> all = session.items().stream().flatMap(item -> item.tunes().stream()).toList();
+            for (Tune tune : picked) {
+                if (picked.stream().filter(tune::equals).count() > 1) {
+                    assertThat(all).containsAll(scenario.repertoire().inRotation(tune.type()));
                 }
             }
         }
@@ -277,6 +285,38 @@ class RecommenderProperties {
                     int available = scenario.repertoire().inRotation(type).size();
                     assertThat(ofType.stream().distinct().count()).isEqualTo(Math.min(ofType.size(), available));
                 }));
+    }
+
+    // When dropping items to fit, a protected kind (MSR, piobaireachd, fixed set) the plan has is
+    // never dropped entirely while anything else could go instead, and its extras go before
+    // anything else.
+    @Property
+    void dropsKeepTheProtectedKindsUntilNothingElseIsLeft(
+            @ForAll("scenarios") Scenario scenario, @ForAll @IntRange(min = 1, max = 60) int minutes) {
+        Recommendation recommendation = recommender.recommend(scenario.request(Duration.ofMinutes(minutes)));
+        Assume.that(recommendation.lengthSuggestion().isPresent()
+                && recommendation.lengthSuggestion().get().changes().stream().allMatch(c -> c.difference() < 0));
+        Map<Optional<ProtectedKindsFitter.Protected>, Long> planned = byProtectedKind(recommendation.session());
+        Map<Optional<ProtectedKindsFitter.Protected>, Long> kept = byProtectedKind(recommendation.sessionIfAccepted());
+        boolean extrasKept = kept.entrySet().stream().anyMatch(e -> e.getKey().isPresent() && e.getValue() > 1);
+        long othersPlanned = planned.getOrDefault(Optional.empty(), 0L);
+        long othersKept = kept.getOrDefault(Optional.empty(), 0L);
+
+        if (othersKept < othersPlanned) {
+            assertThat(extrasKept).as("an other item went while a protected kind still had extras").isFalse();
+        }
+        for (var kind : planned.keySet()) {
+            if (kind.isPresent() && !kept.containsKey(kind)) {
+                assertThat(othersKept).as("%s went while other items were left", kind.get()).isZero();
+                assertThat(extrasKept).as("%s went while extras were left", kind.get()).isFalse();
+            }
+        }
+    }
+
+    private static Map<Optional<ProtectedKindsFitter.Protected>, Long> byProtectedKind(Session session) {
+        return session.items().stream()
+                .collect(Collectors.groupingBy(item -> ProtectedKindsFitter.protectedKind(item.kind()),
+                        Collectors.counting()));
     }
 
     // ---- Helpers ----

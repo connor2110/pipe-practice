@@ -70,7 +70,10 @@ public sealed interface PracticeItem {
         }
     }
 
-    /** A fixed set, with its tunes. It is logged as one thing, and counts only if played in full. */
+    /**
+     * A fixed set, with its tunes. It is a play of the set only if played in full; each tune
+     * played in it is a play of that tune.
+     */
     record FixedSetItem(FixedSet fixedSet, List<Tune> tunes) implements PracticeItem {
         public FixedSetItem {
             tunes = List.copyOf(tunes);
@@ -83,11 +86,11 @@ public sealed interface PracticeItem {
 
         @Override
         public PlayedItem asPlayed(Predicate<Tune> played) {
-            return new PlayedItem.FixedSetPlayed(fixedSet.id(), tunes.stream().allMatch(played));
+            return new PlayedItem.FixedSetPlayed(fixedSet.id(), playedTunes(tunes, played).tunes());
         }
     }
 
-    private static PlayedItem playedTunes(List<Tune> tunes, Predicate<Tune> played) {
+    private static PlayedItem.TunesPlayed playedTunes(List<Tune> tunes, Predicate<Tune> played) {
         return new PlayedItem.TunesPlayed(
                 tunes.stream().map(tune -> new PlayedTune(tune.id(), played.test(tune))).toList());
     }

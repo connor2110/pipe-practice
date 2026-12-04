@@ -5,6 +5,7 @@ import io.github.connor2110.pipepractice.engine.LengthSuggestion;
 import io.github.connor2110.pipepractice.engine.PracticeItem;
 import io.github.connor2110.pipepractice.engine.Recommendation;
 import io.github.connor2110.pipepractice.engine.Session;
+import io.github.connor2110.pipepractice.engine.Streaks;
 import io.github.connor2110.pipepractice.engine.model.FixedSet;
 import io.github.connor2110.pipepractice.engine.model.ItemKind;
 import io.github.connor2110.pipepractice.engine.model.Repertoire;
@@ -31,11 +32,12 @@ final class SessionPrinter {
         this.repertoire = repertoire;
     }
 
-    static String print(Recommendation recommendation, Optional<Session> edited, Repertoire repertoire, LocalDate date,
-            Duration length) {
+    static String print(Recommendation recommendation, Optional<Session> edited, Streaks streaks, Repertoire repertoire,
+            LocalDate date, Duration length) {
         SessionPrinter printer = new SessionPrinter(repertoire);
         printer.line("%s for %s, %s available".formatted(
                 recommendation.plan().name(), DAY.format(date), Lengths.format(length)));
+        printer.line(streakLine(streaks));
         printer.line("");
         printer.session(recommendation.session());
         recommendation.lengthSuggestion().ifPresent(printer::lengthSuggestion);
@@ -46,6 +48,16 @@ final class SessionPrinter {
         recommendation.dateReport().ifPresent(printer::dateReport);
         edited.ifPresent(session -> printer.edited(session, length));
         return printer.text.toString();
+    }
+
+    /** "12 nights in a row (longest 20)." */
+    static String streakLine(Streaks streaks) {
+        if (streaks.longest() == 0) {
+            return "No nights played yet.";
+        }
+        String current = streaks.current() == 0 ? "No nights in a row just now"
+                : streaks.current() == 1 ? "1 night in a row" : streaks.current() + " nights in a row";
+        return "%s (longest %d).".formatted(current, streaks.longest());
     }
 
     private void edited(Session session, Duration length) {

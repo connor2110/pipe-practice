@@ -10,6 +10,9 @@ import static io.github.connor2110.pipepractice.engine.Fixtures.played;
 import static io.github.connor2110.pipepractice.engine.Fixtures.repertoire;
 import static io.github.connor2110.pipepractice.engine.Fixtures.request;
 import static io.github.connor2110.pipepractice.engine.Fixtures.session;
+import static io.github.connor2110.pipepractice.engine.Fixtures.set;
+import static io.github.connor2110.pipepractice.engine.Fixtures.skipped;
+import static io.github.connor2110.pipepractice.engine.Fixtures.tune;
 import static io.github.connor2110.pipepractice.engine.Fixtures.tunes;
 import static io.github.connor2110.pipepractice.engine.Fixtures.usual;
 import static io.github.connor2110.pipepractice.engine.model.TuneType.MARCH_2_4;
@@ -20,7 +23,6 @@ import static io.github.connor2110.pipepractice.engine.model.TuneType.STRATHSPEY
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.connor2110.pipepractice.engine.log.LoggedSession;
-import io.github.connor2110.pipepractice.engine.log.PlayedItem;
 import io.github.connor2110.pipepractice.engine.log.PracticeLog;
 import io.github.connor2110.pipepractice.engine.model.Block;
 import io.github.connor2110.pipepractice.engine.model.FixedSet;
@@ -187,8 +189,8 @@ class RecommenderTest {
         @Test
         void anyFixedSetPicksTheMostBehindAndAPartlyPlayedSetStaysBehind() {
             PracticeLog log = log(session(TODAY.minusDays(1), null,
-                    new PlayedItem.FixedSetPlayed("medley-1", true),
-                    new PlayedItem.FixedSetPlayed("medley-2", false)));
+                    set("medley-1", tune("reel-1"), tune("reel-2")),
+                    set("medley-2", skipped("reel-1"))));
 
             Recommendation recommendation = recommender.recommend(
                     request(repertoire, plan("A", 1, new Block(new ItemKind.AnyFixedSet(), 1)), log));
@@ -199,15 +201,26 @@ class RecommenderTest {
         }
 
         @Test
-        void playingAFixedSetDoesNotCountForItsTunes() {
+        void playingAFixedSetCountsAsAPlayOfEachOfItsTunes() {
             PracticeLog log = log(
-                    session(TODAY.minusDays(2), null, new PlayedItem.FixedSetPlayed("medley-2", true)),
+                    session(TODAY.minusDays(3), null, set("medley-2", tune("reel-1"))),
+                    session(TODAY.minusDays(2), null, set("medley-2", tune("reel-1"))),
                     session(TODAY.minusDays(1), null, played("reel-2")));
 
             Recommendation recommendation = recommender.recommend(
                     request(repertoire, plan("A", 1, group(REEL, 1, 1)), log));
 
-            assertThat(ids(recommendation.session())).containsExactly("reel-1");
+            // reel-1 has two plays, both in the set; reel-2 has one.
+            assertThat(ids(recommendation.session())).containsExactly("reel-2");
+        }
+
+        @Test
+        void aSetPickedTonightCountsItsTunesForTheRestOfTheSession() {
+            Recommendation recommendation = recommender.recommend(request(repertoire,
+                    plan("A", 1, new Block(new ItemKind.NamedFixedSet("medley-2"), 1), group(REEL, 1, 1)),
+                    PracticeLog.EMPTY));
+
+            assertThat(ids(recommendation.session())).containsExactly("reel-1", "reel-2");
         }
 
         @Test

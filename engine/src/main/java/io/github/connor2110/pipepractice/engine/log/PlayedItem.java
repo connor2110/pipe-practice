@@ -24,12 +24,26 @@ public sealed interface PlayedItem {
     }
 
     /**
-     * A fixed set. It counts as one play of the set only if played in full; a partly played set
-     * isn't a play and comes round again. It never counts as a play of its tunes.
+     * A fixed set, with each of its tunes marked played or not. It counts as a play of the set
+     * only if played in full; a partly played set isn't a play of the set and comes round again.
+     * Every tune played in it counts as a play of that tune, but tunes in a set are never counted
+     * as paired with each other.
      */
-    record FixedSetPlayed(String fixedSetId, boolean complete) implements PlayedItem {
+    record FixedSetPlayed(String fixedSetId, List<PlayedTune> tunes) implements PlayedItem {
         public FixedSetPlayed {
             Checks.requireText(fixedSetId, "A played fixed set needs a fixed set id");
+            Checks.requireNotEmpty(tunes, "Played fixed set " + fixedSetId + " needs its tunes");
+            tunes = List.copyOf(tunes);
+        }
+
+        /** Played in full: every tune in it was played. */
+        public boolean complete() {
+            return tunes.stream().allMatch(PlayedTune::played);
+        }
+
+        /** The ids of the tunes actually played, in order. */
+        public List<String> playedTuneIds() {
+            return tunes.stream().filter(PlayedTune::played).map(PlayedTune::tuneId).toList();
         }
     }
 }

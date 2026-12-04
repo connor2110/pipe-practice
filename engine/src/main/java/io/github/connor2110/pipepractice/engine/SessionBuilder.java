@@ -44,21 +44,36 @@ final class SessionBuilder {
      * counts starts afresh from the log, so the result never depends on an earlier build.
      */
     Session build(List<Integer> counts) {
+        Built built = fill(counts);
+        return new Session(built.items().stream().flatMap(List::stream).toList(), built.notices());
+    }
+
+    /** The same session, as the items of each block in block order (for a {@link LengthFitter}). */
+    List<List<PracticeItem>> buildByBlock(List<Integer> counts) {
+        return fill(counts).items();
+    }
+
+    private record Built(List<List<PracticeItem>> items, List<String> notices) {
+    }
+
+    private Built fill(List<Integer> counts) {
         Draft draft = new Draft(PlayHistory.of(log, date));
-        List<PracticeItem> items = new ArrayList<>();
+        List<List<PracticeItem>> items = new ArrayList<>();
         Set<String> notices = new LinkedHashSet<>();
         for (int i = 0; i < blocks.size(); i++) {
             ItemKind kind = blocks.get(i).kind();
+            List<PracticeItem> blockItems = new ArrayList<>();
             for (int n = 0; n < counts.get(i); n++) {
                 Optional<PracticeItem> item = draft.fill(kind);
                 if (item.isPresent()) {
-                    items.add(item.get());
+                    blockItems.add(item.get());
                 } else {
                     notices.add(whyUnfilled(kind));
                 }
             }
+            items.add(List.copyOf(blockItems));
         }
-        return new Session(items, List.copyOf(notices));
+        return new Built(List.copyOf(items), List.copyOf(notices));
     }
 
     /**
@@ -110,16 +125,24 @@ final class SessionBuilder {
         /** Counts an item already in tonight's session as played. */
         void count(PracticeItem item) {
             if (item instanceof PracticeItem.FixedSetItem set) {
-                fixedSetsTonight.merge(set.fixedSet().id(), 1, Integer::sum);
-                history.addFixedSetPlay(date, set.fixedSet().id());
+                countFixedSet(set.fixedSet());
                 return;
             }
-            List<String> ids = item.tunes().stream().map(Tune::id).toList();
-            ids.forEach(id -> {
-                tunesTonight.merge(id, 1, Integer::sum);
-                history.addTunePlay(date, id);
-            });
-            history.addPairings(date, ids);
+            item.tunes().forEach(this::countTune);
+            history.addPairings(date, item.tunes().stream().map(Tune::id).toList());
+        }
+
+        /** One more play tonight of this tune. */
+        private void countTune(Tune tune) {
+            tunesTonight.merge(tune.id(), 1, Integer::sum);
+            history.addTunePlay(date, tune.id());
+        }
+
+        /** A fixed set played tonight: a play of the set, and of each of its tunes (never a pairing). */
+        private void countFixedSet(FixedSet set) {
+            fixedSetsTonight.merge(set.id(), 1, Integer::sum);
+            history.addFixedSetPlay(date, set.id());
+            repertoire.tunesOf(set).forEach(this::countTune);
         }
 
         /** The next item of this kind, or empty if nothing in rotation can fill it. */
@@ -148,8 +171,7 @@ final class SessionBuilder {
                 Tune tune = repertoire.inRotation(type).stream().min(tuneOrder(chosen)).orElseThrow();
                 chosen.add(tune);
                 // From now on it counts as played, for the rest of this item and of the session.
-                tunesTonight.merge(tune.id(), 1, Integer::sum);
-                history.addTunePlay(date, tune.id());
+                countTune(tune);
             }
             history.addPairings(date, chosen.stream().map(Tune::id).toList());
             return Optional.of(chosen);
@@ -198,10 +220,7 @@ final class SessionBuilder {
                     .thenComparing(set -> history.fixedSetLastPlayed(set.id()).orElse(LocalDate.MIN))
                     .thenComparingInt(set -> repertoire.fixedSets().indexOf(set));
             Optional<FixedSet> best = candidates.stream().min(order);
-            best.ifPresent(set -> {
-                fixedSetsTonight.merge(set.id(), 1, Integer::sum);
-                history.addFixedSetPlay(date, set.id());
-            });
+            best.ifPresent(this::countFixedSet);
             return best.map(set -> new PracticeItem.FixedSetItem(set, repertoire.tunesOf(set)));
         }
 
