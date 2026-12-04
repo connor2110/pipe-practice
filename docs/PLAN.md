@@ -175,7 +175,9 @@ The engine fills the chosen length by picking items, keeping these even in this 
      later item in the plan. An item's need is how many plays (last 4 weeks) its tunes
      are short of the most-played tune of their type in rotation, added up (a fixed set:
      its own plays, against the most-played set). Stop as soon as the session fits.
-     Adding mirrors it in reverse.
+     Adding mirrors it, in rounds: each round adds at most one more of each block, the
+     other items first, then the protected kinds, the item that most needs a play first
+     (ties to the earlier block); rounds go on until nothing more fits.
    - The piper confirms or changes the suggestion; nothing is applied unasked.
 5. **A block with nothing to play** (its type has no tunes in rotation) is left out of
    that night's session, and the output names it. It is never silently dropped.
@@ -215,7 +217,8 @@ is behind against the other sets in the same way.
 - If every recommendation is followed, no tune in rotation is more than one play behind
   another of the same type while no play has yet dropped out of the 4-week window, and
   never more than two after that. Lengths don't come into it. A type is checked on the
-  nights that play it.
+  nights that play it. This covers the plays the engine chooses: a fixed set always plays
+  the same tunes, so it can put them ahead.
 - A play older than 4 weeks never changes which tune is furthest behind, except as the
   "longest since last played" tie-break.
 - After off-plan sessions, the tune furthest behind in a type is in the next
@@ -421,8 +424,12 @@ anything above that disagrees):
 - **A block with nothing to play** is left out of that night's session and named.
 - **Drop and add order:** protected kinds (MSRs, piobaireachd, fixed sets), extras first,
   then the other items, then the last protected ones; within a step the item whose tunes
-  least need a play, ties to the later item; adding mirrors it. See §5 rule 4. The
-  measure of need, and "Behind", were settled with Connor in the build session.
+  least need a play, ties to the later item; adding mirrors it. See §5 rule 4. Settled
+  with Connor in the build session: the measure of need and of "Behind", and that adding
+  goes in rounds (read literally, it filled a long night with sets of 3/4s first).
+- **Property 1 covers the plays the engine chooses** (Connor, build session). Now that a
+  fixed set's plays count for its tunes, a set played often puts its tunes ahead; the
+  engine catches the others up wherever the plan gives it a slot.
 - **The name:** Birl. The repository and folder stay `pipe-practice`. The intended
   domain is `birlpractice.com`, which Connor registers himself. Not yet checked: whether
   another product or trademark already uses the name.
