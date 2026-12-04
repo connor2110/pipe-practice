@@ -115,8 +115,12 @@ final class Generators {
             kinds.add(tune.list().ofMinSize(1).ofMaxSize(3).map(PlayedItem.TunesPlayed::new));
         }
         if (!repertoire.fixedSets().isEmpty()) {
-            kinds.add(Combinators.combine(Arbitraries.of(repertoire.fixedSets()).map(FixedSet::id), mostlyTrue())
-                    .as(PlayedItem.FixedSetPlayed::new));
+            // A set's own tunes, each played or not (a partly played set).
+            kinds.add(Arbitraries.of(repertoire.fixedSets()).flatMap(set -> mostlyTrue()
+                    .list().ofSize(set.tuneIds().size())
+                    .map(played -> new PlayedItem.FixedSetPlayed(set.id(), IntStream.range(0, played.size())
+                            .mapToObj(i -> new PlayedTune(set.tuneIds().get(i), played.get(i)))
+                            .toList()))));
         }
         if (kinds.isEmpty()) {
             return Arbitraries.just(List.of());
@@ -130,6 +134,15 @@ final class Generators {
                 Combinators.combine(logs(repertoire, plans, Fixtures.TODAY), Arbitraries.integers().between(10, 60))
                         .as((log, minutes) -> new Scenario(repertoire, plans,
                                 Settings.usualLength(Duration.ofMinutes(minutes)), log))));
+    }
+
+    /** As {@link #scenarios}, but with no fixed sets, so every play is one the engine chose. */
+    static Arbitrary<Scenario> scenariosWithoutFixedSets(int maxPerType) {
+        return repertoires(maxPerType)
+                .map(repertoire -> new Repertoire(repertoire.tunes(), repertoire.formats(), List.of()))
+                .flatMap(repertoire -> plans(repertoire).flatMap(plans ->
+                        Arbitraries.integers().between(10, 60).map(minutes -> new Scenario(repertoire, plans,
+                                Settings.usualLength(Duration.ofMinutes(minutes)), PracticeLog.EMPTY))));
     }
 
     private static Arbitrary<Boolean> mostlyTrue() {

@@ -75,6 +75,19 @@ final class Fixtures {
         return new PlayedItem.TunesPlayed(Arrays.stream(tuneIds).map(id -> new PlayedTune(id, true)).toList());
     }
 
+    /** A fixed set as logged, tune by tune: see {@link #tune} and {@link #skipped}. */
+    static PlayedItem set(String fixedSetId, PlayedTune... tunes) {
+        return new PlayedItem.FixedSetPlayed(fixedSetId, List.of(tunes));
+    }
+
+    static PlayedTune tune(String tuneId) {
+        return new PlayedTune(tuneId, true);
+    }
+
+    static PlayedTune skipped(String tuneId) {
+        return new PlayedTune(tuneId, false);
+    }
+
     static PracticeLog log(LoggedSession... sessions) {
         return new PracticeLog(List.of(sessions));
     }

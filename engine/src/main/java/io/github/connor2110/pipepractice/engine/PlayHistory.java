@@ -52,9 +52,13 @@ final class PlayHistory {
                 played.forEach(id -> addTunePlay(day, id));
                 addPairings(day, played);
             }
-            // A partly played fixed set isn't a play of the set, and never a play of its tunes.
-            case PlayedItem.FixedSetPlayed set when set.complete() -> addFixedSetPlay(day, set.fixedSetId());
-            case PlayedItem.FixedSetPlayed _ -> {
+            case PlayedItem.FixedSetPlayed set -> {
+                // Each tune played in it is a play of that tune (never a pairing); the set itself
+                // only counts when played in full.
+                set.playedTuneIds().forEach(id -> addTunePlay(day, id));
+                if (set.complete()) {
+                    addFixedSetPlay(day, set.fixedSetId());
+                }
             }
         }
     }
