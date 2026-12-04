@@ -1,0 +1,9 @@
+**/build
+**/.gradle
+**/node_modules
+.git
+.idea
+.env
+.env.*
+!.env.example
+my-*.json
