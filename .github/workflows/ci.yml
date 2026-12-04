@@ -24,3 +24,20 @@ jobs:
 
       - name: Build and test
         run: ./gradlew build
+
+  # The API's container image builds, and the stack starts and answers.
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build the image and start the stack
+        env:
+          DB_PASSWORD: ci-only-throwaway
+        run: |
+          docker compose up -d --build --wait
+          curl --fail --retry 20 --retry-delay 3 --retry-all-errors http://localhost:8080/tune-types
+
+      - name: Show the API's log if it failed
+        if: failure()
+        run: docker compose logs api

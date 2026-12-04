@@ -1,5 +1,7 @@
-# The database for running the API locally: docker compose up -d
-# The password comes from .env (copy .env.example), which git ignores.
+# Birl locally: the database and the API.
+#   cp .env.example .env    (then choose a password in it; git ignores .env)
+#   docker compose up -d --build
+# The API is then on http://localhost:8080 (its docs at /docs).
 services:
   db:
     image: postgres:18
@@ -11,6 +13,23 @@ services:
       - "127.0.0.1:5432:5432"
     volumes:
       - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pipe_practice -d pipe_practice"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: .
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/pipe_practice
+      DB_USER: pipe_practice
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
 
 volumes:
   db-data:
