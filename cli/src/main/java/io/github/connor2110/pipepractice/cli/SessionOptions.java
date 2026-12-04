@@ -2,6 +2,7 @@ package io.github.connor2110.pipepractice.cli;
 
 import io.github.connor2110.pipepractice.cli.json.JsonFiles;
 import io.github.connor2110.pipepractice.cli.json.PracticeSetup;
+import io.github.connor2110.pipepractice.engine.Recommendation;
 import io.github.connor2110.pipepractice.engine.RecommendationRequest;
 import io.github.connor2110.pipepractice.engine.Recommender;
 import io.github.connor2110.pipepractice.engine.log.PracticeLog;
@@ -35,14 +36,16 @@ final class SessionOptions {
             description = "Use this session plan instead of the next one in the rotation.")
     String planId;
 
-    /** Reads the files and works out tonight's recommendation. */
-    Tonight recommend() {
+    /** Reads the files, works out tonight's recommendation and makes the piper's edits to it. */
+    Tonight recommend(EditOptions edits) {
         PracticeSetup setup = JsonFiles.readSetup(repertoire);
         PracticeLog practiceLog = JsonFiles.readLog(log);
         LocalDate tonight = date != null ? date : LocalDate.now();
         Duration length = minutes != null ? Duration.ofMinutes(minutes) : setup.settings().usualLength();
         RecommendationRequest request = new RecommendationRequest(setup.repertoire(), setup.plans(), setup.settings(),
                 practiceLog, tonight, length, Optional.ofNullable(planId));
-        return new Tonight(setup, request, new Recommender().recommend(request));
+        Recommender recommender = new Recommender();
+        Recommendation recommendation = recommender.recommend(request);
+        return new Tonight(setup, request, recommendation, edits.apply(recommender, request, recommendation));
     }
 }

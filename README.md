@@ -55,9 +55,17 @@ cli/build/install/pipe-practice/bin/pipe-practice log       -r samples/repertoir
 
 - `recommend` prints tonight's session: the next plan in the rotation, at your usual length unless
   `-m` gives another.
-- `log` adds that same session to the log as played. The engine is deterministic, so it
-  recomputes exactly what `recommend` printed. Options:
-  - `--accept-length-change` logs the version with the suggested drops or additions.
+- Both commands take edits to tonight's session, numbered as `recommend` prints them:
+  - `--accept-length-change` takes the suggested drops or additions.
+  - `--replace 2` swaps item 2 for a suggested replacement of the same kind, avoiding its tunes.
+  - `--remove 4` drops item 4.
+  - `--add msr`, `--add "3/4 march x3"`, `--add piobaireachd`, `--add set` or
+    `--add set:medley-1` adds an item, with its tunes filled in by the same rules.
+
+  `recommend` prints the edited session under the recommendation, with a warning if it goes
+  over tonight's length.
+- `log` adds tonight's session, with the same edits, to the log as played. The engine is
+  deterministic, so it recomputes exactly what `recommend` printed. Also:
   - `--with-date-additions` also logs the items offered for a target date.
   - `--not-played reel-a,jig-b` marks tunes you didn't play, for a partial run.
 - `-p B` uses plan B tonight instead of the next one; the rotation carries on from B.

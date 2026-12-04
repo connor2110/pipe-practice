@@ -119,6 +119,40 @@ class PipePracticeCliTest {
     }
 
     @Test
+    void showsTheSessionWithThePipersEdits() {
+        assertThat(runOnSamples("recommend", "2026-12-04", "--replace", "2", "--remove", "4", "--add", "msr")).isZero();
+
+        String printed = out.toString();
+        String edited = printed.substring(printed.indexOf("With your edits:"));
+        assertThat(edited)
+                .contains("  1. 3/4 marches (3)", "  2. MSR", "  3. MSR", "  4. MSR")
+                .doesNotContain("piobaireachd", "  5.");
+    }
+
+    @Test
+    void warnsWhenTheEditsGoOverTonightsLength() {
+        assertThat(runOnSamples("recommend", "2026-12-04", "--add", "piobaireachd", "--add", "piobaireachd")).isZero();
+
+        assertThat(out.toString()).contains("That is 7:00 over tonight's 30:00.");
+    }
+
+    @Test
+    void logsTheEditedSession() {
+        assertThat(runOnSamples("log", "2026-12-04", "--remove", "4", "--add", "set")).isZero();
+
+        LoggedSession tonight = JsonFiles.readLog(log).sessions().getLast();
+        assertThat(tonight.items()).hasSize(4);
+        assertThat(tonight.items().getLast()).isInstanceOf(PlayedItem.FixedSetPlayed.class);
+    }
+
+    @Test
+    void refusesAnItemNumberThatIsNotThere() {
+        assertThat(runOnSamples("recommend", "2026-12-04", "--replace", "9")).isEqualTo(1);
+
+        assertThat(err.toString()).contains("Error: There is no item 9 in tonight's session");
+    }
+
+    @Test
     void explainsBadInputInOneLine() {
         assertThat(runOnSamples("recommend", "2026-11-01")).isEqualTo(1);
 

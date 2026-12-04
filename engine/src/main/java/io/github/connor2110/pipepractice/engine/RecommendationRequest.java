@@ -80,16 +80,19 @@ public record RecommendationRequest(
 
     private static void requireKnownReferences(SessionPlan plan, Repertoire repertoire) {
         for (Block block : plan.blocks()) {
-            switch (block.kind()) {
-                case ItemKind.OfFormat(String formatId) when repertoire.format(formatId).isEmpty() ->
-                        throw new IllegalArgumentException(
-                                "Session plan " + plan.id() + " uses an unknown format: " + formatId);
-                case ItemKind.NamedFixedSet(String setId) when repertoire.fixedSet(setId).isEmpty() ->
-                        throw new IllegalArgumentException(
-                                "Session plan " + plan.id() + " uses an unknown fixed set: " + setId);
-                default -> {
-                    // Groups and "any fixed set" refer to nothing by id.
-                }
+            requireKnown(block.kind(), repertoire, "Session plan " + plan.id() + " uses");
+        }
+    }
+
+    /** Fails if the kind names a format or fixed set the repertoire doesn't have. */
+    static void requireKnown(ItemKind kind, Repertoire repertoire, String messageStart) {
+        switch (kind) {
+            case ItemKind.OfFormat(String formatId) when repertoire.format(formatId).isEmpty() ->
+                    throw new IllegalArgumentException(messageStart + " an unknown format: " + formatId);
+            case ItemKind.NamedFixedSet(String setId) when repertoire.fixedSet(setId).isEmpty() ->
+                    throw new IllegalArgumentException(messageStart + " an unknown fixed set: " + setId);
+            default -> {
+                // Groups and "any fixed set" refer to nothing by id.
             }
         }
     }
