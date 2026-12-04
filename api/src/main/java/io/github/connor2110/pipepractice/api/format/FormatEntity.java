@@ -1,0 +1,69 @@
+package io.github.connor2110.pipepractice.api.format;
+
+import io.github.connor2110.pipepractice.engine.model.Format;
+import io.github.connor2110.pipepractice.engine.model.TuneType;
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OrderColumn;
+import jakarta.persistence.Table;
+import java.util.ArrayList;
+import java.util.List;
+
+/** One of the piper's own formats: a name and the tune type of each slot, in order. */
+@Entity
+@Table(name = "format")
+public class FormatEntity {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false)
+    private String name;
+
+    @ElementCollection
+    @CollectionTable(name = "format_slot", joinColumns = @JoinColumn(name = "format_id"))
+    @OrderColumn(name = "position")
+    @Enumerated(EnumType.STRING)
+    @Column(name = "type", nullable = false)
+    private List<TuneType> slots = new ArrayList<>();
+
+    /** For JPA. */
+    protected FormatEntity() {
+    }
+
+    public FormatEntity(String name, List<TuneType> slots) {
+        update(name, slots);
+    }
+
+    public final void update(String name, List<TuneType> slots) {
+        this.name = name;
+        this.slots.clear();
+        this.slots.addAll(slots);
+    }
+
+    /** The engine's format. Its id is this row's id as text; built-in ids are words, so they never clash. */
+    public Format toEngine() {
+        return new Format(String.valueOf(id), name, slots);
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public List<TuneType> getSlots() {
+        return List.copyOf(slots);
+    }
+}

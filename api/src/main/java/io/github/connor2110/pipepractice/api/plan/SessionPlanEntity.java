@@ -1,0 +1,76 @@
+package io.github.connor2110.pipepractice.api.plan;
+
+import io.github.connor2110.pipepractice.engine.model.SessionPlan;
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OrderColumn;
+import jakarta.persistence.Table;
+import java.util.ArrayList;
+import java.util.List;
+
+/** A session plan: its name, its place in the rotation, and its blocks in order. */
+@Entity
+@Table(name = "session_plan")
+public class SessionPlanEntity {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false)
+    private String name;
+
+    @Column(name = "rotation_order", nullable = false)
+    private int rotationOrder;
+
+    @ElementCollection
+    @CollectionTable(name = "plan_block", joinColumns = @JoinColumn(name = "session_plan_id"))
+    @OrderColumn(name = "position")
+    private List<PlanBlock> blocks = new ArrayList<>();
+
+    /** For JPA. */
+    protected SessionPlanEntity() {
+    }
+
+    public SessionPlanEntity(String name, int rotationOrder, List<PlanBlock> blocks) {
+        this.rotationOrder = rotationOrder;
+        update(name, blocks);
+    }
+
+    public final void update(String name, List<PlanBlock> blocks) {
+        this.name = name;
+        this.blocks.clear();
+        this.blocks.addAll(blocks);
+    }
+
+    void moveTo(int rotationOrder) {
+        this.rotationOrder = rotationOrder;
+    }
+
+    /** The engine's plan. Its id is this row's id as text; its position is the rotation order. */
+    public SessionPlan toEngine() {
+        return new SessionPlan(String.valueOf(id), name, rotationOrder, blocks.stream().map(PlanBlock::toEngine).toList());
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public int getRotationOrder() {
+        return rotationOrder;
+    }
+
+    public List<PlanBlock> getBlocks() {
+        return List.copyOf(blocks);
+    }
+}

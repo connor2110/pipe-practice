@@ -1,0 +1,193 @@
+package io.github.connor2110.pipepractice.api.plan;
+
+import io.github.connor2110.pipepractice.api.NotFoundException;
+import io.github.connor2110.pipepractice.api.fixedset.FixedSetRepository;
+import io.github.connor2110.pipepractice.api.format.FormatRepository;
+import io.github.connor2110.pipepractice.engine.model.Format;
+import io.github.connor2110.pipepractice.engine.model.TuneType;
+import jakarta.persistence.EntityManager;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
+import java.net.URI;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * Session plans: the piper's ordered blocks, which rotate A, B, C, A... A new plan goes at the end
+ * of the rotation; {@code PUT /session-plans/order} reorders them.
+ */
+@RestController
+@RequestMapping("/session-plans")
+class SessionPlanController {
+
+    /**
+     * One block. Give the fields its kind needs: FORMAT a {@code format} id ("msr", or an own
+     * format's number); TYPE a {@code type} and a {@code size} (default 1); ANY_FIXED_SET nothing
+     * more; FIXED_SET a {@code fixedSetId}. {@code count} defaults to 1.
+     */
+    record BlockBody(@NotNull PlanBlock.Kind kind, String format, TuneType type, @Positive @Max(20) Integer size,
+            Long fixedSetId, @Positive @Max(20) Integer count) {
+
+        static BlockBody of(PlanBlock block) {
+            return new BlockBody(block.getKind(), block.getFormatId(), block.getTuneType(), block.getSize(),
+                    block.getFixedSetId(), block.getCount());
+        }
+    }
+
+    record SessionPlanRequest(@NotBlank @Size(max = 100) String name,
+            @NotEmpty @Size(max = 30) List<@Valid @NotNull BlockBody> blocks) {
+    }
+
+    /** @param rotationOrder its place in the rotation, 1 first */
+    record SessionPlanResponse(long id, String name, int rotationOrder, List<BlockBody> blocks) {
+
+        static SessionPlanResponse of(SessionPlanEntity plan) {
+            return new SessionPlanResponse(plan.getId(), plan.getName(), plan.getRotationOrder(),
+                    plan.getBlocks().stream().map(BlockBody::of).toList());
+        }
+    }
+
+    /** Every plan's id, in the new rotation order. */
+    record OrderRequest(@NotEmpty List<@NotNull Long> planIds) {
+    }
+
+    private final SessionPlanRepository plans;
+    private final FormatRepository formats;
+    private final FixedSetRepository fixedSets;
+    private final EntityManager entities;
+
+    SessionPlanController(SessionPlanRepository plans, FormatRepository formats, FixedSetRepository fixedSets,
+            EntityManager entities) {
+        this.plans = plans;
+        this.formats = formats;
+        this.fixedSets = fixedSets;
+        this.entities = entities;
+    }
+
+    /** The plans in rotation order. */
+    @GetMapping
+    @Transactional(readOnly = true)
+    List<SessionPlanResponse> list() {
+        return plans.findAllByOrderByRotationOrder().stream().map(SessionPlanResponse::of).toList();
+    }
+
+    @GetMapping("/{id}")
+    @Transactional(readOnly = true)
+    SessionPlanResponse get(@PathVariable long id) {
+        return SessionPlanResponse.of(find(id));
+    }
+
+    @PostMapping
+    @Transactional
+    ResponseEntity<SessionPlanResponse> add(@Valid @RequestBody SessionPlanRequest request) {
+        SessionPlanEntity added = plans.save(
+                new SessionPlanEntity(request.name().strip(), plans.lastRotationOrder() + 1, blocks(request)));
+        return ResponseEntity.created(URI.create("/session-plans/" + added.getId())).body(SessionPlanResponse.of(added));
+    }
+
+    @PutMapping("/{id}")
+    @Transactional
+    SessionPlanResponse change(@PathVariable long id, @Valid @RequestBody SessionPlanRequest request) {
+        SessionPlanEntity plan = find(id);
+        plan.update(request.name().strip(), blocks(request));
+        return SessionPlanResponse.of(plan);
+    }
+
+    @DeleteMapping("/{id}")
+    @Transactional
+    ResponseEntity<Void> delete(@PathVariable long id) {
+        plans.delete(find(id));
+        return ResponseEntity.noContent().build();
+    }
+
+    /** Reorders the rotation: the list must hold every plan's id, once. */
+    @PutMapping("/order")
+    @Transactional
+    List<SessionPlanResponse> reorder(@Valid @RequestBody OrderRequest request) {
+        List<SessionPlanEntity> all = plans.findAll();
+        List<Long> ids = all.stream().map(SessionPlanEntity::getId).toList();
+        if (request.planIds().size() != ids.size() || !new HashSet<>(request.planIds()).equals(new HashSet<>(ids))) {
+            throw new IllegalArgumentException("Give every plan's id once, in the new order: " + ids);
+        }
+        // Two steps, so the unique rotation order never clashes on the way.
+        all.forEach(plan -> plan.moveTo(-plan.getRotationOrder()));
+        entities.flush();
+        for (int i = 0; i < request.planIds().size(); i++) {
+            long planId = request.planIds().get(i);
+            all.stream().filter(plan -> plan.getId() == planId).findFirst().orElseThrow().moveTo(i + 1);
+        }
+        entities.flush();
+        return list();
+    }
+
+    private SessionPlanEntity find(long id) {
+        return plans.findById(id).orElseThrow(() -> new NotFoundException("session plan", id));
+    }
+
+    /** The request's blocks, checked: the right fields for each kind, and formats and sets that exist. */
+    private List<PlanBlock> blocks(SessionPlanRequest request) {
+        return request.blocks().stream().map(this::block).toList();
+    }
+
+    private PlanBlock block(BlockBody body) {
+        int count = Objects.requireNonNullElse(body.count(), 1);
+        boolean format = body.format() != null;
+        boolean type = body.type() != null || body.size() != null;
+        boolean set = body.fixedSetId() != null;
+        return switch (body.kind()) {
+            case FORMAT -> {
+                require(format && !type && !set, "A FORMAT block needs a format, and nothing else");
+                require(isFormat(body.format()), "No format with id " + body.format());
+                yield new PlanBlock(PlanBlock.Kind.FORMAT, body.format(), null, null, null, count);
+            }
+            case TYPE -> {
+                require(body.type() != null && !format && !set, "A TYPE block needs a type (and a size), nothing else");
+                yield new PlanBlock(PlanBlock.Kind.TYPE, null, body.type(), Objects.requireNonNullElse(body.size(), 1),
+                        null, count);
+            }
+            case ANY_FIXED_SET -> {
+                require(!format && !type && !set, "An ANY_FIXED_SET block takes only a count");
+                yield new PlanBlock(PlanBlock.Kind.ANY_FIXED_SET, null, null, null, null, count);
+            }
+            case FIXED_SET -> {
+                require(set && !format && !type, "A FIXED_SET block needs a fixedSetId, and nothing else");
+                require(fixedSets.existsById(body.fixedSetId()), "No fixed set with id " + body.fixedSetId());
+                yield new PlanBlock(PlanBlock.Kind.FIXED_SET, null, null, null, body.fixedSetId(), count);
+            }
+        };
+    }
+
+    /** A built-in format's id ("msr"), or an own format's number. */
+    private boolean isFormat(String id) {
+        if (Format.BUILT_IN.stream().anyMatch(format -> format.id().equals(id))) {
+            return true;
+        }
+        try {
+            return formats.existsById(Long.parseLong(id));
+        } catch (NumberFormatException e) {
+            return false;
+        }
+    }
+
+    private static void require(boolean condition, String message) {
+        if (!condition) {
+            throw new IllegalArgumentException(message);
+        }
+    }
+}
