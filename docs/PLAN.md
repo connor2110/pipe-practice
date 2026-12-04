@@ -82,7 +82,7 @@ two weeks are ordinary sessions.
   - Default lengths for the other types. The parts are Connor's. The lengths are
     **estimates** worked out as beats ÷ tempo, not measured from recordings. They
     assume 8 bars repeated per part, except strathspeys and reels (8 bars, played once;
-    Connor confirmed this for reels).
+    Connor confirmed this for both).
 
     | Type | Parts | Tempo used | Default |
     |---|---|---|---|
@@ -292,6 +292,8 @@ Document it with OpenAPI.
 - **The default lengths in §4 are good enough to start with.** Adjust them once the
   app is in use.
 - **A piobaireachd is short (7 minutes), medium (12) or long (20).**
+- **Strathspey parts are played once** (Connor, 4 Dec 2026), so the 1:05 default for a
+  4-part strathspey stands. (Was open question 3.)
 
 - **Session length** is a default the piper sets once, and can change for any one
   session. Every tune needs a rough length.
@@ -368,5 +370,3 @@ confirmed by Connor; the code keeps them easy to change.
 
 1. **What did the friend actually say** he wants to see in a session? Ask him before
    release 1.
-3. **Strathspey parts:** the 1:05 default assumes each part is played once. Not yet
-   confirmed by Connor.
