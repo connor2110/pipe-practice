@@ -1,0 +1,71 @@
+# Pipe practice
+
+A practice planner for solo pipers: it says what to play each night so that, over time, every tune
+gets about the same practice and plays in varied combinations, rather than the same favourites
+over and over.
+
+**Status: release 0.** The recommendation engine and a small command line. There is no app yet.
+See [`docs/PLAN.md`](docs/PLAN.md) for the plan and the rules.
+
+## How it decides
+
+The piper sets up session plans: ordered blocks such as "three 3/4 marches, two MSRs, a
+piobaireachd". The plans rotate A, B, C, A... For each block, the engine picks tunes in this order
+of preference:
+
+1. With a target date, in its final 14 days: anything not yet played in them.
+2. Fewest plays in the last 4 weeks, compared only with tunes of the same type.
+3. Among tunes with equal plays, the one paired least often with the tunes already in this item.
+4. The longest since last played, then the order of the repertoire, so the result is repeatable.
+
+Tunes already picked tonight count as played, so a tune comes round twice in one session only when
+every other tune of its type is already in it. Fixed sets count as one thing each and are balanced
+only against each other.
+
+If tonight is shorter than the plan, it suggests whole items to drop. If tonight is longer than
+usual, it suggests whole items to add. It never shortens an item. Recommendations come only from
+the log of what was actually played.
+
+## Layout
+
+```
+engine/   The recommender: plain Java, no dependencies, no clock. The date is always passed in.
+          Example tests and jqwik property tests for every rule in PLAN.md section 5.
+cli/      A command line over the engine: reads JSON files, prints a session, appends to the log.
+samples/  A made-up repertoire and log.
+```
+
+## Build and test
+
+Needs a JDK 21 or later to run Gradle; the build itself uses Java 25 and downloads it if needed.
+
+```
+./gradlew build
+```
+
+## Try the command line
+
+```
+./gradlew :cli:installDist
+cp samples/log.json my-log.json
+cli/build/install/pipe-practice/bin/pipe-practice recommend -r samples/repertoire.json -l my-log.json -d 2026-12-04
+cli/build/install/pipe-practice/bin/pipe-practice recommend -r samples/repertoire.json -l my-log.json -d 2026-12-04 -m 15
+cli/build/install/pipe-practice/bin/pipe-practice log       -r samples/repertoire.json -l my-log.json -d 2026-12-04
+```
+
+- `recommend` prints tonight's session: the next plan in the rotation, at your usual length unless
+  `-m` gives another.
+- `log` adds that same session to the log as played. The engine is deterministic, so it
+  recomputes exactly what `recommend` printed. Options:
+  - `--accept-length-change` logs the version with the suggested drops or additions.
+  - `--with-date-additions` also logs the items offered for a target date.
+  - `--not-played reel-a,jig-b` marks tunes you didn't play, for a partial run.
+- `-p B` uses plan B tonight instead of the next one; the rotation carries on from B.
+- `-d` defaults to today.
+
+To try a target date, add `"targetDate": "2026-12-10"` to `settings` in the repertoire file.
+
+---
+
+© Connor Jardine. All rights reserved. The source is shown for reference and is not
+licensed for reuse.

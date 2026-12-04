@@ -1,0 +1,4 @@
+# Store text with LF line endings so the Linux CI runner can run gradlew.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.jar binary

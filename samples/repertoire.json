@@ -1,0 +1,62 @@
+{
+  "settings": { "usualMinutes": 30 },
+  "tunes": [
+    { "id": "m24-a", "name": "2/4 March A", "type": "2/4 march" },
+    { "id": "m24-b", "name": "2/4 March B", "type": "2/4 march", "length": "2:05" },
+    { "id": "m24-c", "name": "2/4 March C", "type": "2/4 march" },
+    { "id": "m24-d", "name": "2/4 March D", "type": "2/4 march" },
+    { "id": "str-a", "name": "Strathspey A", "type": "strathspey" },
+    { "id": "str-b", "name": "Strathspey B", "type": "strathspey" },
+    { "id": "str-c", "name": "Strathspey C", "type": "strathspey" },
+    { "id": "str-d", "name": "Strathspey D", "type": "strathspey" },
+    { "id": "reel-a", "name": "Reel A", "type": "reel" },
+    { "id": "reel-b", "name": "Reel B", "type": "reel" },
+    { "id": "reel-c", "name": "Reel C", "type": "reel" },
+    { "id": "reel-d", "name": "Reel D", "type": "reel" },
+    { "id": "reel-e", "name": "Reel E", "type": "reel", "notes": "Paused while learning the fourth part", "inRotation": false },
+    { "id": "m34-a", "name": "3/4 March A", "type": "3/4 march" },
+    { "id": "m34-b", "name": "3/4 March B", "type": "3/4 march" },
+    { "id": "m34-c", "name": "3/4 March C", "type": "3/4 march" },
+    { "id": "m34-d", "name": "3/4 March D", "type": "3/4 march", "notes": "A retreat, entered under its time signature" },
+    { "id": "m68-a", "name": "6/8 March A", "type": "6/8 march" },
+    { "id": "m68-b", "name": "6/8 March B", "type": "6/8 march" },
+    { "id": "m68-c", "name": "6/8 March C", "type": "6/8 march" },
+    { "id": "hp-a", "name": "Hornpipe A", "type": "hornpipe" },
+    { "id": "hp-b", "name": "Hornpipe B", "type": "hornpipe" },
+    { "id": "jig-a", "name": "Jig A", "type": "jig" },
+    { "id": "jig-b", "name": "Jig B", "type": "jig" },
+    { "id": "jig-c", "name": "Jig C", "type": "jig" },
+    { "id": "air-a", "name": "Slow Air A", "type": "slow air" },
+    { "id": "piob-a", "name": "Piobaireachd A", "type": "piobaireachd", "length": "medium" },
+    { "id": "piob-b", "name": "Piobaireachd B", "type": "piobaireachd", "length": "short" }
+  ],
+  "formats": [],
+  "fixedSets": [
+    { "id": "medley-1", "name": "Practice Medley", "tunes": ["air-a", "m68-c", "jig-c", "reel-d"] },
+    { "id": "band-msr", "name": "Practice Band MSR", "tunes": ["m24-d", "str-d", "reel-d"] }
+  ],
+  "sessionPlans": [
+    {
+      "id": "A",
+      "name": "Plan A: 3/4s, MSRs and a piobaireachd",
+      "position": 1,
+      "blocks": [
+        { "type": "3/4 march", "size": 3 },
+        { "format": "msr", "count": 2 },
+        { "type": "piobaireachd" }
+      ]
+    },
+    {
+      "id": "B",
+      "name": "Plan B: 6/8s, hornpipes and jigs, a set",
+      "position": 2,
+      "blocks": [
+        { "type": "6/8 march", "size": 3 },
+        { "format": "hornpipe-and-jig" },
+        { "format": "msr" },
+        { "anyFixedSet": true },
+        { "type": "slow air" }
+      ]
+    }
+  ]
+}

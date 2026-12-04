@@ -1,0 +1,366 @@
+# Version 1 plan
+
+Drafted 3 Dec 2026, then updated the same day with Connor's answers. The open questions
+are at the bottom.
+
+## 1. The problem
+
+A piper has many tunes in each category. For example, a March, Strathspey and Reel (MSR)
+uses one tune of each kind, but a piper may have six marches, six strathspeys and six
+reels. In a practice session they only get through some of them.
+
+Left alone, people play their favourites and neglect the rest, and always pair the same
+tunes together.
+
+**What the app is:** a general "practise everything evenly" planner. It isn't built
+around competitions. Each session it recommends what to play, so that over time:
+1. **Every tune gets about the same practice.**
+2. **The combinations vary.** March 3 gets played with different strathspeys and reels,
+   not always the same ones.
+3. **It adjusts to real life.** The piper changes the plan, plays something else, or
+   misses a night, and the next plan works from what was actually played.
+
+**A date is optional.** If the piper sets one (a competition, say), the plan makes sure
+everything gets played at least once in the fortnight before it. Otherwise those last
+two weeks are ordinary sessions.
+
+## 2. Piping terms (confirm with Connor)
+
+- **Tune types:**
+  - 2/4 march, 3/4 march, 6/8 march, 9/8 march, strathspey, reel, hornpipe, jig,
+    slow air
+  - A retreat march is not a type of its own: it's entered under its time signature
+    (usually 3/4 or 9/8).
+  - piobaireachd (ceòl mòr: one long tune, often 10 to 20 minutes)
+- **A format** is a fixed shape of tune types played together, for example:
+  - **MSR:** one march, one strathspey, one reel, in that order.
+  - **Hornpipe & Jig:** one hornpipe, one jig.
+  - **A set of 3/4 marches** (the time signature): a few 3/4 marches played together.
+- **Fixed sets:** a medley or a band MSR is a fixed list of tunes in a fixed order. In
+  the app these are just the piper's own fixed sets, with nothing band-related.
+
+## 3. How a session works
+
+1. **The length defaults to the piper's usual session length,** set once at the start.
+   They can change it for one session ("only 30 minutes tonight"). The app then
+   suggests which whole items to drop, or to add if they have longer, and asks first.
+2. **The shape comes from the piper's session plan:** an ordered list of blocks that
+   they set up themselves, e.g. a few 3/4 marches, then a few 6/8s, then MSRs, then a
+   piobaireachd. The piper decides the mix of types; the app never does.
+   - They can keep several plans (one with 9/8s instead of 3/4s, one heavy on jigs).
+     The app rotates through them in order (A, B, C, A...). Tonight's is the one after
+     the plan last logged, so a missed day never skips a plan. The piper can pick a
+     different one any night.
+   - The app's job is choosing **which tunes** fill each block.
+3. **The app recommends a session** from that plan and length, built from:
+   - **combinations:** an MSR made of March 4 → Strathspey 1 → Reel 6, say
+   - **fixed sets**
+   - **single tunes:** a piobaireachd, a slow air
+4. **The piper edits it.** A recommendation, never an order. They can:
+   - remove an item ("not my favourite tonight")
+   - add an MSR or Hornpipe & Jig (the app fills in the tunes, and they can swap any of
+     them)
+   - add a group of their own, such as a set of 3/4 marches
+   - add a fixed set or a single tune
+   - swap one tune in a combination for another of the same type
+
+   As they edit, the running total against the chosen length updates. Going over is
+   allowed, with a warning.
+5. **They play, then log it.** Tick off what was played, change anything that differs,
+   and mark anything only partly played.
+6. **Counting is per tune.** Playing just the march of an MSR counts for that march,
+   and nothing else in the MSR.
+
+## 4. Version 1 scope
+
+**In:**
+- **Tunes:** name, type, length in minutes and seconds (a 3/4 march might be 1:10),
+  optional notes. The app adds these up, so it knows a set of three takes 3:30.
+  - The length is filled in from a default for the tune's type, and the piper can
+    change it for any tune.
+  - A piobaireachd is added as short (7:00), medium (12:00) or long (20:00).
+  - Default lengths for the other types. The parts are Connor's. The lengths are
+    **estimates** worked out as beats ÷ tempo, not measured from recordings. They
+    assume 8 bars repeated per part, except strathspeys and reels (8 bars, played once;
+    Connor confirmed this for reels).
+
+    | Type | Parts | Tempo used | Default |
+    |---|---|---|---|
+    | 2/4 march | 4 | 66-72 bpm (found) | 1:50 |
+    | 3/4 march | 2 | Connor's figure | 1:10 |
+    | 6/8 march | 4 | 80-84 bpm (found) | 1:35 |
+    | 9/8 march | 2 | as 3/4 march (assumed) | 1:10 |
+    | Strathspey | 4 | 114-120 bpm (found) | 1:05 |
+    | Reel | 4 | 76-86 bpm (found) | 0:50 |
+    | Hornpipe | 4 | about 80 bpm (weak source) | 1:35 |
+    | Jig | 4 | about 120 bpm (assumed) | 1:05 |
+    | Slow air | 2 | none found | 1:45 (a guess) |
+- **Session plans:** the piper's own ordered blocks. The usual session length is one
+  value in Settings; session plans don't carry a length.
+- **Formats:** ship the standard ones built in; the user can add their own.
+- **Fixed sets:** named, ordered lists of tunes.
+- **The repertoire:** which tunes and sets are in rotation. A tune can be paused, for
+  example one not being worked on this season.
+- **An optional date** for the fortnight-before coverage rule.
+- **Sessions:** a recommendation for a chosen length, editing, and logging (as in §3).
+- **Progress:** per tune, plays and when it was last played. Which tunes are behind.
+  Which pairings have been covered.
+- **One user,** with no sign-in while it runs locally (sign-in arrives in release 3).
+
+**Out of version 1:** bands, sharing, payments, phone apps, reminders, AI-assisted
+editing, focus tunes, warm-up blocks, audio, sheet music and metronomes.
+
+## 5. Recommendation rules (the engine)
+
+A **practice item** is:
+- a combination for a format (one tune per slot)
+- a fixed set
+- a single tune
+- a group the user made (e.g. three 3/4 marches)
+
+The engine fills the chosen length by picking items, keeping these even in this order:
+
+1. **Tune balance.** Prefer the tunes most behind: fewest plays in the last 4 weeks.
+   Tunes with the same number of plays are **equally behind**; among them, pairing
+   variety (rule 2) decides first, then the longest since last played (looking back over
+   the whole log). Break any remaining tie by a stable order, never at random, so the
+   same inputs always give the same recommendation and it can be tested.
+   - Balance is **within a type only**, by number of plays: marches against the other
+     marches, piobaireachds against the other piobaireachds. Types are never balanced
+     against each other, by plays or by minutes.
+   - In real life a gap can open up (edited or off-plan sessions). The tune furthest
+     behind is simply picked up first, so a gap never keeps growing.
+   - Only the last 4 weeks count, so a new or un-paused tune isn't treated as hugely
+     behind, and a long break resets things. Nothing is stored beyond the log.
+   - **A fixed set counts as one thing.** Fixed sets are balanced only against other
+     fixed sets. Playing one doesn't count as a play of its tunes, and they stay
+     separate from the solo repertoire.
+   - **A tune can repeat in one session.** Tunes already picked for tonight count as
+     played while the rest of the session is filled, so the engine uses every other
+     tune of the type first and only repeats one when the type runs out. The piper can
+     also add a repeat by hand.
+2. **Pairing variety.** For a format or one of the piper's own groups, fill one slot
+   after another. Among the tunes that are equally behind (the same number of plays),
+   prefer the one paired least often with the tunes already chosen in this item. This
+   is a tie-breaker only. The aim is not to cover every triple
+   or every pairing, just to stop the same tunes always being played together: March 1
+   goes with Strathspey 3 and Reel 5 one night, and Strathspey 4 and Reel 6 another.
+3. **The session plan sets the mix.** The engine does not balance types against each
+   other. It takes the blocks of tonight's session plan, in order, and picks the tunes
+   for each block by rules 1 and 2.
+4. **Fit the time, in whole items.** Use the tunes' lengths to total the session.
+   - **Shorter than the plan needs:** suggest whole items to drop ("drop the second MSR
+     and the second piobaireachd, OK?"). Two MSRs can become one.
+   - **Longer:** suggest whole items to add ("add another MSR and a set of 6/8s?").
+   - **Never shorten an item.** A set of three 3/4 marches stays three, and an MSR
+     stays a march, strathspey and reel.
+   - The piper confirms or changes the suggestion. Which items to suggest first: see §9
+     (provisional; this was open question 2).
+
+**Real life:**
+- **Recommendations come from the log, never from earlier recommendations.** What was
+  played is all that counts. Edits and skipped items don't matter.
+- **Missed days don't cause cramming.** The session length is the cap, always.
+- **With a date set:** in the last 14 days before it, any tune not yet played in that
+  window is moved to the front of its type, so everything has been played at least once
+  by the day.
+  - If a tune's type isn't in tonight's session plan, the plan is left alone. The app
+    says which tunes still need a play before the date, and offers to add an item for
+    them. The piper decides.
+  - If it can't all fit in the time left, say which tunes won't make it, in plain
+    words.
+- **Editing is the user's choice.** The engine also offers "suggest a replacement" for
+  a removed item, and "fill in" for an added MSR.
+
+**Engine properties to test** (jqwik property tests, on top of example tests):
+- If every recommendation is followed, no tune in rotation is more than one play behind
+  another of the same type while no play has yet dropped out of the 4-week window, and
+  never more than two after that. Lengths don't come into it.
+- A play older than 4 weeks never changes which tune is furthest behind, except as the
+  "longest since last played" tie-break.
+- After off-plan sessions, the tune furthest behind in a type is in the next
+  recommendation that uses that type.
+- A recommendation never goes over the chosen length.
+- The same inputs always produce the same recommendation.
+- A combination respects its format: one tune per slot, of the right type, in order.
+- Pairing variety never overrides tune balance: it only chooses among tunes that are
+  equally behind.
+- Following the recommendations, two tunes are not played together again while an
+  equally-behind tune with fewer past pairings was available. On a 6×6×6 pool, the first
+  six MSRs share no pair of tunes.
+- With a date set, if the offered additions are accepted and the time allows it, every
+  tune is played in the final 14 days.
+- With the same log, the next session plan is always the one after the plan last logged.
+- A tune appears twice in one recommendation only when every other tune of its type in
+  rotation is already in it.
+- Playing a fixed set never changes the play count of a tune.
+- A partial run counts only the tunes actually played.
+
+## 6. Data model (first cut)
+
+- `Tune`: id, name, type, length in seconds, notes, in rotation (true / paused).
+- `Format`: id, name, ordered slot types (built-in or the user's own).
+- `FixedSet`: id, name, ordered tune ids, in rotation (true / paused).
+- `TuneType`: name, default parts, default length in seconds. Piobaireachd has three
+  defaults: short, medium and long.
+- `Settings`: default session length, optional target date. The balance window is a
+  fixed 4 weeks, not a setting.
+- `SessionPlan`: id, name, position in the rotation, ordered blocks. A block is an item
+  kind (an MSR, a set of three 3/4 marches, a fixed set, a piobaireachd) and how many
+  of them. The count can go down to fit a session; the item itself is never cut. A
+  fixed set block is either "any fixed set" or one named fixed set.
+- `Session`: id, date, chosen length, session plan used, notes.
+- `PlayedItem`: session, kind (combination / fixed set / single tune / own group), the
+  tunes in order, each marked played or not (for partial runs).
+- **Not stored, at first:** the recommendation itself. It's worked out on request from
+  the repertoire and the log. Store it only if "what was suggested vs what was played"
+  becomes a feature.
+
+## 7. Code shape
+
+```
+engine/   plain Java library: the recommender. No Spring, no database, no clock.
+          The date is always passed in. All the property tests live here.
+api/      Spring Boot: REST API, persistence (JPA + Flyway), sign-in later.
+          It calls engine/.
+web/      React + TypeScript + Vite PWA.
+```
+
+The API, roughly:
+- CRUD for tunes, formats, fixed sets, session plans and settings
+- `POST /sessions/recommend {date, minutes?, sessionPlanId?}` → a recommendation.
+  Minutes default to the usual length, and the plan to the next one in the rotation.
+- `POST /sessions` → log what was played
+- `POST /sessions/recommend/replace` → a replacement for one item
+- `POST /sessions/recommend/fill` → tunes for an added format
+- `GET /progress`
+
+Document it with OpenAPI.
+
+## 8. Releases
+
+0. **The engine and a CLI.** The recommender with its tests, plus a small command line:
+   "give me a 45-minute session" from a repertoire and log in JSON files, then log it.
+   Prove the rules work before any UI exists. A good first public commit.
+1. **Local app.** Spring Boot API, PostgreSQL and the React app, all in Docker Compose.
+   The friend uses it, even if only on Connor's machine or a test server.
+2. **Phone-friendly.** The PWA installs on a phone and works offline for the session
+   and logging, syncing later.
+3. **Hosted.** AWS (Terraform, deployed by GitHub Actions), Google and Apple sign-in, a
+   privacy notice (UK GDPR: names, emails and practice logs are personal data), backups.
+4. **Reminders:** a push notification on practice days.
+5. **Later:** Stripe subscriptions, then native iOS and Android apps. Apple and Google
+   take a cut of subscriptions sold inside their apps, so check the rules when that
+   comes up.
+6. **Later, for subscribers: edit a session by asking.** The piper types or dictates
+   "make tonight 45 minutes, drop one piobaireachd, swap the 9/8s for 3/4s".
+   - The AI only turns the sentence into the same edit actions the buttons use. The
+     engine still picks the tunes, so it stays deterministic.
+   - It proposes the change and the piper confirms it. Nothing is applied unasked.
+   - Needs sign-in (release 3) and a per-user daily cap, so nobody can run up the bill.
+   - Dictation mangles piping terms ("p roots" for piobaireachds), so the instructions
+     list the common mishearings.
+   - Use the Claude API through the official Java SDK. Start with the smallest model
+     (Claude Haiku 5.5); move up only if it misreads requests.
+   - Rough cost (an estimate from list prices in Nov 2026, not measured): about $0.001
+     a request, so a few pence per piper per month. Check current prices when building.
+7. **Ideas Connor likes for later** (no order yet):
+   - **Focus tunes:** flag tunes being polished so they come up more often than the
+     rest of their type, e.g. double the share.
+   - **Warm-up and technique:** a timed block in a session plan ("Warm-up, 5 minutes")
+     that counts towards the session's time but isn't tracked or balanced.
+
+## 9. Decided (3-4 Dec 2026)
+
+- **Session plans rotate in order.** Tonight's is the one after the plan last logged.
+- **A fixed set counts as one thing,** balanced only against other fixed sets. Its
+  tunes don't count towards march or reel balance.
+- **The date rule suggests, never forces.** If a tune still needs a play before the
+  date and its type isn't in tonight's plan, the app offers to add an item for it.
+- **A tune can repeat in one session,** but the engine only repeats one once every
+  other tune of its type is already in tonight's session.
+- **The balance window is the last 4 weeks.** Only plays in that window count towards
+  which tune is behind.
+- **No focus tunes in version 1.** Every tune of a type gets an even share. Noted as a
+  later idea (release list, item 7).
+- **Tunes only in version 1:** no warm-up or technique blocks. Also noted for later.
+- **Tune lengths default by type,** and the piper can change any tune's length.
+- **Parts per type:** 4 for a 2/4 march, 6/8 march, strathspey, reel, hornpipe and jig;
+  2 for a 3/4 march, 9/8 march and slow air.
+- **Retreat march is not a type.** Retreats go under their time signature.
+- **The default lengths in §4 are good enough to start with.** Adjust them once the
+  app is in use.
+- **A piobaireachd is short (7 minutes), medium (12) or long (20).**
+
+- **Session length** is a default the piper sets once, and can change for any one
+  session. Every tune needs a rough length.
+- **The piper decides the mix of types,** through session plans: ordered blocks (a few
+  3/4 marches, a few 6/8s, MSRs, a piobaireachd). They can keep several, which rotate.
+  The app only picks which tunes fill each block.
+- **A block is a number of tunes** ("three 3/4 marches"), never a number of minutes.
+  The app works out how long it takes from the tunes' lengths.
+- **"3/4 marches" means the time signature,** not three or four marches.
+- **Changing a session's length adds or drops whole items,** as a suggestion the piper
+  confirms. Two MSRs can become one, but a set is never shortened.
+- **The recommendation can be edited:**
+  - remove items
+  - add formats (an MSR), own groups (a set of 3/4 marches), fixed sets or single tunes
+  - swap tunes
+- **A partial run counts per tune:** just the march of an MSR counts for that march.
+- **No special taper.** If a date is set, the last two weeks are normal sessions, but
+  everything gets played at least once in them.
+- **It's a general practise-everything-evenly app,** not a competition planner.
+- **Balance is by plays, within a type.** No tune should drift well behind the others of
+  its type; the one furthest behind gets picked up first. Types are not balanced against
+  each other.
+- **Pairing variety is a tie-breaker,** not a coverage target. Don't always play the
+  same tunes together; no attempt to cover every pairing or triple.
+- **The march in an MSR is a 2/4 march,** never another time signature (4 Dec 2026).
+- **Marches are balanced per time signature:** 2/4s against 2/4s, 6/8s against 6/8s,
+  never all marches in one pool (4 Dec 2026).
+
+**Added 4 Dec 2026.** Items marked PROVISIONAL are the planning agent's calls, not yet
+confirmed by Connor; the code keeps them easy to change.
+- **Tie-break order:** fewest plays in the last 4 weeks, then least paired with the tunes
+  already in this item, then longest since last played, then a stable order. "Equally
+  behind" means the same number of plays.
+- **Order for dropping and adding (was open question 2; try it in the command line):**
+  - Dropping: first take blocks with two or more down by one, then drop a block
+    entirely, working from the last block back, until the session fits.
+  - Adding: the mirror image. One more of each block, in plan order, first block first,
+    skipping any block whose item doesn't fit, repeating until nothing fits.
+- **Filling spare time (PROVISIONAL):** don't fill automatically; the session plan is
+  what the piper designed. Suggest additions only when tonight's length is longer than
+  the usual length. Suggest drops whenever the plan comes to more than tonight's length.
+  Both are suggestions the piper confirms, never applied unasked.
+- **The usual session length is one value in Settings.** Session plans don't carry a
+  length in version 1.
+- **Fixed set blocks (PROVISIONAL):** a block is either "any fixed set", which picks the
+  most-behind fixed set in rotation, or one named fixed set.
+- **Pairing variety applies to the piper's own groups** (a set of 3/4 marches) as well as
+  formats, as the same tie-breaker. Tunes in a fixed set never count as a pairing.
+- **Partial run:** the tunes actually played count as paired with each other. Unplayed
+  tunes get no play and no pairing.
+- **A partly played fixed set is not a play of the set (PROVISIONAL).** It stays behind
+  and comes round again.
+- **The date rule covers fixed sets in rotation as well as tunes.** Everything is played
+  at least once in the 14 days.
+- **Rotation:** with an empty log, start at position 1. If the piper picks a different
+  plan, the rotation carries on from the plan actually logged.
+- **Paused tunes need no special handling.** Old plays count only if they fall in the
+  last 4 weeks, like any other play. A fixed set has its own in-rotation flag and is
+  separate from the solo repertoire: pausing a tune doesn't affect any fixed set. Pause
+  the set itself to stop it being recommended.
+- **An item longer than the whole session is never dropped silently.** The output names
+  it in plain words.
+- **Property 1 allows a gap of two once plays drop out of the window.** With a 4-week
+  window, a gap of two can open briefly when old plays drop out (jqwik found one: four
+  reels, three played every third day). The furthest-behind tune is still picked first,
+  so it closes again. Within the first 4 weeks the gap never exceeds one.
+
+## 10. Open questions
+
+1. **What did the friend actually say** he wants to see in a session? Ask him before
+   release 1.
+3. **Strathspey parts:** the 1:05 default assumes each part is played once. Not yet
+   confirmed by Connor.

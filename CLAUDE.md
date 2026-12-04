@@ -1,0 +1,74 @@
+# Pipe practice — working notes
+
+A practice planner for a solo piper: a general "practise everything evenly" app, not a
+competition planner.
+- The piper enters their tunes and sets.
+- They pick a session length (30, 45, 60 minutes or any).
+- The app recommends what to play to fill it: varied combinations such as MSRs, fixed
+  sets and single tunes.
+- The piper edits that freely, plays, and logs what they actually played.
+
+Over time, every tune gets even practice in varied combinations, rather than the same
+favourite over and over. A date (a competition, say) is optional: if one is set,
+everything gets played at least once in the fortnight before it.
+
+**Read [`docs/PLAN.md`](docs/PLAN.md) first.** It holds the version 1 scope, the
+scheduling rules, the data model and the release order.
+
+**Where things stand (4 Dec 2026):** release 0 (the engine and its command line) is built,
+not yet committed. The open questions left in PLAN.md §10 don't block it. When Connor
+answers one, record it in §9 (Decided) and delete the question. Items marked PROVISIONAL
+in §9 are the planning agent's calls, not yet confirmed by Connor.
+
+**Building:** `./gradlew build` runs everything (Gradle 9.9, Java 25 toolchain). JUnit
+stays on 5.x while jqwik 1.x needs JUnit Platform 1.x. The order for dropping and adding
+items lives in one class behind `LengthFitter` (`ReduceThenDropFitter`), so it is easy to
+change once Connor has tried it.
+
+## Who this is for
+- **Owner:** Connor Jardine, a software engineer with 6 years at JP Morgan and Barclays
+  (mostly Python, React, AWS). He's a Grade 1 piper, so ask him about piping terms
+  instead of guessing.
+- **First user:** a piper friend of Connor's, who had the idea. Get him using version 1
+  before building anything more.
+- **Why Java:** this is Connor's public **Java / Spring Boot** project for his CV.
+  - His other Java work, a backtester in a private repo, is offline only.
+  - This repo is the code recruiters and interviewers can read.
+  - So build it to a senior standard, and keep it something he can explain line by line.
+
+## Decisions already made (don't reopen them without asking)
+- **Single person only.** No bands, pipe majors, groups or sharing. A user's own band
+  sets are just more of their own material.
+- **A web app first,** installable on a phone as a PWA. iOS and Android apps come later,
+  only once people use it.
+- **Paid, maybe, later:** a couple of pounds a month to cover running costs. Stripe on
+  the web. Not in version 1.
+- **The repo is public with no licence.** It's all rights reserved, and the README says
+  so. Connor's reasoning: pipers aren't technical, the community is small, and a copy
+  would look bad on whoever made it. Because the code is public:
+  - Secrets never go in the repo. Use `.env` (gitignored) locally and AWS Secrets
+    Manager or Parameter Store when it's deployed.
+  - Turn on GitHub secret scanning and push protection.
+  - Test and seed data are made up. Never commit a real person's practice log.
+  - Security comes from checks on who is signed in and who owns each record, never from
+    the code being hidden.
+
+## Stack (check the current versions when starting)
+- **Back end:** Java (current LTS), Spring Boot, Gradle (Kotlin DSL).
+- **Database:** PostgreSQL, with Flyway for migrations.
+- **Tests:** JUnit 5, jqwik for property tests, Testcontainers for integration tests.
+- **Front end:** React + TypeScript + Vite, as a PWA.
+- **Deployment:** Docker, GitHub Actions (CI from the first commit, Dependabot on). AWS
+  with Terraform once it's hosted.
+- **Sign-in when hosted:** Google and Apple sign-in. No passwords stored, ever.
+- **The scheduling engine is a plain Java module with no Spring in it** (see the plan).
+  It's the most interesting code in the repo, so keep it pure, deterministic and heavily
+  tested.
+
+## How Connor likes to work
+- Answers are short and plain English, matter-of-fact. No preamble.
+- Commit and push only when asked. Use small PRs into `main`, each with a clear
+  description.
+- Don't invent figures or claims. If a piping rule is unclear, ask Connor, or ask him to
+  ask his friend.
+- Never type passwords or enter payment details. Connor does those himself.

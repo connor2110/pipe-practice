@@ -1,0 +1,327 @@
+package io.github.connor2110.pipepractice.engine;
+
+import static io.github.connor2110.pipepractice.engine.Fixtures.TODAY;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import io.github.connor2110.pipepractice.engine.Generators.Scenario;
+import io.github.connor2110.pipepractice.engine.log.LoggedSession;
+import io.github.connor2110.pipepractice.engine.log.PracticeLog;
+import io.github.connor2110.pipepractice.engine.model.Block;
+import io.github.connor2110.pipepractice.engine.model.FixedSet;
+import io.github.connor2110.pipepractice.engine.model.Format;
+import io.github.connor2110.pipepractice.engine.model.ItemKind;
+import io.github.connor2110.pipepractice.engine.model.SessionPlan;
+import io.github.connor2110.pipepractice.engine.model.Settings;
+import io.github.connor2110.pipepractice.engine.model.Tune;
+import io.github.connor2110.pipepractice.engine.model.TuneType;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import net.jqwik.api.Arbitraries;
+import net.jqwik.api.Arbitrary;
+import net.jqwik.api.Assume;
+import net.jqwik.api.ForAll;
+import net.jqwik.api.Property;
+import net.jqwik.api.Provide;
+import net.jqwik.api.constraints.IntRange;
+
+/** The engine properties listed in PLAN.md section 5, checked against random inputs. */
+class RecommenderProperties {
+
+    private final Recommender recommender = new Recommender();
+
+    @Provide
+    Arbitrary<Scenario> scenarios() {
+        return Generators.scenarios(6);
+    }
+
+    @Provide
+    Arbitrary<Scenario> freshScenarios() {
+        return Generators.scenarios(6).map(s -> new Scenario(s.repertoire(), s.plans(), s.settings(), PracticeLog.EMPTY));
+    }
+
+    @Provide
+    Arbitrary<TuneType> types() {
+        return Arbitraries.of(Generators.TYPES);
+    }
+
+    @Provide
+    Arbitrary<Format> formats() {
+        return Arbitraries.of(Format.BUILT_IN);
+    }
+
+    // If every recommendation is followed, no tune in rotation is more than one play behind
+    // another of the same type while no play has yet dropped out of the 4-week window, and never
+    // more than two after that (PLAN.md section 9). Lengths don't come into it.
+    @Property(tries = 300)
+    void followingEveryRecommendationNoTuneFallsBehind(
+            @ForAll("freshScenarios") Scenario scenario, @ForAll @IntRange(min = 1, max = 70) int days) {
+        follow(scenario, scenario.settings(), TODAY, days, false, (date, log) -> {
+            boolean playsHaveDroppedOut = !date.isBefore(TODAY.plusDays(PlayHistory.BALANCE_WINDOW_DAYS));
+            int allowedGap = playsHaveDroppedOut ? 2 : 1;
+            for (TuneType type : Generators.TYPES) {
+                List<Integer> plays = scenario.repertoire().inRotation(type).stream()
+                        .map(tune -> LogCounts.plays(log, tune.id(), date))
+                        .toList();
+                if (!plays.isEmpty()) {
+                    assertThat(plays.stream().max(Integer::compare).orElseThrow()
+                            - plays.stream().min(Integer::compare).orElseThrow())
+                            .as("plays of each %s on %s: %s", type.displayName(), date, plays)
+                            .isLessThanOrEqualTo(allowedGap);
+                }
+            }
+        });
+    }
+
+    // A play older than 4 weeks never changes which tune is furthest behind, except as the
+    // "longest since last played" tie-break.
+    @Property
+    void aPlayOlderThanFourWeeksOnlyActsAsATieBreak(
+            @ForAll("scenarios") Scenario scenario, @ForAll("types") TuneType type,
+            @ForAll @IntRange(min = 0, max = 100) int index, @ForAll @IntRange(min = 0, max = 200) int extraDaysOld) {
+        List<Tune> candidates = scenario.repertoire().inRotation(type);
+        Assume.that(!candidates.isEmpty());
+        String oldTune = candidates.get(index % candidates.size()).id();
+        List<LoggedSession> withOldPlay = new ArrayList<>();
+        // Generated logs start at most 40 days back, so this goes first and keeps date order.
+        withOldPlay.add(Fixtures.session(TODAY.minusDays(41 + extraDaysOld), null, Fixtures.played(oldTune)));
+        withOldPlay.addAll(scenario.log().sessions());
+
+        Tune without = onlyTune(recommendSingle(scenario, type, scenario.log()));
+        Tune with = onlyTune(recommendSingle(scenario, type, new PracticeLog(withOldPlay)));
+
+        assertThat(LogCounts.plays(scenario.log(), with.id(), TODAY))
+                .isEqualTo(LogCounts.plays(scenario.log(), without.id(), TODAY));
+    }
+
+    // After off-plan sessions, the tune furthest behind in a type is in the next recommendation
+    // that uses that type. (Generated logs mix on-plan, off-plan and partial sessions.)
+    @Property
+    void theTuneFurthestBehindIsInTheNextRecommendationThatUsesItsType(@ForAll("scenarios") Scenario scenario) {
+        Recommendation recommendation = recommender.recommend(scenario.request());
+
+        Map<TuneType, List<Tune>> tonightByType = soloTunes(recommendation.session()).stream()
+                .collect(Collectors.groupingBy(Tune::type));
+        tonightByType.forEach((type, tonight) -> {
+            Function<Tune, Integer> plays = tune -> LogCounts.plays(scenario.log(), tune.id(), TODAY);
+            List<Tune> inRotation = scenario.repertoire().inRotation(type);
+            int fewest = inRotation.stream().map(plays).min(Integer::compare).orElseThrow();
+            List<Tune> furthestBehind = inRotation.stream().filter(tune -> plays.apply(tune) == fewest).toList();
+
+            assertThat(tonight).anyMatch(furthestBehind::contains);
+            if (furthestBehind.size() == 1) {
+                assertThat(tonight).contains(furthestBehind.getFirst());
+            }
+        });
+    }
+
+    // A recommendation never goes over the chosen length.
+    @Property
+    void neverGoesOverTheChosenLength(
+            @ForAll("scenarios") Scenario scenario, @ForAll @IntRange(min = 1, max = 120) int minutes) {
+        Duration length = Duration.ofMinutes(minutes);
+
+        Recommendation recommendation = recommender.recommend(scenario.request(length));
+
+        assertThat(recommendation.sessionIfAccepted().total()).isLessThanOrEqualTo(length);
+    }
+
+    // The same inputs always produce the same recommendation.
+    @Property
+    void theSameInputsAlwaysGiveTheSameRecommendation(
+            @ForAll("scenarios") Scenario scenario, @ForAll @IntRange(min = 1, max = 120) int minutes) {
+        RecommendationRequest request = scenario.request(Duration.ofMinutes(minutes));
+
+        assertThat(new Recommender().recommend(request)).isEqualTo(new Recommender().recommend(request));
+    }
+
+    // A combination respects its format: one tune per slot, of the right type, in order.
+    @Property
+    void aCombinationRespectsItsFormat(
+            @ForAll("scenarios") Scenario scenario, @ForAll @IntRange(min = 1, max = 120) int minutes) {
+        Recommendation recommendation = recommender.recommend(scenario.request(Duration.ofMinutes(minutes)));
+
+        Stream.concat(recommendation.session().items().stream(), recommendation.sessionIfAccepted().items().stream())
+                .filter(item -> item instanceof PracticeItem.Combination)
+                .map(item -> (PracticeItem.Combination) item)
+                .forEach(combination -> assertThat(combination.tunes()).extracting(Tune::type)
+                        .containsExactlyElementsOf(combination.format().slots()));
+    }
+
+    // Pairing variety never overrides tune balance: it only chooses among tunes that are equally
+    // behind. Each slot of a combination gets a tune with the fewest plays of its type.
+    @Property
+    void pairingVarietyNeverOverridesTuneBalance(@ForAll("scenarios") Scenario scenario, @ForAll("formats") Format format) {
+        Optional<PracticeItem> item = recommendFormat(scenario, format);
+        Assume.that(item.isPresent());
+
+        for (Tune chosen : item.get().tunes()) {
+            int fewest = scenario.repertoire().inRotation(chosen.type()).stream()
+                    .mapToInt(tune -> LogCounts.plays(scenario.log(), tune.id(), TODAY))
+                    .min().orElseThrow();
+            assertThat(LogCounts.plays(scenario.log(), chosen.id(), TODAY)).isEqualTo(fewest);
+        }
+    }
+
+    // Two tunes are not played together again while an equally-behind tune with fewer past
+    // pairings was available.
+    @Property
+    void noPairingIsRepeatedWhileAnEquallyBehindTuneWithFewerPairingsIsAvailable(
+            @ForAll("scenarios") Scenario scenario, @ForAll("formats") Format format) {
+        Optional<PracticeItem> item = recommendFormat(scenario, format);
+        Assume.that(item.isPresent());
+        List<Tune> tunes = item.get().tunes();
+        PracticeLog log = scenario.log();
+
+        for (int slot = 1; slot < tunes.size(); slot++) {
+            List<Tune> earlier = tunes.subList(0, slot);
+            Function<Tune, Integer> pairings = tune -> earlier.stream()
+                    .mapToInt(other -> LogCounts.pairings(log, tune.id(), other.id(), TODAY)).sum();
+            Tune chosen = tunes.get(slot);
+            int chosenPlays = LogCounts.plays(log, chosen.id(), TODAY);
+
+            for (Tune alternative : scenario.repertoire().inRotation(chosen.type())) {
+                if (LogCounts.plays(log, alternative.id(), TODAY) == chosenPlays) {
+                    assertThat(pairings.apply(alternative)).isGreaterThanOrEqualTo(pairings.apply(chosen));
+                }
+            }
+        }
+    }
+
+    // With a date set, if the offered additions are accepted and the time allows it, every tune
+    // is played in the final 14 days. Here the time always allows it: a long session, a small
+    // repertoire, a session every day.
+    @Property(tries = 200)
+    void withADateEverythingInRotationIsPlayedInTheFinalFortnight(@ForAll("smallScenarios") Scenario scenario) {
+        LocalDate target = TODAY.plusDays(13);
+        Settings settings = new Settings(Duration.ofHours(10), Optional.of(target));
+
+        PracticeLog log = follow(scenario, settings, TODAY, 14, true, (date, sofar) -> {
+        });
+
+        for (Tune tune : scenario.repertoire().tunes()) {
+            if (tune.inRotation()) {
+                assertThat(LogCounts.tunePlayedSince(log, tune.id(), TODAY)).as(tune.id()).isTrue();
+            }
+        }
+        for (FixedSet set : scenario.repertoire().fixedSets()) {
+            if (set.inRotation()) {
+                assertThat(LogCounts.fixedSetPlayedInFullSince(log, set.id(), TODAY)).as(set.id()).isTrue();
+            }
+        }
+    }
+
+    @Provide
+    Arbitrary<Scenario> smallScenarios() {
+        return Generators.scenarios(4);
+    }
+
+    // With the same log, the next session plan is always the one after the plan last logged.
+    @Property
+    void theNextPlanIsAlwaysTheOneAfterThePlanLastLogged(@ForAll("scenarios") Scenario scenario) {
+        List<SessionPlan> inOrder = scenario.plans().stream()
+                .sorted(Comparator.comparingInt(SessionPlan::position)).toList();
+        int lastIndex = scenario.log().lastSessionPlanId()
+                .map(id -> inOrder.stream().map(SessionPlan::id).toList().indexOf(id))
+                .orElse(-1);
+
+        Recommendation tonight = recommender.recommend(scenario.request());
+        assertThat(tonight.plan()).isEqualTo(inOrder.get((lastIndex + 1) % inOrder.size()));
+
+        PracticeLog logged = scenario.log().append(asLogged(tonight, TODAY, tonight.sessionIfAccepted().items()));
+        Recommendation tomorrow = recommender.recommend(new RecommendationRequest(scenario.repertoire(),
+                scenario.plans(), scenario.settings(), logged, TODAY.plusDays(1), scenario.settings().usualLength(),
+                Optional.empty()));
+        assertThat(tomorrow.plan()).isEqualTo(inOrder.get((lastIndex + 2) % inOrder.size()));
+    }
+
+    // A tune appears twice in one recommendation only when every other tune of its type in
+    // rotation is already in it.
+    @Property
+    void aTuneRepeatsOnlyWhenEveryOtherTuneOfItsTypeIsAlreadyIn(
+            @ForAll("scenarios") Scenario scenario, @ForAll @IntRange(min = 1, max = 120) int minutes) {
+        Recommendation recommendation = recommender.recommend(scenario.request(Duration.ofMinutes(minutes)));
+
+        for (Session session : List.of(recommendation.session(), recommendation.sessionIfAccepted())) {
+            List<Tune> tunes = soloTunes(session);
+            for (Tune tune : tunes) {
+                if (tunes.stream().filter(tune::equals).count() > 1) {
+                    assertThat(tunes).containsAll(scenario.repertoire().inRotation(tune.type()));
+                }
+            }
+        }
+    }
+
+    // Not listed in section 5, but follows from it: a set of three 3/4 marches has three different
+    // tunes unless fewer than three are in rotation.
+    @Property
+    void anItemRepeatsATuneOnlyWhenItsTypeHasRunOut(
+            @ForAll("scenarios") Scenario scenario, @ForAll @IntRange(min = 1, max = 120) int minutes) {
+        Recommendation recommendation = recommender.recommend(scenario.request(Duration.ofMinutes(minutes)));
+
+        Stream.concat(recommendation.session().items().stream(), recommendation.sessionIfAccepted().items().stream())
+                .filter(item -> !(item instanceof PracticeItem.FixedSetItem))
+                .forEach(item -> item.tunes().stream().collect(Collectors.groupingBy(Tune::type)).forEach((type, ofType) -> {
+                    int available = scenario.repertoire().inRotation(type).size();
+                    assertThat(ofType.stream().distinct().count()).isEqualTo(Math.min(ofType.size(), available));
+                }));
+    }
+
+    // ---- Helpers ----
+
+    /** Plays the recommendation every day, logging it as played in full, and checks after each day. */
+    private PracticeLog follow(Scenario scenario, Settings settings, LocalDate first, int days,
+            boolean takeDateAdditions, java.util.function.BiConsumer<LocalDate, PracticeLog> check) {
+        PracticeLog log = scenario.log();
+        for (int day = 0; day < days; day++) {
+            LocalDate date = first.plusDays(day);
+            Recommendation recommendation = recommender.recommend(
+                    RecommendationRequest.usual(scenario.repertoire(), scenario.plans(), settings, log, date));
+            List<PracticeItem> items = new ArrayList<>(recommendation.sessionIfAccepted().items());
+            if (takeDateAdditions) {
+                recommendation.dateReport().ifPresent(report -> items.addAll(report.offeredAdditions()));
+            }
+            log = log.append(asLogged(recommendation, date, items));
+            check.accept(date, log);
+        }
+        return log;
+    }
+
+    private static LoggedSession asLogged(Recommendation recommendation, LocalDate date, List<PracticeItem> items) {
+        return new LoggedSession(date, Optional.of(recommendation.plan().id()),
+                items.stream().map(PracticeItem::asPlayed).toList());
+    }
+
+    private Session recommendSingle(Scenario scenario, TuneType type, PracticeLog log) {
+        SessionPlan single = new SessionPlan("single", "Single", 1, List.of(new Block(new ItemKind.OfType(type, 1), 1)));
+        return recommender.recommend(RecommendationRequest.usual(
+                scenario.repertoire(), List.of(single), scenario.settings(), log, TODAY)).session();
+    }
+
+    private Optional<PracticeItem> recommendFormat(Scenario scenario, Format format) {
+        SessionPlan plan = new SessionPlan("one", "One", 1, List.of(new Block(new ItemKind.OfFormat(format.id()), 1)));
+        return recommender.recommend(RecommendationRequest.usual(
+                        scenario.repertoire(), List.of(plan), scenario.settings(), scenario.log(), TODAY))
+                .session().items().stream().findFirst();
+    }
+
+    private static Tune onlyTune(Session session) {
+        assertThat(session.items()).hasSize(1);
+        return session.items().getFirst().tunes().getFirst();
+    }
+
+    /** The tunes of a session outside fixed sets, which are balanced separately. */
+    private static List<Tune> soloTunes(Session session) {
+        return session.items().stream()
+                .filter(item -> !(item instanceof PracticeItem.FixedSetItem))
+                .flatMap(item -> item.tunes().stream())
+                .toList();
+    }
+}

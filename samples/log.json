@@ -1,0 +1,31 @@
+{
+  "sessions": [
+    {
+      "date": "2026-11-24",
+      "plan": "A",
+      "items": [
+        { "tunes": [ { "id": "m34-a", "played": true }, { "id": "m34-b", "played": true }, { "id": "m34-c", "played": true } ] },
+        { "tunes": [ { "id": "m24-a", "played": true }, { "id": "str-a", "played": true }, { "id": "reel-a", "played": true } ] },
+        { "tunes": [ { "id": "m24-b", "played": true }, { "id": "str-b", "played": true }, { "id": "reel-b", "played": true } ] },
+        { "tunes": [ { "id": "piob-a", "played": true } ] }
+      ]
+    },
+    {
+      "date": "2026-11-26",
+      "plan": "B",
+      "items": [
+        { "tunes": [ { "id": "m68-a", "played": true }, { "id": "m68-b", "played": true }, { "id": "m68-c", "played": true } ] },
+        { "tunes": [ { "id": "hp-a", "played": true }, { "id": "jig-a", "played": true } ] },
+        { "tunes": [ { "id": "m24-c", "played": true }, { "id": "str-c", "played": true }, { "id": "reel-c", "played": false } ] },
+        { "fixedSet": "medley-1", "complete": true },
+        { "tunes": [ { "id": "air-a", "played": true } ] }
+      ]
+    },
+    {
+      "date": "2026-11-28",
+      "items": [
+        { "tunes": [ { "id": "reel-a", "played": true }, { "id": "reel-b", "played": true } ] }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,177 @@
+package io.github.connor2110.pipepractice.engine;
+
+import io.github.connor2110.pipepractice.engine.model.Block;
+import io.github.connor2110.pipepractice.engine.model.FixedSet;
+import io.github.connor2110.pipepractice.engine.model.Format;
+import io.github.connor2110.pipepractice.engine.model.ItemKind;
+import io.github.connor2110.pipepractice.engine.model.Repertoire;
+import io.github.connor2110.pipepractice.engine.model.Tune;
+import io.github.connor2110.pipepractice.engine.model.TuneType;
+import io.github.connor2110.pipepractice.engine.log.PracticeLog;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * Fills a session plan's blocks, in order, with tunes and fixed sets. This is where the rules of
+ * PLAN.md section 5 that choose tunes live: see {@link Draft#tuneOrder}.
+ */
+final class SessionBuilder {
+
+    private final Repertoire repertoire;
+    private final PracticeLog log;
+    private final LocalDate date;
+    private final Optional<LocalDate> finalDaysStart;
+    private final List<Block> blocks;
+
+    SessionBuilder(RecommendationRequest request, List<Block> blocks) {
+        this.repertoire = request.repertoire();
+        this.log = request.log();
+        this.date = request.date();
+        this.finalDaysStart = DateCoverage.finalDaysStart(request.settings(), request.date());
+        this.blocks = blocks;
+    }
+
+    /**
+     * Fills the blocks, block {@code i} with {@code counts.get(i)} items. Building again with other
+     * counts starts afresh from the log, so the result never depends on an earlier build.
+     */
+    Session build(List<Integer> counts) {
+        Draft draft = new Draft(PlayHistory.of(log, date));
+        List<PracticeItem> items = new ArrayList<>();
+        Set<String> notices = new LinkedHashSet<>();
+        for (int i = 0; i < blocks.size(); i++) {
+            ItemKind kind = blocks.get(i).kind();
+            for (int n = 0; n < counts.get(i); n++) {
+                Optional<PracticeItem> item = draft.fill(kind);
+                if (item.isPresent()) {
+                    items.add(item.get());
+                } else {
+                    notices.add(whyUnfilled(kind));
+                }
+            }
+        }
+        return new Session(items, List.copyOf(notices));
+    }
+
+    private String whyUnfilled(ItemKind kind) {
+        return switch (kind) {
+            case ItemKind.OfFormat(String formatId) -> {
+                Format format = repertoire.format(formatId).orElseThrow();
+                TuneType missing = format.slots().stream()
+                        .filter(type -> repertoire.inRotation(type).isEmpty())
+                        .findFirst()
+                        .orElseThrow();
+                yield "No " + missing.pluralName() + " in rotation, so the " + format.name() + " was left out.";
+            }
+            case ItemKind.OfType(TuneType type, int _) ->
+                    "No " + type.pluralName() + " in rotation, so they were left out.";
+            case ItemKind.AnyFixedSet() -> "No fixed sets in rotation, so the fixed set was left out.";
+            case ItemKind.NamedFixedSet(String id) ->
+                    "The fixed set " + repertoire.fixedSet(id).orElseThrow().name() + " is paused, so it was left out.";
+        };
+    }
+
+    /** One session being filled: the history so far, plus what has been picked tonight. */
+    private final class Draft {
+
+        private final PlayHistory history;
+        private final Map<String, Integer> tunesTonight = new HashMap<>();
+        private final Map<String, Integer> fixedSetsTonight = new HashMap<>();
+
+        Draft(PlayHistory history) {
+            this.history = history;
+        }
+
+        /** The next item of this kind, or empty if nothing in rotation can fill it. */
+        Optional<PracticeItem> fill(ItemKind kind) {
+            return switch (kind) {
+                case ItemKind.OfFormat(String formatId) -> {
+                    Format format = repertoire.format(formatId).orElseThrow();
+                    yield pickTunes(format.slots()).map(tunes -> new PracticeItem.Combination(format, tunes));
+                }
+                case ItemKind.OfType(TuneType type, int size) ->
+                        pickTunes(Collections.nCopies(size, type)).map(tunes -> new PracticeItem.Group(type, tunes));
+                case ItemKind.AnyFixedSet() ->
+                        pickFixedSet(repertoire.fixedSets().stream().filter(FixedSet::inRotation).toList());
+                case ItemKind.NamedFixedSet(String id) ->
+                        pickFixedSet(repertoire.fixedSet(id).filter(FixedSet::inRotation).stream().toList());
+            };
+        }
+
+        /** Fills the slots one after another, so each choice can avoid pairings with the earlier ones. */
+        private Optional<List<Tune>> pickTunes(List<TuneType> slots) {
+            if (slots.stream().anyMatch(type -> repertoire.inRotation(type).isEmpty())) {
+                return Optional.empty();
+            }
+            List<Tune> chosen = new ArrayList<>();
+            for (TuneType type : slots) {
+                Tune tune = repertoire.inRotation(type).stream().min(tuneOrder(chosen)).orElseThrow();
+                chosen.add(tune);
+                // From now on it counts as played, for the rest of this item and of the session.
+                tunesTonight.merge(tune.id(), 1, Integer::sum);
+                history.addTunePlay(date, tune.id());
+            }
+            history.addPairings(date, chosen.stream().map(Tune::id).toList());
+            return Optional.of(chosen);
+        }
+
+        /**
+         * The order in which tunes of one type are preferred, best first. Each step only breaks
+         * ties left by the steps before it.
+         */
+        private Comparator<Tune> tuneOrder(List<Tune> chosenForThisItem) {
+            return Comparator
+                    // The date rule: in the final 14 days, a tune not yet played in them comes first.
+                    .comparingInt((Tune tune) -> needsPlayBeforeDate(tune) ? 0 : 1)
+                    // Never the same tune twice in one item while another of the type is free.
+                    .thenComparingInt(tune -> Collections.frequency(chosenForThisItem, tune))
+                    // Use every other tune of the type before repeating one tonight.
+                    .thenComparingInt(tune -> tunesTonight.getOrDefault(tune.id(), 0))
+                    // Rule 1, tune balance: fewest plays in the last 4 weeks, tonight's included.
+                    .thenComparingInt(tune -> history.tunePlays(tune.id()))
+                    // Rule 2, pairing variety: among tunes equally behind, the one paired least
+                    // often with the tunes already chosen for this item.
+                    .thenComparingInt(tune -> pairingsWith(tune, chosenForThisItem))
+                    // Then the longest since last played. Never played comes first.
+                    .thenComparing(tune -> history.tuneLastPlayed(tune.id()).orElse(LocalDate.MIN))
+                    // Finally a stable order, the repertoire's own, so the result is repeatable.
+                    .thenComparingInt(tune -> repertoire.tunes().indexOf(tune));
+        }
+
+        private boolean needsPlayBeforeDate(Tune tune) {
+            return finalDaysStart.isPresent() && !history.tunePlayedSince(tune.id(), finalDaysStart.get());
+        }
+
+        private int pairingsWith(Tune tune, List<Tune> chosen) {
+            return chosen.stream().mapToInt(other -> history.pairings(tune.id(), other.id())).sum();
+        }
+
+        /** The most-behind fixed set of the candidates. Fixed sets are balanced only against each other. */
+        private Optional<PracticeItem> pickFixedSet(List<FixedSet> candidates) {
+            Comparator<FixedSet> order = Comparator
+                    .comparingInt((FixedSet set) -> needsPlayBeforeDate(set) ? 0 : 1)
+                    .thenComparingInt(set -> fixedSetsTonight.getOrDefault(set.id(), 0))
+                    .thenComparingInt(set -> history.fixedSetPlays(set.id()))
+                    .thenComparing(set -> history.fixedSetLastPlayed(set.id()).orElse(LocalDate.MIN))
+                    .thenComparingInt(set -> repertoire.fixedSets().indexOf(set));
+            Optional<FixedSet> best = candidates.stream().min(order);
+            best.ifPresent(set -> {
+                fixedSetsTonight.merge(set.id(), 1, Integer::sum);
+                history.addFixedSetPlay(date, set.id());
+            });
+            return best.map(set -> new PracticeItem.FixedSetItem(set, repertoire.tunesOf(set)));
+        }
+
+        private boolean needsPlayBeforeDate(FixedSet set) {
+            return finalDaysStart.isPresent() && !history.fixedSetPlayedSince(set.id(), finalDaysStart.get());
+        }
+    }
+}

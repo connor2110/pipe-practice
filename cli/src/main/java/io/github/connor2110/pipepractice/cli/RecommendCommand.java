@@ -1,0 +1,26 @@
+package io.github.connor2110.pipepractice.cli;
+
+import java.io.PrintWriter;
+import java.util.concurrent.Callable;
+import picocli.CommandLine.Command;
+import picocli.CommandLine.Mixin;
+import picocli.CommandLine.Model.CommandSpec;
+import picocli.CommandLine.Spec;
+
+@Command(name = "recommend", mixinStandardHelpOptions = true, description = "Prints tonight's recommended session.")
+final class RecommendCommand implements Callable<Integer> {
+
+    @Mixin
+    SessionOptions options;
+
+    @Spec
+    CommandSpec spec;
+
+    @Override
+    public Integer call() {
+        PrintWriter out = spec.commandLine().getOut();
+        out.print(options.recommend().printed());
+        out.flush(); // print() doesn't flush on its own, and main() exits straight after.
+        return 0;
+    }
+}

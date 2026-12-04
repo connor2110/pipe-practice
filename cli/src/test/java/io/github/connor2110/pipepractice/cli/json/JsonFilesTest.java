@@ -1,0 +1,115 @@
+package io.github.connor2110.pipepractice.cli.json;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+
+import io.github.connor2110.pipepractice.engine.log.LoggedSession;
+import io.github.connor2110.pipepractice.engine.log.PlayedItem;
+import io.github.connor2110.pipepractice.engine.log.PlayedTune;
+import io.github.connor2110.pipepractice.engine.log.PracticeLog;
+import io.github.connor2110.pipepractice.engine.model.Block;
+import io.github.connor2110.pipepractice.engine.model.ItemKind;
+import io.github.connor2110.pipepractice.engine.model.PiobaireachdLength;
+import io.github.connor2110.pipepractice.engine.model.Tune;
+import io.github.connor2110.pipepractice.engine.model.TuneType;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class JsonFilesTest {
+
+    private static final Path SAMPLES = Path.of(System.getProperty("pipe-practice.samples"));
+
+    @TempDir
+    Path folder;
+
+    @Test
+    void readsTheSampleRepertoire() {
+        PracticeSetup setup = JsonFiles.readSetup(SAMPLES.resolve("repertoire.json"));
+
+        assertThat(setup.settings().usualLength()).isEqualTo(Duration.ofMinutes(30));
+        assertThat(setup.settings().targetDate()).isEmpty();
+        Tune defaultLength = setup.repertoire().tune("m24-a").orElseThrow();
+        assertThat(defaultLength.length()).isEqualTo(TuneType.MARCH_2_4.defaultLength().orElseThrow());
+        assertThat(setup.repertoire().tune("m24-b").orElseThrow().length()).isEqualTo(Duration.ofSeconds(125));
+        assertThat(setup.repertoire().tune("piob-b").orElseThrow().length()).isEqualTo(PiobaireachdLength.SHORT.length());
+        assertThat(setup.repertoire().tune("reel-e").orElseThrow().inRotation()).isFalse();
+        assertThat(setup.plans()).hasSize(2);
+        assertThat(setup.plans().getFirst().blocks()).containsExactly(
+                new Block(new ItemKind.OfType(TuneType.MARCH_3_4, 3), 1),
+                new Block(new ItemKind.OfFormat("msr"), 2),
+                new Block(new ItemKind.OfType(TuneType.PIOBAIREACHD, 1), 1));
+        assertThat(setup.plans().get(1).blocks()).contains(new Block(new ItemKind.AnyFixedSet(), 1));
+    }
+
+    @Test
+    void readsTheSampleLog() {
+        PracticeLog log = JsonFiles.readLog(SAMPLES.resolve("log.json"));
+
+        assertThat(log.sessions()).hasSize(3);
+        assertThat(log.lastSessionPlanId()).contains("B");
+        assertThat(log.sessions().getLast().sessionPlanId()).isEmpty();
+    }
+
+    @Test
+    void writesALogThatReadsBackTheSame() {
+        PracticeLog log = new PracticeLog(List.of(
+                new LoggedSession(LocalDate.of(2026, 12, 1), Optional.of("A"), List.of(
+                        new PlayedItem.TunesPlayed(List.of(new PlayedTune("reel-a", true), new PlayedTune("reel-b", false))),
+                        new PlayedItem.FixedSetPlayed("medley-1", false))),
+                new LoggedSession(LocalDate.of(2026, 12, 2), Optional.empty(), List.of())));
+        Path file = folder.resolve("log.json");
+
+        JsonFiles.writeLog(file, log);
+
+        assertThat(JsonFiles.readLog(file)).isEqualTo(log);
+    }
+
+    @Test
+    void aMissingLogFileIsAnEmptyLog() {
+        assertThat(JsonFiles.readLog(folder.resolve("none.json"))).isEqualTo(PracticeLog.EMPTY);
+    }
+
+    @Test
+    void aMistypedFieldIsAnErrorNotIgnored() throws IOException {
+        Path file = write("""
+                { "settings": { "usualMinutes": 30 }, "tunez": [] }
+                """);
+
+        assertThatIllegalArgumentException().isThrownBy(() -> JsonFiles.readSetup(file))
+                .withMessageContaining("tunez");
+    }
+
+    @Test
+    void aPiobaireachdNeedsALength() throws IOException {
+        Path file = write("""
+                { "settings": { "usualMinutes": 30 },
+                  "tunes": [ { "id": "p", "name": "Piobaireachd", "type": "piobaireachd" } ] }
+                """);
+
+        assertThatIllegalArgumentException().isThrownBy(() -> JsonFiles.readSetup(file))
+                .withMessage("Tune p needs a length: short, medium, long or m:ss");
+    }
+
+    @Test
+    void aBlockSaysExactlyOneThing() throws IOException {
+        Path file = write("""
+                { "settings": { "usualMinutes": 30 },
+                  "sessionPlans": [ { "id": "A", "name": "A", "position": 1,
+                                      "blocks": [ { "format": "msr", "type": "reel" } ] } ] }
+                """);
+
+        assertThatIllegalArgumentException().isThrownBy(() -> JsonFiles.readSetup(file))
+                .withMessageStartingWith("A block needs exactly one of format, type, fixedSet or anyFixedSet");
+    }
+
+    private Path write(String json) throws IOException {
+        return Files.writeString(folder.resolve("repertoire.json"), json);
+    }
+}

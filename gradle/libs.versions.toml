@@ -1,0 +1,17 @@
+[versions]
+# JUnit stays on 5.x while jqwik is built on JUnit Platform 1.x (jqwik 1.10 uses 1.14).
+junit = "5.14.5"
+jqwik = "1.10.2"
+assertj = "3.27.7"
+jackson = "3.3.0"
+picocli = "4.7.7"
+
+[libraries]
+junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
+junit-jupiter-params = { module = "org.junit.jupiter:junit-jupiter-params" }
+junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+jqwik = { module = "net.jqwik:jqwik", version.ref = "jqwik" }
+assertj = { module = "org.assertj:assertj-core", version.ref = "assertj" }
+jackson-databind = { module = "tools.jackson.core:jackson-databind", version.ref = "jackson" }
+picocli = { module = "info.picocli:picocli", version.ref = "picocli" }
