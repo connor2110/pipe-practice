@@ -1,0 +1,18 @@
+package io.github.connor2110.pipepractice.api;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+
+/** Puts the database back to how the migrations leave it, for each database test. */
+final class Tables {
+
+    private Tables() {
+    }
+
+    static void empty(JdbcTemplate jdbc) {
+        jdbc.execute("""
+                TRUNCATE plan_block, session_plan, fixed_set_tune, fixed_set, format_slot, format, tune, tune_name
+                RESTART IDENTITY CASCADE
+                """);
+        jdbc.update("UPDATE settings SET usual_minutes = 30, target_date = NULL");
+    }
+}

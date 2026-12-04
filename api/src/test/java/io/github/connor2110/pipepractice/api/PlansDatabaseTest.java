@@ -1,0 +1,152 @@
+package io.github.connor2110.pipepractice.api;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
+
+/** Formats, fixed sets and session plans through the API, stored in PostgreSQL. All data is made up. */
+@DatabaseTest
+class PlansDatabaseTest {
+
+    @Autowired
+    private MockMvcTester mvc;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @BeforeEach
+    void startEmpty() {
+        Tables.empty(jdbc);
+    }
+
+    private MvcTestResult post(String uri, String json) {
+        return mvc.post().uri(uri).contentType(MediaType.APPLICATION_JSON).content(json).exchange();
+    }
+
+    private MvcTestResult put(String uri, String json) {
+        return mvc.put().uri(uri).contentType(MediaType.APPLICATION_JSON).content(json).exchange();
+    }
+
+    private long id(MvcTestResult created) {
+        String location = created.getResponse().getHeader("Location");
+        return Long.parseLong(location.substring(location.lastIndexOf('/') + 1));
+    }
+
+    private long tune(String name, String type) {
+        return id(post("/tunes", "{\"name\": \"" + name + "\", \"type\": \"" + type + "\"}"));
+    }
+
+    @Test
+    void formatsListTheBuiltInOnesThenTheOwn() {
+        var added = post("/formats", """
+                {"name": "Slow air and jig", "slots": ["SLOW_AIR", "JIG"]}
+                """);
+        assertThat(added).hasStatus(HttpStatus.CREATED);
+
+        assertThat(mvc.get().uri("/formats").exchange()).bodyJson().isLenientlyEqualTo("""
+                [{"id": "msr", "name": "MSR", "slots": ["MARCH_2_4", "STRATHSPEY", "REEL"], "builtIn": true},
+                 {"id": "hornpipe-and-jig", "builtIn": true},
+                 {"id": "%d", "name": "Slow air and jig", "slots": ["SLOW_AIR", "JIG"], "builtIn": false}]
+                """.formatted(id(added)));
+    }
+
+    @Test
+    void aFixedSetKeepsItsTunesInOrderAndKnowsItsLength() {
+        long air = tune("Slow Air A", "SLOW_AIR");
+        long jig = tune("Jig A", "JIG");
+
+        var added = post("/fixed-sets", "{\"name\": \"Practice Medley\", \"tuneIds\": [" + jig + ", " + air + "]}");
+
+        assertThat(added).hasStatus(HttpStatus.CREATED);
+        assertThat(added).bodyJson().isLenientlyEqualTo("""
+                {"name": "Practice Medley", "tuneIds": [%d, %d], "inRotation": true, "lengthSeconds": 170}
+                """.formatted(jig, air));
+        assertThat(post("/fixed-sets", "{\"name\": \"Bad\", \"tuneIds\": [999]}"))
+                .hasStatus(HttpStatus.BAD_REQUEST).bodyJson().extractingPath("$.detail").isEqualTo("No tune with id 999");
+    }
+
+    @Test
+    void aTuneInASetCantBeDeleted() {
+        long reel = tune("Reel A", "REEL");
+        post("/fixed-sets", "{\"name\": \"Practice Medley\", \"tuneIds\": [" + reel + "]}");
+
+        var refused = mvc.delete().uri("/tunes/" + reel).exchange();
+
+        assertThat(refused).hasStatus(HttpStatus.CONFLICT);
+        assertThat(refused).bodyJson().extractingPath("$.detail").asString().contains("Practice Medley");
+    }
+
+    @Test
+    void aPlanHoldsEveryKindOfBlockInOrder() {
+        long reel = tune("Reel A", "REEL");
+        long set = id(post("/fixed-sets", "{\"name\": \"Practice Medley\", \"tuneIds\": [" + reel + "]}"));
+
+        var added = post("/session-plans", """
+                {"name": "Plan A", "blocks": [
+                  {"kind": "TYPE", "type": "MARCH_3_4", "size": 3},
+                  {"kind": "FORMAT", "format": "msr", "count": 2},
+                  {"kind": "ANY_FIXED_SET"},
+                  {"kind": "FIXED_SET", "fixedSetId": %d},
+                  {"kind": "TYPE", "type": "PIOBAIREACHD"}
+                ]}
+                """.formatted(set));
+
+        assertThat(added).hasStatus(HttpStatus.CREATED);
+        assertThat(mvc.get().uri("/session-plans/" + id(added)).exchange()).bodyJson().isStrictlyEqualTo("""
+                {"id": %d, "name": "Plan A", "rotationOrder": 1, "blocks": [
+                  {"kind": "TYPE", "format": null, "type": "MARCH_3_4", "size": 3, "fixedSetId": null, "count": 1},
+                  {"kind": "FORMAT", "format": "msr", "type": null, "size": null, "fixedSetId": null, "count": 2},
+                  {"kind": "ANY_FIXED_SET", "format": null, "type": null, "size": null, "fixedSetId": null, "count": 1},
+                  {"kind": "FIXED_SET", "format": null, "type": null, "size": null, "fixedSetId": %d, "count": 1},
+                  {"kind": "TYPE", "format": null, "type": "PIOBAIREACHD", "size": 1, "fixedSetId": null, "count": 1}
+                ]}
+                """.formatted(id(added), set));
+    }
+
+    @Test
+    void aBlockMustNameThingsThatExist() {
+        assertThat(post("/session-plans", """
+                {"name": "Plan A", "blocks": [{"kind": "FORMAT", "format": "polka"}]}
+                """)).hasStatus(HttpStatus.BAD_REQUEST).bodyJson().extractingPath("$.detail")
+                .isEqualTo("No format with id polka");
+        assertThat(post("/session-plans", """
+                {"name": "Plan A", "blocks": [{"kind": "FIXED_SET", "fixedSetId": 42}]}
+                """)).hasStatus(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void whatAPlanUsesCantBeDeleted() {
+        long format = id(post("/formats", "{\"name\": \"Air and jig\", \"slots\": [\"SLOW_AIR\", \"JIG\"]}"));
+        long reel = tune("Reel A", "REEL");
+        long set = id(post("/fixed-sets", "{\"name\": \"Practice Medley\", \"tuneIds\": [" + reel + "]}"));
+        post("/session-plans", """
+                {"name": "Plan A", "blocks": [{"kind": "FORMAT", "format": "%d"}, {"kind": "FIXED_SET", "fixedSetId": %d}]}
+                """.formatted(format, set));
+
+        assertThat(mvc.delete().uri("/formats/" + format).exchange()).hasStatus(HttpStatus.CONFLICT)
+                .bodyJson().extractingPath("$.detail").asString().contains("Plan A");
+        assertThat(mvc.delete().uri("/fixed-sets/" + set).exchange()).hasStatus(HttpStatus.CONFLICT);
+    }
+
+    @Test
+    void newPlansGoAtTheEndOfTheRotationAndCanBeReordered() {
+        long a = id(post("/session-plans", "{\"name\": \"Plan A\", \"blocks\": [{\"kind\": \"FORMAT\", \"format\": \"msr\"}]}"));
+        long b = id(post("/session-plans", "{\"name\": \"Plan B\", \"blocks\": [{\"kind\": \"FORMAT\", \"format\": \"msr\"}]}"));
+        long c = id(post("/session-plans", "{\"name\": \"Plan C\", \"blocks\": [{\"kind\": \"FORMAT\", \"format\": \"msr\"}]}"));
+
+        var reordered = put("/session-plans/order", "{\"planIds\": [" + c + ", " + a + ", " + b + "]}");
+
+        assertThat(reordered).hasStatusOk();
+        assertThat(mvc.get().uri("/session-plans").exchange()).bodyJson().extractingPath("$[*].name")
+                .asArray().containsExactly("Plan C", "Plan A", "Plan B");
+        assertThat(put("/session-plans/order", "{\"planIds\": [" + c + ", " + a + "]}"))
+                .hasStatus(HttpStatus.BAD_REQUEST);
+    }
+}

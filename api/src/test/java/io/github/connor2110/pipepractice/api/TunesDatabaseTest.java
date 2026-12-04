@@ -26,9 +26,7 @@ class TunesDatabaseTest {
 
     @BeforeEach
     void startEmpty() {
-        tunes.deleteAll();
-        jdbc.update("DELETE FROM tune_name");
-        jdbc.update("UPDATE settings SET usual_minutes = 30, target_date = NULL");
+        Tables.empty(jdbc);
     }
 
     @Test

@@ -1,6 +1,8 @@
 package io.github.connor2110.pipepractice.api.tune;
 
+import io.github.connor2110.pipepractice.api.ConflictException;
 import io.github.connor2110.pipepractice.api.NotFoundException;
+import io.github.connor2110.pipepractice.api.fixedset.FixedSetRepository;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -9,9 +11,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class TuneService {
 
     private final TuneRepository tunes;
+    private final FixedSetRepository fixedSets;
 
-    TuneService(TuneRepository tunes) {
+    TuneService(TuneRepository tunes, FixedSetRepository fixedSets) {
         this.tunes = tunes;
+        this.fixedSets = fixedSets;
     }
 
     @Transactional(readOnly = true)
@@ -39,9 +43,16 @@ public class TuneService {
         return TuneResponse.of(tune);
     }
 
+    /** Deletes a tune, unless a fixed set has it: pause it instead, or take it out of the set first. */
     @Transactional
     public void delete(long id) {
-        tunes.delete(find(id));
+        TuneEntity tune = find(id);
+        List<String> sets = fixedSets.namesContainingTune(id);
+        if (!sets.isEmpty()) {
+            throw new ConflictException(tune.getName() + " is in " + String.join(", ", sets)
+                    + ": take it out of the set first, or pause it instead");
+        }
+        tunes.delete(tune);
     }
 
     private TuneEntity find(long id) {
