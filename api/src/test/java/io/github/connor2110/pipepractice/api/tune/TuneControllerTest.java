@@ -5,7 +5,12 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 
 import io.github.connor2110.pipepractice.api.NotFoundException;
+import io.github.connor2110.pipepractice.api.settings.UsualLengths;
 import io.github.connor2110.pipepractice.engine.model.TuneType;
+import java.util.EnumMap;
+import java.util.Map;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -23,6 +28,19 @@ class TuneControllerTest {
 
     @MockitoBean
     private TuneService tunes;
+
+    @MockitoBean
+    private UsualLengths usualLengths;
+
+    @BeforeEach
+    void enginesDefaults() {
+        Map<TuneType, Integer> defaults = new EnumMap<>(TuneType.class);
+        for (TuneType type : TuneType.values()) {
+            type.defaultLength().ifPresent(length -> defaults.put(type, (int) length.toSeconds()));
+        }
+        given(usualLengths.all()).willReturn(defaults);
+        given(usualLengths.of(any())).willAnswer(call -> Optional.ofNullable(defaults.get(call.<TuneType>getArgument(0))));
+    }
 
     @Test
     void addingATuneAnswers201WithItsAddress() {
@@ -73,7 +91,7 @@ class TuneControllerTest {
     @Test
     void aPiobaireachdWithNoLengthIsABadRequestThatSaysWhy() {
         given(tunes.add(any())).willAnswer(call -> {
-            call.<TuneRequest>getArgument(0).resolvedLengthSeconds();
+            call.<TuneRequest>getArgument(0).resolvedLengthSeconds(usualLengths::of);
             throw new AssertionError("unreachable");
         });
 

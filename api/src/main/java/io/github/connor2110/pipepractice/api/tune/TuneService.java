@@ -3,6 +3,7 @@ package io.github.connor2110.pipepractice.api.tune;
 import io.github.connor2110.pipepractice.api.ConflictException;
 import io.github.connor2110.pipepractice.api.NotFoundException;
 import io.github.connor2110.pipepractice.api.fixedset.FixedSetRepository;
+import io.github.connor2110.pipepractice.api.settings.UsualLengths;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -12,10 +13,12 @@ public class TuneService {
 
     private final TuneRepository tunes;
     private final FixedSetRepository fixedSets;
+    private final UsualLengths usualLengths;
 
-    TuneService(TuneRepository tunes, FixedSetRepository fixedSets) {
+    TuneService(TuneRepository tunes, FixedSetRepository fixedSets, UsualLengths usualLengths) {
         this.tunes = tunes;
         this.fixedSets = fixedSets;
+        this.usualLengths = usualLengths;
     }
 
     @Transactional(readOnly = true)
@@ -30,7 +33,8 @@ public class TuneService {
 
     @Transactional
     public TuneResponse add(TuneRequest request) {
-        TuneEntity tune = new TuneEntity(request.name().strip(), request.type(), request.resolvedLengthSeconds(),
+        TuneEntity tune = new TuneEntity(request.name().strip(), request.type(),
+                request.resolvedLengthSeconds(usualLengths::of),
                 request.resolvedNotes(), request.resolvedInRotation());
         return TuneResponse.of(tunes.save(tune));
     }
@@ -38,8 +42,8 @@ public class TuneService {
     @Transactional
     public TuneResponse change(long id, TuneRequest request) {
         TuneEntity tune = find(id);
-        tune.update(request.name().strip(), request.type(), request.resolvedLengthSeconds(), request.resolvedNotes(),
-                request.resolvedInRotation());
+        tune.update(request.name().strip(), request.type(), request.resolvedLengthSeconds(usualLengths::of),
+                request.resolvedNotes(), request.resolvedInRotation());
         return TuneResponse.of(tune);
     }
 

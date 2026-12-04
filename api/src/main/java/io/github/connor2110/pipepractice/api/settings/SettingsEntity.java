@@ -25,13 +25,21 @@ public class SettingsEntity {
     @Column(name = "target_date")
     private LocalDate targetDate;
 
+    @Column(name = "target_name")
+    private String targetName;
+
     /** For JPA. */
     protected SettingsEntity() {
     }
 
-    void update(int usualMinutes, LocalDate targetDate) {
+    /** The date and its name come together: both or neither. */
+    void update(int usualMinutes, LocalDate targetDate, String targetName) {
+        if ((targetDate == null) != (targetName == null)) {
+            throw new IllegalArgumentException("A date to be ready for needs a name, and a name needs a date");
+        }
         this.usualMinutes = usualMinutes;
         this.targetDate = targetDate;
+        this.targetName = targetName;
     }
 
     public Settings toEngine() {
@@ -44,5 +52,9 @@ public class SettingsEntity {
 
     public LocalDate getTargetDate() {
         return targetDate;
+    }
+
+    public String getTargetName() {
+        return targetName;
     }
 }
