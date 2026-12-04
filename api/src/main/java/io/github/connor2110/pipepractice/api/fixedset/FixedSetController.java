@@ -3,6 +3,7 @@ package io.github.connor2110.pipepractice.api.fixedset;
 import io.github.connor2110.pipepractice.api.ConflictException;
 import io.github.connor2110.pipepractice.api.NotFoundException;
 import io.github.connor2110.pipepractice.api.plan.SessionPlanRepository;
+import io.github.connor2110.pipepractice.api.session.PracticeSessionRepository;
 import io.github.connor2110.pipepractice.api.tune.TuneEntity;
 import io.github.connor2110.pipepractice.api.tune.TuneRepository;
 import jakarta.validation.Valid;
@@ -46,11 +47,14 @@ class FixedSetController {
     private final FixedSetRepository sets;
     private final TuneRepository tunes;
     private final SessionPlanRepository plans;
+    private final PracticeSessionRepository sessions;
 
-    FixedSetController(FixedSetRepository sets, TuneRepository tunes, SessionPlanRepository plans) {
+    FixedSetController(FixedSetRepository sets, TuneRepository tunes, SessionPlanRepository plans,
+            PracticeSessionRepository sessions) {
         this.sets = sets;
         this.tunes = tunes;
         this.plans = plans;
+        this.sessions = sessions;
     }
 
     @GetMapping
@@ -93,6 +97,10 @@ class FixedSetController {
         if (!using.isEmpty()) {
             throw new ConflictException("The fixed set " + set.getName() + " is used by " + String.join(", ", using)
                     + ": take it out of those plans first");
+        }
+        if (sessions.hasPlayedFixedSet(id)) {
+            throw new ConflictException("The fixed set " + set.getName() + " has been played, so its history is in "
+                    + "the log: pause it instead");
         }
         sets.delete(set);
         return ResponseEntity.noContent().build();
