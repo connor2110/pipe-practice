@@ -1,0 +1,12 @@
+-- One date to be ready for at a time, with a name ("Winter competition"): both or neither.
+ALTER TABLE settings ADD COLUMN target_name VARCHAR(100);
+ALTER TABLE settings ADD CONSTRAINT settings_target_named
+    CHECK ((target_date IS NULL) = (target_name IS NULL));
+
+-- The piper's own usual length for a tune type: what a new tune of that type starts with.
+-- Only the types the piper changed have a row; the rest use the engine's default. Changing
+-- one never alters existing tunes. A piobaireachd keeps short, medium and long.
+CREATE TABLE usual_length (
+    type           VARCHAR(20) PRIMARY KEY CHECK (type <> 'PIOBAIREACHD'),
+    length_seconds INTEGER     NOT NULL CHECK (length_seconds > 0)
+);

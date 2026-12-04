@@ -7,6 +7,8 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.function.Function;
 
 /**
  * A tune to add or change.
@@ -24,8 +26,11 @@ public record TuneRequest(
         @Size(max = 2000) String notes,
         Boolean inRotation) {
 
-    /** The length in seconds: as given, else a piobaireachd's size, else the type's default. */
-    int resolvedLengthSeconds() {
+    /**
+     * The length in seconds: as given, else a piobaireachd's size, else the type's usual length
+     * ({@code usualLength}: the piper's own, or the engine's default).
+     */
+    int resolvedLengthSeconds(Function<TuneType, Optional<Integer>> usualLength) {
         if (lengthSeconds != null) {
             return lengthSeconds;
         }
@@ -36,7 +41,7 @@ public record TuneRequest(
             }
             return (int) piobaireachdLength.length().toSeconds();
         }
-        return (int) type.defaultLength().orElseThrow().toSeconds();
+        return usualLength.apply(type).orElseThrow();
     }
 
     String resolvedNotes() {

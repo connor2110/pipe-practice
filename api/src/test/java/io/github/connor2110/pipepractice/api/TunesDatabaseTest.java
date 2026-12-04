@@ -94,23 +94,52 @@ class TunesDatabaseTest {
     @Test
     void settingsAreReadAndReplaced() {
         assertThat(mvc.get().uri("/settings").exchange()).bodyJson()
-                .isStrictlyEqualTo("""
-                        {"usualMinutes": 30, "targetDate": null}
+                .isLenientlyEqualTo("""
+                        {"usualMinutes": 30, "targetDate": null, "targetName": null,
+                         "usualLengths": {"MARCH_2_4": 110, "REEL": 50}}
                         """);
 
         var replaced = mvc.put().uri("/settings").contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"usualMinutes": 45, "targetDate": "2027-03-14"}
+                        {"usualMinutes": 45, "targetDate": "2027-03-14", "targetName": "Winter competition"}
                         """)
                 .exchange();
 
         assertThat(replaced).hasStatusOk();
         assertThat(mvc.get().uri("/settings").exchange()).bodyJson()
-                .isStrictlyEqualTo("""
-                        {"usualMinutes": 45, "targetDate": "2027-03-14"}
+                .isLenientlyEqualTo("""
+                        {"usualMinutes": 45, "targetDate": "2027-03-14", "targetName": "Winter competition"}
                         """);
         assertThat(mvc.put().uri("/settings").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"usualMinutes\": 0}").exchange()).hasStatus(HttpStatus.BAD_REQUEST);
+        // A date needs its name.
+        assertThat(mvc.put().uri("/settings").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"usualMinutes\": 30, \"targetDate\": \"2027-03-14\"}").exchange())
+                .hasStatus(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void aNewTuneStartsWithThePipersUsualLengthAndOldTunesKeepTheirs() {
+        long before = id(mvc.post().uri("/tunes").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\": \"Reel A\", \"type\": \"REEL\"}").exchange());
+
+        assertThat(mvc.put().uri("/settings").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"usualMinutes\": 30, \"usualLengths\": {\"REEL\": 60}}").exchange()).hasStatusOk();
+        long after = id(mvc.post().uri("/tunes").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\": \"Reel B\", \"type\": \"REEL\"}").exchange());
+
+        assertThat(mvc.get().uri("/tunes/" + before).exchange()).bodyJson().extractingPath("$.lengthSeconds").isEqualTo(50);
+        assertThat(mvc.get().uri("/tunes/" + after).exchange()).bodyJson().extractingPath("$.lengthSeconds").isEqualTo(60);
+        assertThat(mvc.get().uri("/tune-types").exchange()).bodyJson()
+                .extractingPath("$[5].defaultLengthSeconds").isEqualTo(60);
+        assertThat(mvc.put().uri("/settings").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"usualMinutes\": 30, \"usualLengths\": {\"PIOBAIREACHD\": 600}}").exchange())
+                .hasStatus(HttpStatus.BAD_REQUEST);
+    }
+
+    private static long id(org.springframework.test.web.servlet.assertj.MvcTestResult created) {
+        String location = created.getResponse().getHeader("Location");
+        return Long.parseLong(location.substring(location.lastIndexOf('/') + 1));
     }
 
     @Test
