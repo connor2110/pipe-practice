@@ -1,0 +1,67 @@
+package io.github.connor2110.pipepractice.api.session;
+
+import io.github.connor2110.pipepractice.api.fixedset.FixedSetEntity;
+import io.github.connor2110.pipepractice.api.fixedset.FixedSetRepository;
+import io.github.connor2110.pipepractice.api.format.FormatEntity;
+import io.github.connor2110.pipepractice.api.format.FormatRepository;
+import io.github.connor2110.pipepractice.api.plan.SessionPlanEntity;
+import io.github.connor2110.pipepractice.api.plan.SessionPlanRepository;
+import io.github.connor2110.pipepractice.api.settings.SettingsEntity;
+import io.github.connor2110.pipepractice.api.settings.SettingsRepository;
+import io.github.connor2110.pipepractice.api.tune.TuneEntity;
+import io.github.connor2110.pipepractice.api.tune.TuneRepository;
+import io.github.connor2110.pipepractice.engine.log.PracticeLog;
+import io.github.connor2110.pipepractice.engine.model.Repertoire;
+import io.github.connor2110.pipepractice.engine.model.SessionPlan;
+import io.github.connor2110.pipepractice.engine.model.Settings;
+import java.time.LocalDate;
+import java.util.List;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Everything the engine needs, read from the database in its own terms. */
+@Service
+public class PracticeData {
+
+    /**
+     * The piper's data as of a date.
+     *
+     * @param log the log up to and including the date (later sessions are left out, so a past
+     *     date can be looked at)
+     */
+    public record Snapshot(Repertoire repertoire, List<SessionPlan> plans, Settings settings, PracticeLog log,
+            SettingsEntity settingsRow) {
+    }
+
+    private final TuneRepository tunes;
+    private final FormatRepository formats;
+    private final FixedSetRepository fixedSets;
+    private final SessionPlanRepository plans;
+    private final SettingsRepository settings;
+    private final PracticeSessionRepository sessions;
+
+    PracticeData(TuneRepository tunes, FormatRepository formats, FixedSetRepository fixedSets,
+            SessionPlanRepository plans, SettingsRepository settings, PracticeSessionRepository sessions) {
+        this.tunes = tunes;
+        this.formats = formats;
+        this.fixedSets = fixedSets;
+        this.plans = plans;
+        this.settings = settings;
+        this.sessions = sessions;
+    }
+
+    @Transactional(readOnly = true)
+    public Snapshot asOf(LocalDate date) {
+        Repertoire repertoire = new Repertoire(
+                tunes.findAllByOrderById().stream().map(TuneEntity::toEngine).toList(),
+                formats.findAllByOrderById().stream().map(FormatEntity::toEngine).toList(),
+                fixedSets.findAllByOrderById().stream().map(FixedSetEntity::toEngine).toList());
+        SettingsEntity settingsRow = settings.findAll().getFirst();
+        PracticeLog log = new PracticeLog(sessions.findAllByDateLessThanEqualOrderByDateAscIdAsc(date).stream()
+                .map(PracticeSessionEntity::toEngine)
+                .toList());
+        return new Snapshot(repertoire,
+                plans.findAllByOrderByRotationOrder().stream().map(SessionPlanEntity::toEngine).toList(),
+                settingsRow.toEngine(), log, settingsRow);
+    }
+}

@@ -288,8 +288,8 @@ class RecommenderTest {
             assertThat(recommendation.session().total()).isEqualTo(Duration.parse("PT26M30S"));
             LengthSuggestion suggestion = recommendation.lengthSuggestion().orElseThrow();
             assertThat(suggestion.changes()).containsExactly(
-                    new LengthSuggestion.Change(plan.blocks().get(0), 1),
-                    new LengthSuggestion.Change(plan.blocks().get(1), 1));
+                    new LengthSuggestion.Change(0, plan.blocks().get(0), 1),
+                    new LengthSuggestion.Change(1, plan.blocks().get(1), 1));
             assertThat(suggestion.session().total()).isEqualTo(Duration.parse("PT19M15S"));
             assertThat(suggestion.session().items()).extracting(item -> item.tunes().size()).containsExactly(3, 3, 1);
         }
@@ -305,7 +305,7 @@ class RecommenderTest {
 
             assertThat(usualNight.lengthSuggestion()).isEmpty();
             LengthSuggestion suggestion = longNight.lengthSuggestion().orElseThrow();
-            assertThat(suggestion.changes()).containsExactly(new LengthSuggestion.Change(short_.blocks().get(0), 4));
+            assertThat(suggestion.changes()).containsExactly(new LengthSuggestion.Change(0, short_.blocks().get(0), 4));
             assertThat(suggestion.session().total()).isEqualTo(Duration.ofMinutes(27));
         }
 

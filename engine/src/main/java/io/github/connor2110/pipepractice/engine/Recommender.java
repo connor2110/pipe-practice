@@ -110,7 +110,7 @@ public final class Recommender {
         for (int i = 0; i < plan.blocks().size(); i++) {
             Block block = plan.blocks().get(i);
             if (block.count() != suggested.get(i)) {
-                changes.add(new LengthSuggestion.Change(block, suggested.get(i)));
+                changes.add(new LengthSuggestion.Change(i, block, suggested.get(i)));
             }
         }
         return changes;

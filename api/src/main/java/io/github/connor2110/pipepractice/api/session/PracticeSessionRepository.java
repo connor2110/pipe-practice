@@ -1,0 +1,30 @@
+package io.github.connor2110.pipepractice.api.session;
+
+import java.time.LocalDate;
+import java.util.List;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+public interface PracticeSessionRepository extends JpaRepository<PracticeSessionEntity, Long> {
+
+    /** The log up to and including a date, oldest first; sessions on one date in the order logged. */
+    List<PracticeSessionEntity> findAllByDateLessThanEqualOrderByDateAscIdAsc(LocalDate date);
+
+    List<PracticeSessionEntity> findAllByDateBetweenOrderByDateAscIdAsc(LocalDate from, LocalDate to);
+
+    @Query("SELECT COUNT(t) FROM PlayedItemEntity i JOIN i.tunes t WHERE t.tuneId = :tuneId")
+    long timesLogged(@Param("tuneId") long tuneId);
+
+    @Query("SELECT COUNT(i) FROM PlayedItemEntity i WHERE i.fixedSetId = :fixedSetId")
+    long timesSetLogged(@Param("fixedSetId") long fixedSetId);
+
+    /** Whether the log has this tune in it, played or not. */
+    default boolean hasPlayedTune(long tuneId) {
+        return timesLogged(tuneId) > 0;
+    }
+
+    default boolean hasPlayedFixedSet(long fixedSetId) {
+        return timesSetLogged(fixedSetId) > 0;
+    }
+}
