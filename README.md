@@ -35,6 +35,21 @@ cli/      A command line over the engine: reads JSON files, prints a session, ap
 samples/  A made-up repertoire and log.
 ```
 
+## The API (in progress)
+
+`api/` is a Spring Boot REST API over the engine, storing everything in PostgreSQL (JPA, with
+Flyway migrations). So far: tunes, tune types, settings, and suggestions from a catalogue of
+well-known tune names while a new tune's name is typed (`GET /tune-names?search=...`). To run it:
+
+```
+cp .env.example .env        # then choose a password in .env
+docker compose up -d        # PostgreSQL 18 on localhost:5432
+DB_PASSWORD=... ./gradlew :api:bootRun
+```
+
+The OpenAPI docs are at http://localhost:8080/docs. The database tests use Testcontainers, so they
+need Docker; without it they are skipped.
+
 ## Build and test
 
 Needs a JDK 21 or later to run Gradle; the build itself uses Java 25 and downloads it if needed.
