@@ -80,16 +80,16 @@ class TunesDatabaseTest {
                     ('100% Invented', 'REEL')
                 """);
 
-        var result = mvc.get().uri("/tune-names?search=GLEN").exchange();
+        var result = mvc.get().uri("/tune-names").param("search", "GLEN").exchange();
 
         assertThat(result).bodyJson().isStrictlyEqualTo("""
                 [{"name": "Glenside Made-up Jig", "type": "JIG"},
                  {"name": "Example Glen Reel", "type": "REEL"},
                  {"name": "The Glen Example", "type": "MARCH_2_4"}]
                 """);
-        assertThat(mvc.get().uri("/tune-names?search=0%25").exchange()).bodyJson()
+        assertThat(mvc.get().uri("/tune-names").param("search", "0%").exchange()).bodyJson()
                 .extractingPath("$[*].name").asArray().containsExactly("100% Invented");
-        assertThat(mvc.get().uri("/tune-names?search=glen&limit=1").exchange()).bodyJson()
+        assertThat(mvc.get().uri("/tune-names").param("search", "glen").param("limit", "1").exchange()).bodyJson()
                 .extractingPath("$.length()").isEqualTo(1);
     }
 
