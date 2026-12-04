@@ -1,11 +1,12 @@
-# Pipe practice
+# Birl
 
 A practice planner for solo pipers: it says what to play each night so that, over time, every tune
 gets about the same practice and plays in varied combinations, rather than the same favourites
 over and over.
 
 **Status: release 0.** The recommendation engine and a small command line. There is no app yet.
-See [`docs/PLAN.md`](docs/PLAN.md) for the plan and the rules.
+See [`docs/PLAN.md`](docs/PLAN.md) for the plan and the rules, and
+[`docs/DESIGN.md`](docs/DESIGN.md) for the design of the app to come.
 
 ## How it decides
 

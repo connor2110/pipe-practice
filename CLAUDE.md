@@ -1,4 +1,6 @@
-# Pipe practice — working notes
+# Birl (pipe-practice) — working notes
+
+The app is called **Birl**; the repository and folder stay `pipe-practice`.
 
 A practice planner for a solo piper: a general "practise everything evenly" app, not a
 competition planner.
@@ -13,7 +15,8 @@ favourite over and over. A date (a competition, say) is optional: if one is set,
 everything gets played at least once in the fortnight before it.
 
 **Read [`docs/PLAN.md`](docs/PLAN.md) first.** It holds the version 1 scope, the
-scheduling rules, the data model and the release order.
+scheduling rules, the data model and the release order. [`docs/DESIGN.md`](docs/DESIGN.md)
+is the design for release 1, signed off by Connor: follow it for anything visual.
 
 **Where things stand (4 Dec 2026):** release 0 (the engine and its command line) is built,
 not yet committed. The open questions left in PLAN.md §10 don't block it. When Connor
