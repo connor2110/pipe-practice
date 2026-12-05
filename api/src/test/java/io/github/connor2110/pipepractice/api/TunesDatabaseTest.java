@@ -152,7 +152,7 @@ class TunesDatabaseTest {
         assertThat(mvc.get().uri("/tunes/" + before).exchange()).bodyJson().extractingPath("$.lengthSeconds").isEqualTo(50);
         assertThat(mvc.get().uri("/tunes/" + after).exchange()).bodyJson().extractingPath("$.lengthSeconds").isEqualTo(60);
         assertThat(mvc.get().uri("/tune-types").exchange()).bodyJson()
-                .extractingPath("$[5].defaultLengthSeconds").isEqualTo(60);
+                .extractingPath("$[?(@.type == 'REEL')].defaultLengthSeconds").asArray().containsExactly(60);
         assertThat(mvc.put().uri("/settings").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"usualMinutes\": 30, \"usualLengths\": {\"PIOBAIREACHD\": 600}}").exchange())
                 .hasStatus(HttpStatus.BAD_REQUEST);
@@ -185,7 +185,8 @@ class TunesDatabaseTest {
 
         assertThat(mvc.get().uri("/tunes/" + tune).exchange()).bodyJson().extractingPath("$.lengthSeconds").isEqualTo(900);
         assertThat(mvc.get().uri("/tune-types").exchange()).bodyJson()
-                .extractingPath("$[9].lengthChoices[1].lengthSeconds").isEqualTo(900);
+                .extractingPath("$[?(@.type == 'PIOBAIREACHD')].lengthChoices[1].lengthSeconds").asArray()
+                .containsExactly(900);
         // Short, medium and long stay in that order.
         assertThat(mvc.put().uri("/settings").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"usualMinutes\": 30, \"piobaireachdLengths\": {\"SHORT\": 1000}}").exchange())

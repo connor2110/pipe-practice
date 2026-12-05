@@ -18,16 +18,17 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 /**
  * The tune-name catalogue loaded from a file outside the repository when the API starts, into
- * PostgreSQL, then suggested while a name is typed. The names are made up.
+ * PostgreSQL, then suggested while a name is typed. The names are made up, and start with a word
+ * no other test uses: the tests share one database, and the import runs before any test empties it.
  */
 @DatabaseTest
 class TuneNameImportDatabaseTest {
 
     private static final Path FILE = file("""
             name,type
-            Made-up Farewell to Nowhere,MARCH_4_4
-            "Made-up Gathering, The",MARCH_12_8
-            Made-up Hymn,HYMN
+            Importfile Farewell to Nowhere,MARCH_4_4
+            "Importfile Gathering, The",MARCH_12_8
+            Importfile Hymn,HYMN
             """);
 
     @DynamicPropertySource
@@ -57,14 +58,14 @@ class TuneNameImportDatabaseTest {
 
     @Test
     void namesFromTheFileAreSuggestedAndLoadingAgainAddsNothing() throws Exception {
-        assertThat(mvc.get().uri("/tune-names").param("search", "made-up").exchange()).bodyJson().isStrictlyEqualTo("""
-                [{"name": "Made-up Farewell to Nowhere", "type": "MARCH_4_4"},
-                 {"name": "Made-up Gathering, The", "type": "MARCH_12_8"}]
+        assertThat(mvc.get().uri("/tune-names").param("search", "importfile").exchange()).bodyJson().isStrictlyEqualTo("""
+                [{"name": "Importfile Farewell to Nowhere", "type": "MARCH_4_4"},
+                 {"name": "Importfile Gathering, The", "type": "MARCH_12_8"}]
                 """);
 
         tuneNameImport.run(new DefaultApplicationArguments());
 
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM tune_name WHERE name LIKE 'Made-up%'", Integer.class))
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM tune_name WHERE name LIKE 'Importfile%'", Integer.class))
                 .isEqualTo(2);
     }
 }
