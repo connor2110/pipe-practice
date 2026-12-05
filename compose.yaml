@@ -1,7 +1,7 @@
-# Birl locally: the database and the API.
+# Birl locally: the database, the API and the web app.
 #   cp .env.example .env    (then choose a password in it; git ignores .env)
 #   docker compose up -d --build
-# The API is then on http://localhost:8080 (its docs at /docs).
+# The app is then on http://localhost:3000, and the API on http://localhost:8080 (its docs at /docs).
 services:
   db:
     image: postgres:18
@@ -30,6 +30,13 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
+  web:
+    build: ./web
+    ports:
+      - "127.0.0.1:3000:80"
+    depends_on:
+      - api
 
 volumes:
   db-data:

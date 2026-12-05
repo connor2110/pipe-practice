@@ -32,3 +32,8 @@ updates:
       # typescript-eslint supports TypeScript up to 6.0; move to 7 when it does.
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: docker
+    directory: /web
+    schedule:
+      interval: weekly

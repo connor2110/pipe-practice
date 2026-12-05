@@ -36,7 +36,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
           cache-dependency-path: web/package-lock.json
 
@@ -46,7 +46,7 @@ jobs:
       - run: npm test
       - run: npm run build
 
-  # The API's container image builds, and the stack starts and answers.
+  # The images build, and the whole stack starts and answers: the app, and the API through it.
   image:
     runs-on: ubuntu-latest
     steps:
@@ -58,7 +58,9 @@ jobs:
         run: |
           docker compose up -d --build --wait
           curl --fail --retry 20 --retry-delay 3 --retry-all-errors http://localhost:8080/tune-types
+          curl --fail --silent http://localhost:3000/ | grep -q '<title>Birl</title>'
+          curl --fail --silent http://localhost:3000/api/tune-types | grep -q PIOBAIREACHD
 
       - name: Show the API's log if it failed
         if: failure()
-        run: docker compose logs api
+        run: docker compose logs api web
