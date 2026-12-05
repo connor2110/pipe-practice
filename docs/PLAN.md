@@ -338,7 +338,8 @@ Document it with OpenAPI.
 - **The date rule suggests, never forces.** If a tune still needs a play before the
   date and its type isn't in tonight's plan, the app offers to add an item for it.
 - **A tune can repeat in one session,** but the engine only repeats one once every
-  other tune of its type is already in tonight's session.
+  other tune of its type is already in tonight's session. The piper can pick a repeat by hand
+  ("One tune of my choosing" offers tunes already tonight; Connor, 5 Dec 2026).
 - **The balance window is the last 4 weeks.** Only plays in that window count towards
   which tune is behind.
 - **No focus tunes in version 1.** Every tune of a type gets an even share. Noted as a

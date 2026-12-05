@@ -220,19 +220,33 @@ test('a swap while the session still can’t start: the start carries the swappe
     .toEqual([['1:false', '2:false', '4:true'], ['3:false']])
 })
 
-test('"One tune of my choosing": tunes already tonight can\'t be picked; another is added on its own', async () => {
+test('"One tune of my choosing": a tune is added on its own', async () => {
   render(<App date="2026-12-05" />)
   await userEvent.click(await screen.findByRole('button', { name: 'Add item' }))
   const sheet = await screen.findByRole('dialog', { name: 'Add to tonight' })
   await userEvent.click(await within(sheet).findByRole('button', { name: 'One tune of my choosing' }))
 
   const choose = screen.getByRole('dialog', { name: 'A tune of your choosing' })
-  expect(within(choose).getByRole('button', { name: /^Reel A/ })).toBeDisabled()
-  expect(within(choose).getByRole('button', { name: /^Reel B/ })).toBeDisabled()
   expect(within(choose).queryByRole('button', { name: /^Reel D/ })).not.toBeInTheDocument()
   await userEvent.click(within(choose).getByRole('button', { name: /^Reel C/ }))
 
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(screen.getByText('Reel C')).toBeInTheDocument()
   expect(screen.getByText('5:40 of 30:00 planned')).toBeInTheDocument()
+})
+
+test('"One tune of my choosing": a tune already tonight can be picked again, for a deliberate repeat', async () => {
+  render(<App date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Add item' }))
+  const sheet = await screen.findByRole('dialog', { name: 'Add to tonight' })
+  await userEvent.click(await within(sheet).findByRole('button', { name: 'One tune of my choosing' }))
+
+  const choose = screen.getByRole('dialog', { name: 'A tune of your choosing' })
+  const reelA = within(choose).getByRole('button', { name: /^Reel A/ })
+  expect(reelA).toBeEnabled()
+  expect(reelA).toHaveTextContent("In tonight's session")
+  await userEvent.click(reelA)
+
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(screen.getAllByText('Reel A')).toHaveLength(2)
 })
