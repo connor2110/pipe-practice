@@ -25,7 +25,8 @@ public enum TuneType {
     HORNPIPE("hornpipe", "hornpipes", Duration.ofSeconds(95), 4),
     JIG("jig", "jigs", Duration.ofSeconds(65), 4),
     SLOW_AIR("slow air", "slow airs", Duration.ofSeconds(105), 2),
-    PIOBAIREACHD("piobaireachd", "piobaireachds", null, 0);
+    // Pipers say "piobaireachd" for one or many (Connor, 5 Dec 2026).
+    PIOBAIREACHD("piobaireachd", "piobaireachd", null, 0);
 
     private final String displayName;
     private final String pluralName;

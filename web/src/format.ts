@@ -43,8 +43,9 @@ export function capitalised(words: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
-/** "2/4 march" → "2/4 marches", "reel" → "reels". */
+/** "2/4 march" → "2/4 marches", "reel" → "reels"; "piobaireachd" is the same for one or many. */
 export function pluralOf(name: string): string {
+  if (name === 'piobaireachd') return name
   return name.endsWith('ch') ? `${name}es` : `${name}s`
 }
 

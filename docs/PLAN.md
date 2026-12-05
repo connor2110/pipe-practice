@@ -134,7 +134,7 @@ The engine fills the chosen length by picking items, keeping these even in this 
    the whole log). Break any remaining tie by a stable order, never at random, so the
    same inputs always give the same recommendation and it can be tested.
    - Balance is **within a type only**, by number of plays: marches against the other
-     marches, piobaireachds against the other piobaireachds. Types are never balanced
+     marches, piobaireachd against the other piobaireachd. Types are never balanced
      against each other, by plays or by minutes.
    - In real life a gap can open up (edited or off-plan sessions). The tune furthest
      behind is simply picked up first, so a gap never keeps growing.
@@ -318,7 +318,7 @@ Document it with OpenAPI.
      engine still picks the tunes, so it stays deterministic.
    - It proposes the change and the piper confirms it. Nothing is applied unasked.
    - Needs sign-in (release 3) and a per-user daily cap, so nobody can run up the bill.
-   - Dictation mangles piping terms ("p roots" for piobaireachds), so the instructions
+   - Dictation mangles piping terms ("p roots" for piobaireachd), so the instructions
      list the common mishearings.
    - Use the Claude API through the official Java SDK. Start with the smallest model
      (Claude Haiku 5.5); move up only if it misreads requests.
