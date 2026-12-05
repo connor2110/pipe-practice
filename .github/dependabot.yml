@@ -43,3 +43,8 @@ updates:
     directory: /web
     schedule:
       interval: weekly
+    ignore:
+      # Node stays on its current LTS (24, matching CI's node-version). Odd-numbered majors never
+      # get long-term support, so a major move is a PR of its own, CI and the image together.
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
