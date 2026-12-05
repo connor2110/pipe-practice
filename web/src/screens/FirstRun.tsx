@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { api, ApiError, type Tune, type TuneType, type TuneTypeInfo } from '../api'
-import { minutesAndSeconds } from '../format'
+import { minutesAndSeconds, typeChip, typeHeading } from '../format'
 import { useLoad } from '../useLoad'
 import { NameField } from './NameField'
 import { STARTER_PLANS, typesNeeded, type StarterPlan } from './starterPlans'
@@ -72,7 +72,7 @@ function AddTunes({ types, tunes, onAdded, onNext }: {
       <div className="chips" role="group" aria-label="Type">
         {types.map((t) => (
           <button key={t.type} type="button" className="chip" aria-pressed={t.type === type} onClick={() => setType(t.type)}>
-            {t.name}
+            {typeChip(t)}
           </button>
         ))}
       </div>
@@ -91,8 +91,8 @@ function AddTunes({ types, tunes, onAdded, onNext }: {
       {types.map((t) => {
         const ofType = tunes.filter((tune) => tune.type === t.type)
         return ofType.length === 0 ? null : (
-          <section key={t.type} aria-label={t.name}>
-            <h2 className="block-label group-heading">{t.name}</h2>
+          <section key={t.type} aria-label={typeHeading(t)}>
+            <h2 className="block-label group-heading">{typeHeading(t)}</h2>
             <ul className="hairline-list">
               {ofType.map((tune) => <li key={tune.id} className="tune-row"><span className="tune-name">{tune.name}</span></li>)}
             </ul>

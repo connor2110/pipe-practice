@@ -80,7 +80,7 @@ test('Repertoire marks a tune behind in words as well as gold, and a paused one 
   render(<App date="2026-12-05" />)
   await userEvent.click(await screen.findByRole('button', { name: 'Repertoire' }))
 
-  const reels = await screen.findByRole('region', { name: 'reel' })
+  const reels = await screen.findByRole('region', { name: 'Reels' })
   const rows = within(reels).getAllByRole('listitem')
   expect(rows[0]).toHaveTextContent('Reel A4, 2 days ago')
   expect(rows[1]).toHaveTextContent('Behind')
@@ -94,7 +94,7 @@ test('Progress shows the streak and a bar per tune in rotation', async () => {
 
   expect(await screen.findByText('nights in a row')).toBeInTheDocument()
   expect(screen.getByText('longest run')).toBeInTheDocument()
-  const reels = screen.getByRole('region', { name: 'reel' })
+  const reels = screen.getByRole('region', { name: 'Reels' })
   expect(within(reels).getAllByRole('listitem')).toHaveLength(2)
 })
 
