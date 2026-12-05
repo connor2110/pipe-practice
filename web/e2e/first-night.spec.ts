@@ -8,8 +8,8 @@ test('first run, then tonight\'s session played through, then the streak', async
   await expect(page.getByRole('heading', { name: 'Add your tunes' })).toBeVisible()
   const tunes: [string, string][] = [
     ['3/4 march', '3/4 March A'], ['3/4 march', '3/4 March B'], ['3/4 march', '3/4 March C'],
-    ['2/4 march', '2/4 March A'], ['strathspey', 'Strathspey A'], ['reel', 'Reel A'],
-    ['piobaireachd', 'Piobaireachd A'],
+    ['2/4 march', '2/4 March A'], ['Strathspey', 'Strathspey A'], ['Reel', 'Reel A'],
+    ['Piobaireachd', 'Piobaireachd A'],
   ]
   for (const [type, name] of tunes) {
     await page.getByRole('button', { name: type, exact: true }).click()

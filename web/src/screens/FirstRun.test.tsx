@@ -58,10 +58,10 @@ test('a new piper adds tunes, picks a plan and a length, and gets tonight\'s ses
   expect(screen.queryByRole('navigation', { name: 'Screens' })).not.toBeInTheDocument()
   await addTune('3/4 march', '3/4 March A')
   await addTune('2/4 march', '2/4 March A')
-  await addTune('strathspey', 'Strathspey A')
-  await addTune('reel', 'Reel A')
-  await addTune('piobaireachd', 'Piobaireachd A')
-  expect(within(screen.getByRole('region', { name: 'reel' })).getByText('Reel A')).toBeInTheDocument()
+  await addTune('Strathspey', 'Strathspey A')
+  await addTune('Reel', 'Reel A')
+  await addTune('Piobaireachd', 'Piobaireachd A')
+  expect(within(screen.getByRole('region', { name: 'Reels' })).getByText('Reel A')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Next' }))
 
   // A plan needing a type not added yet is greyed out, and says why.
@@ -89,7 +89,7 @@ test('"Build my own" goes to the Plans screen', async () => {
   render(<App date="2026-12-05" />)
 
   await screen.findByRole('heading', { name: 'Add your tunes' })
-  await addTune('reel', 'Reel A')
+  await addTune('Reel', 'Reel A')
   await userEvent.click(screen.getByRole('button', { name: 'Next' }))
   await userEvent.click(await screen.findByRole('radio', { name: 'Build my own' }))
   await userEvent.click(screen.getByRole('button', { name: 'Next' }))

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Minus, Plus } from 'lucide-react'
 import { api, ApiError, type Tune, type TuneChange, type TuneType, type TuneTypeInfo } from '../api'
-import { minutesAndSeconds, sinceLastPlayed } from '../format'
+import { minutesAndSeconds, sinceLastPlayed, typeChip } from '../format'
 import { useLoad } from '../useLoad'
 import { NameField } from './NameField'
 
@@ -138,7 +138,7 @@ function TuneForm({ tune, types, recent, date, onClose }: {
         <div className="chips">
           {types.map((t) => (
             <button key={t.type} type="button" className="chip" aria-pressed={t.type === type}
-              onClick={() => chooseType(t.type)}>{t.name}</button>
+              onClick={() => chooseType(t.type)}>{typeChip(t)}</button>
           ))}
         </div>
       </fieldset>

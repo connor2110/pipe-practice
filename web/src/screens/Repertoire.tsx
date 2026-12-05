@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { api, type FixedSet, type FixedSetProgress, type TuneProgress, type TuneType, type TuneTypeInfo } from '../api'
-import { minutesAndSeconds, sinceLastPlayed } from '../format'
+import { minutesAndSeconds, sinceLastPlayed, typeChip, typeHeading } from '../format'
 import { useLoad } from '../useLoad'
 import { EditFixedSet } from './EditFixedSet'
 import { EditTune } from './EditTune'
@@ -75,7 +75,7 @@ export function Repertoire({ date }: { date: string }) {
         {types.filter((type) => progress.tunes.some((tune) => tune.type === type.type)).map((type) => (
           <button key={type.type} type="button" className="chip" aria-pressed={filter === type.type}
             onClick={() => setFilter(type.type)}>
-            {type.name}
+            {typeChip(type)}
           </button>
         ))}
         <button type="button" className="chip" aria-pressed={filter === 'SETS'} onClick={() => setFilter('SETS')}>
@@ -105,8 +105,8 @@ function TypeGroup({ type, tunes, date, onOpen }: {
     return null
   }
   return (
-    <section aria-label={type.name}>
-      <h2 className="block-label group-heading">{type.name}</h2>
+    <section aria-label={typeHeading(type)}>
+      <h2 className="block-label group-heading">{typeHeading(type)}</h2>
       <ul className="hairline-list">
         {tunes.map((tune) => (
           <li key={tune.id}>
