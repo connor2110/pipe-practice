@@ -53,7 +53,8 @@ test('a plan shows its blocks, their rough lengths and the total against the usu
 
   const plan = await screen.findByRole('region', { name: 'Plan A' })
   expect(within(plan).getByText('3/4 marches')).toBeInTheDocument()
-  expect(within(plan).getByText('Set of 3, about 1:10 each')).toBeInTheDocument()
+  // Three 3/4 marches are one block: its time is theirs added together.
+  expect(within(plan).getByText('3 tunes, about 3:30')).toBeInTheDocument()
   expect(within(plan).getByText('About 3:45')).toBeInTheDocument()
   expect(within(plan).getByText('Usual length 30:00; this plan about 11:00')).toBeInTheDocument()
   expect(screen.getByText('Next in the rotation: Plan A')).toBeInTheDocument()
@@ -163,10 +164,12 @@ test('after a cancelled drag, the grip still opens the arrows from the keyboard'
   layout.mockRestore()
 })
 
-test('a block can be taken out', async () => {
+test('a block can be taken out: for tunes of one type, one tune at a time, then the block', async () => {
   render(<Plans date="2026-12-05" />)
 
-  await userEvent.click(await screen.findByRole('button', { name: 'Take out 3/4 marches' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'One fewer 3/4 marches' }))
+  await userEvent.click(screen.getByRole('button', { name: 'One fewer 3/4 marches' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Take out 3/4 march' }))
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
   await waitFor(() => expect(saved).toHaveLength(1))
@@ -352,4 +355,16 @@ test('the rotation saves one move at a time: a second move waits for the first s
   await userEvent.click(screen.getByRole('button', { name: 'Move Plan C up' }))
   expect(saved.map((s) => s.body)).toEqual([{ planIds: [1, 3, 2] }, { planIds: [3, 1, 2] }])
   await act(async () => finish?.())
+})
+
+test('stepping a block of one type changes how many tunes are in the one block', async () => {
+  render(<Plans date="2026-12-05" />)
+
+  await userEvent.click(await screen.findByRole('button', { name: 'One more 3/4 marches' }))
+  expect(within(screen.getByRole('region', { name: 'Plan A' })).getByText('4 tunes, about 4:40')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+  await waitFor(() => expect(saved).toHaveLength(1))
+  expect((saved[0]?.body as { blocks: unknown[] }).blocks[0]).toEqual(
+    { kind: 'TYPE', format: null, type: 'MARCH_3_4', size: 4, fixedSetId: null, count: 1 })
 })

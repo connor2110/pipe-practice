@@ -67,8 +67,16 @@ public class PlanBlock {
         this.count = count;
     }
 
-    /** The engine's block. Formats and fixed sets are referred to by id as text, as the engine knows them. */
+    /**
+     * The engine's block. Formats and fixed sets are referred to by id as text, as the engine knows
+     * them. Several tunes of one type are one item however the block counts them (Connor, 5 Dec
+     * 2026): a TYPE block of {@code count} sets of {@code size} is one group of size x count tunes,
+     * played as one, and dropped or kept whole on a short night.
+     */
     public Block toEngine() {
+        if (kind == Kind.TYPE) {
+            return new Block(new ItemKind.OfType(tuneType, size * count), 1);
+        }
         ItemKind itemKind = switch (kind) {
             case FORMAT -> new ItemKind.OfFormat(formatId);
             case TYPE -> new ItemKind.OfType(tuneType, size);
