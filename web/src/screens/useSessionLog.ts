@@ -14,6 +14,8 @@ export interface SessionLog {
   saved: () => Promise<void>
   /** Why the last write failed, if it did. */
   error: string | null
+  /** Whether tonight's session is in the log yet: once it is, tonight's items are settled. */
+  started: boolean
 }
 
 /**
@@ -24,10 +26,11 @@ export interface SessionLog {
 export function useSessionLog(date: string, planId: number, lengthSeconds: number, items: Item[]): SessionLog {
   const [played, setPlayed] = useState<Played>(() => items.map((item) => item.tunes.map(() => false)))
   const [error, setError] = useState<string | null>(null)
+  const [started, setStarted] = useState(false)
   const sessionId = useRef<Promise<number> | null>(null)
   const queue = useRef<Promise<void>>(Promise.resolve())
 
-  function started(): Promise<number> {
+  function inLog(): Promise<number> {
     sessionId.current ??= api.startSession({
       date,
       lengthMinutes: Math.round(lengthSeconds / 60),
@@ -52,10 +55,15 @@ export function useSessionLog(date: string, planId: number, lengthSeconds: numbe
   return {
     played,
     error,
-    start: () => write(started),
+    started,
+    start: () => {
+      setStarted(true)
+      write(inLog)
+    },
     mark: (item, tune, value) => {
+      setStarted(true)
       setPlayed((now) => now.map((row, i) => (i === item ? row.map((flag, t) => (t === tune ? value : flag)) : row)))
-      write(async () => api.markPlayed(await started(), item, tune, value))
+      write(async () => api.markPlayed(await inLog(), item, tune, value))
     },
     saved: () => queue.current,
   }
