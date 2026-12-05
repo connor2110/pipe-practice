@@ -49,27 +49,43 @@ export function listNames(names: string[]): string {
  * A shorter night: the plan is over tonight's length, so whole items are suggested for dropping.
  * Gold, as it needs an answer. Nothing changes until the piper answers.
  */
-export function ShorterNight({ recommendation, dropped, onDrop, onKeep }: {
+export function ShorterNight({ recommendation, dropped, choosing, onDrop, onKeep, onChoose }: {
   recommendation: Recommendation
+  /** The items to drop: the suggestion's, or the piper's own choice. */
   dropped: Set<number>
+  /** Whether the piper is choosing which items to drop ("Drop something else"). */
+  choosing: boolean
   onDrop: () => void
   onKeep: () => void
+  onChoose: () => void
 }) {
   const suggestion = recommendation.suggestion
   if (suggestion === null) return null
   const over = recommendation.totalSeconds - recommendation.lengthSeconds
   const names = recommendation.items.filter((_, i) => dropped.has(i)).map((item) => item.name)
   const stays = recommendation.items.filter((_, i) => !dropped.has(i)).map((item) => item.name)
+  const kept = recommendation.items.reduce((sum, item, i) => sum + (dropped.has(i) ? 0 : item.lengthSeconds), 0)
+  const those = names.length === 1 ? 'it' : names.length === 2 ? 'those two' : `those ${names.length}`
   return (
     <section className="choice" aria-label="Shorter night">
       <span className="tag tag-gold figures">Over by {minutesAndSeconds(over)}</span>
-      <p>
-        Drop {listNames(names)}, to make it {minutesAndSeconds(suggestion.totalSeconds)} of{' '}
-        {minutesAndSeconds(recommendation.lengthSeconds)}.{stays.length > 0 && ` ${listNames(stays)} stay.`}
-      </p>
-      <button type="button" className="primary-button" onClick={onDrop}>
-        Drop {names.length === 1 ? 'it' : names.length === 2 ? 'those two' : `those ${names.length}`}
+      {choosing ? (
+        <p>
+          Tap Drop on the items to leave out tonight: that makes it {minutesAndSeconds(kept)} of{' '}
+          {minutesAndSeconds(recommendation.lengthSeconds)}.
+          {stays.length === 0 && ' Keep at least one item to play.'}
+        </p>
+      ) : (
+        <p>
+          Drop {listNames(names)}, to make it {minutesAndSeconds(suggestion.totalSeconds)} of{' '}
+          {minutesAndSeconds(recommendation.lengthSeconds)}.{stays.length > 0 && ` ${listNames(stays)} stay.`}
+        </p>
+      )}
+      <button type="button" className="primary-button" disabled={choosing && (names.length === 0 || stays.length === 0)}
+        onClick={onDrop}>
+        {choosing ? (names.length === 0 ? 'Drop these' : `Drop ${those}`) : `Drop ${those}`}
       </button>
+      {!choosing && <button type="button" className="link-button" onClick={onChoose}>Drop something else</button>}
       <button type="button" className="link-button" onClick={onKeep}>Keep it all</button>
     </section>
   )
