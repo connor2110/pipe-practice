@@ -29,4 +29,6 @@ test('type names: sentence case on a chip, plural in a heading; a leading figure
   expect(typeHeading({ name: 'reel' })).toBe('Reels')
   expect(typeHeading({ name: '2/4 march' })).toBe('2/4 marches')
   expect(typeHeading({ name: 'slow air' })).toBe('Slow airs')
+  // Pipers say "piobaireachd" for one or many.
+  expect(typeHeading({ name: 'piobaireachd' })).toBe('Piobaireachd')
 })
