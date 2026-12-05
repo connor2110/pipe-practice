@@ -13,6 +13,8 @@ interface Catalogue {
   formats: Format[]
   fixedSets: FixedSet[]
   usualMinutes: number
+  /** Advanced is on: timed blocks (a warm-up) can be added. */
+  advanced: boolean
 }
 
 /**
@@ -44,7 +46,8 @@ export function Plans({ date, buildOwn = false }: {
     )
   }
   const [plans, progress, types, formats, fixedSets, settings] = loaded.value
-  const catalogue: Catalogue = { types, formats, fixedSets, usualMinutes: settings.usualMinutes }
+  const catalogue: Catalogue = { types, formats, fixedSets, usualMinutes: settings.usualMinutes,
+    advanced: settings.advanced ?? false }
   const plan = chosen === 'new' ? null : plans.find((p) => p.id === chosen) ?? plans[0] ?? null
   const saved = (id?: number) => {
     setChosen(id ?? null)
@@ -285,6 +288,9 @@ function AddBlock({ catalogue, onAdd, onCancel }: {
   onCancel: () => void
 }) {
   const [size, setSize] = useState(1)
+  // A timed block: the piper's own name, with suggestions, and how many minutes.
+  const [label, setLabel] = useState('Warm-up')
+  const [minutes, setMinutes] = useState(5)
   const empty = { format: null, type: null, size: null, fixedSetId: null, count: 1 }
   const row = (key: string, words: string, block: PlanBlock, detail?: string) => (
     <li key={key}>
@@ -329,6 +335,38 @@ function AddBlock({ catalogue, onAdd, onCancel }: {
           {catalogue.fixedSets.map((set) => row(`set-${set.id}`, set.name, { ...empty, kind: 'FIXED_SET', fixedSetId: set.id }))}
         </ul>
       </section>
+      {catalogue.advanced && (
+        <section aria-label="A timed block">
+          <h3 className="block-label group-heading">A timed block</h3>
+          <p className="secondary">A warm-up or technique: it counts towards the session's time, but isn't logged.</p>
+          <label className="field">
+            <span className="field-label">Name</span>
+            <input className="text-input" type="text" value={label} maxLength={40}
+              onChange={(event) => setLabel(event.target.value)} />
+          </label>
+          <div className="chips" role="group" aria-label="Suggested names">
+            {['Warm-up', 'Technique'].map((name) => (
+              <button key={name} type="button" className="chip" aria-pressed={label === name} onClick={() => setLabel(name)}>
+                {name}
+              </button>
+            ))}
+          </div>
+          <div className="stepper-row">
+            <span id="timed-minutes">Minutes</span>
+            <span className="stepper" role="group" aria-labelledby="timed-minutes">
+              <button type="button" className="chip" aria-label="One minute fewer" disabled={minutes <= 1}
+                onClick={() => setMinutes(minutes - 1)}><Minus size={18} aria-hidden="true" /></button>
+              <span className="figures stepper-value">{minutes}</span>
+              <button type="button" className="chip" aria-label="One minute more" disabled={minutes >= 60}
+                onClick={() => setMinutes(minutes + 1)}><Plus size={18} aria-hidden="true" /></button>
+            </span>
+          </div>
+          <button type="button" className="chip" disabled={label.trim() === ''}
+            onClick={() => onAdd({ ...empty, kind: 'TIMED', label: label.trim(), minutes })}>
+            Add {label.trim() || 'it'}, {minutes} min
+          </button>
+        </section>
+      )}
       <button type="button" className="chip wide-chip" onClick={onCancel}>Cancel</button>
     </Sheet>
   )
@@ -347,6 +385,8 @@ export function describe(block: PlanBlock, catalogue: Pick<Catalogue, 'types' | 
       return 'Any fixed set'
     case 'FIXED_SET':
       return catalogue.fixedSets.find((set) => set.id === block.fixedSetId)?.name ?? 'A fixed set'
+    case 'TIMED':
+      return block.label ?? 'Warm-up'
   }
 }
 
@@ -356,6 +396,9 @@ function detail(block: PlanBlock, catalogue: Catalogue): string {
   if (block.kind === 'TYPE' && block.size && block.size > 1) {
     const one = roughLength({ ...block, size: 1 }, catalogue)
     return `Set of ${block.size}, about ${minutesAndSeconds(Math.round(one))} each`
+  }
+  if (block.kind === 'TIMED') {
+    return `${block.minutes ?? 0} min, not logged`
   }
   if (block.kind === 'ANY_FIXED_SET') {
     const sets = catalogue.fixedSets.filter((set) => set.inRotation).length
@@ -381,6 +424,8 @@ function roughLength(block: PlanBlock, catalogue: Catalogue): number {
     }
     case 'FIXED_SET':
       return catalogue.fixedSets.find((set) => set.id === block.fixedSetId)?.lengthSeconds ?? 0
+    case 'TIMED':
+      return (block.minutes ?? 0) * 60
   }
 }
 

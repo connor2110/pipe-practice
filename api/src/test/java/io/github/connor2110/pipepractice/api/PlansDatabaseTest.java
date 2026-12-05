@@ -112,7 +112,7 @@ class PlansDatabaseTest {
         var added = post("/session-plans", """
                 {"name": "Plan A", "blocks": [
                   {"kind": "TYPE", "type": "MARCH_3_4", "size": 3},
-                  {"kind": "FORMAT", "format": "msr", "count": 2},
+                  {"kind": "FORMAT", "format": "msr", "count": 2, "label": null, "minutes": null},
                   {"kind": "ANY_FIXED_SET"},
                   {"kind": "FIXED_SET", "fixedSetId": %d},
                   {"kind": "TYPE", "type": "PIOBAIREACHD"}
@@ -122,11 +122,11 @@ class PlansDatabaseTest {
         assertThat(added).hasStatus(HttpStatus.CREATED);
         assertThat(mvc.get().uri("/session-plans/" + id(added)).exchange()).bodyJson().isStrictlyEqualTo("""
                 {"id": %d, "name": "Plan A", "rotationOrder": 1, "blocks": [
-                  {"kind": "TYPE", "format": null, "type": "MARCH_3_4", "size": 3, "fixedSetId": null, "count": 1},
-                  {"kind": "FORMAT", "format": "msr", "type": null, "size": null, "fixedSetId": null, "count": 2},
-                  {"kind": "ANY_FIXED_SET", "format": null, "type": null, "size": null, "fixedSetId": null, "count": 1},
-                  {"kind": "FIXED_SET", "format": null, "type": null, "size": null, "fixedSetId": %d, "count": 1},
-                  {"kind": "TYPE", "format": null, "type": "PIOBAIREACHD", "size": 1, "fixedSetId": null, "count": 1}
+                  {"kind": "TYPE", "format": null, "type": "MARCH_3_4", "size": 3, "fixedSetId": null, "count": 1, "label": null, "minutes": null},
+                  {"kind": "FORMAT", "format": "msr", "type": null, "size": null, "fixedSetId": null, "count": 2, "label": null, "minutes": null},
+                  {"kind": "ANY_FIXED_SET", "format": null, "type": null, "size": null, "fixedSetId": null, "count": 1, "label": null, "minutes": null},
+                  {"kind": "FIXED_SET", "format": null, "type": null, "size": null, "fixedSetId": %d, "count": 1, "label": null, "minutes": null},
+                  {"kind": "TYPE", "format": null, "type": "PIOBAIREACHD", "size": 1, "fixedSetId": null, "count": 1, "label": null, "minutes": null}
                 ]}
                 """.formatted(id(added), set));
     }
@@ -184,5 +184,47 @@ class PlansDatabaseTest {
                 .asArray().containsExactly("Plan C", "Plan A", "Plan B");
         assertThat(put("/session-plans/order", "{\"planIds\": [" + c + ", " + a + "]}"))
                 .hasStatus(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void aTimedBlockIsKeptAndRecommendedWithNoTunes() {
+        tune("Reel A", "REEL");
+        var added = post("/session-plans", """
+                {"name": "Warm up first", "blocks": [
+                  {"kind": "TIMED", "label": "  Doublings  ", "minutes": 5},
+                  {"kind": "TYPE", "type": "REEL"}
+                ]}
+                """);
+        assertThat(added).hasStatus(HttpStatus.CREATED);
+        assertThat(added).bodyJson().isLenientlyEqualTo("""
+                {"blocks": [{"kind": "TIMED", "label": "Doublings", "minutes": 5, "count": 1, "type": null},
+                            {"kind": "TYPE", "type": "REEL", "label": null, "minutes": null}]}
+                """);
+
+        var tonight = post("/sessions/recommend", "{\"date\": \"2026-12-05\", \"sessionPlanId\": " + id(added) + "}");
+        assertThat(tonight).bodyJson().isLenientlyEqualTo("""
+                {"items": [{"kind": "TIMED", "name": "Doublings", "tunes": [], "lengthSeconds": 300},
+                           {"kind": "TYPE", "type": "REEL"}],
+                 "totalSeconds": 350}
+                """);
+    }
+
+    @Test
+    void aTimedBlockNeedsANameAndMinutesAndNothingElse() {
+        assertThat(post("/session-plans", """
+                {"name": "P", "blocks": [{"kind": "TIMED", "label": "Warm-up"}]}
+                """)).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(post("/session-plans", """
+                {"name": "P", "blocks": [{"kind": "TIMED", "label": " ", "minutes": 5}]}
+                """)).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(post("/session-plans", """
+                {"name": "P", "blocks": [{"kind": "TIMED", "label": "Warm-up", "minutes": 61}]}
+                """)).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(post("/session-plans", """
+                {"name": "P", "blocks": [{"kind": "TIMED", "label": "Warm-up", "minutes": 5, "type": "REEL"}]}
+                """)).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(post("/session-plans", """
+                {"name": "P", "blocks": [{"kind": "TYPE", "type": "REEL", "label": "Warm-up"}]}
+                """)).hasStatus(HttpStatus.BAD_REQUEST);
     }
 }

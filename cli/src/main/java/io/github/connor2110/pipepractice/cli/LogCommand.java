@@ -54,7 +54,9 @@ final class LogCommand implements Callable<Integer> {
         }
 
         LoggedSession played = new LoggedSession(tonight.request().date(), Optional.of(recommendation.plan().id()),
-                items.stream().map(item -> item.asPlayed(tune -> !notPlayed.contains(tune.id()))).toList());
+                // A timed block, such as a warm-up, isn't logged.
+                items.stream().filter(item -> !(item instanceof PracticeItem.Timed))
+                        .map(item -> item.asPlayed(tune -> !notPlayed.contains(tune.id()))).toList());
         PracticeLog logged = tonight.request().log().append(played);
         JsonFiles.writeLog(options.log, logged);
 

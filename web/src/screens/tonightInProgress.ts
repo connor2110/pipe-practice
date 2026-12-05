@@ -1,4 +1,5 @@
 import { api, newStartKey, startSession, type Recommendation } from '../api'
+import { isTimed } from './timed'
 import type { Played, Tick } from './useSessionLog'
 
 /**
@@ -124,10 +125,11 @@ let sending: Promise<InProgress[]> | null = null
 async function sendEach(today: string): Promise<InProgress[]> {
   const still: InProgress[] = []
   for (const session of leftovers(today)) {
-    const items = session.recommendation.items.map((item, i) => ({
+    // A timed item (a warm-up) isn't logged.
+    const items = session.recommendation.items.flatMap((item, i) => (isTimed(item) ? [] : [{
       fixedSetId: item.fixedSetId,
       tunes: item.tunes.map((tune, t) => ({ tuneId: tune.id, played: session.played[i]?.[t] ?? false })),
-    }))
+    }]))
     try {
       if (session.sessionId === null) {
         await startSession({

@@ -167,3 +167,43 @@ test('a block of several tunes of one type: how many in each is set in the sheet
     { kind: 'TYPE', format: null, type: 'MARCH_3_4', size: 3, fixedSetId: null, count: 1 },
   ])
 })
+
+/** Settings with Advanced on, for the timed block. */
+function advanced() {
+  const plain = fetch as unknown as (path: string, init?: RequestInit) => Promise<Response>
+  vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => path === '/api/settings'
+    ? Response.json({ usualMinutes: 30, targetDate: null, targetName: null, usualLengths: {}, advanced: true })
+    : plain(path, init)))
+}
+
+test('with Advanced on, a timed block with the piper\'s own name can be added; it counts in the total', async () => {
+  advanced()
+  render(<Plans date="2026-12-05" />)
+
+  await userEvent.click(within(await screen.findByRole('region', { name: 'Plan A' })).getByRole('button', { name: 'Add block' }))
+  const timed = within(screen.getByRole('dialog', { name: 'Add a block' })).getByRole('region', { name: 'A timed block' })
+  await userEvent.click(within(timed).getByRole('button', { name: 'Technique' }))
+  const name = within(timed).getByRole('textbox', { name: 'Name' })
+  expect(name).toHaveValue('Technique')
+  await userEvent.clear(name)
+  await userEvent.type(name, 'Doublings')
+  await userEvent.click(within(timed).getByRole('button', { name: 'One minute more' }))
+  await userEvent.click(within(timed).getByRole('button', { name: 'Add Doublings, 6 min' }))
+
+  const plan = screen.getByRole('region', { name: 'Plan A' })
+  expect(within(plan).getByText('Doublings')).toBeInTheDocument()
+  expect(within(plan).getByText('6 min, not logged')).toBeInTheDocument()
+  expect(within(plan).getByText('Usual length 30:00; this plan about 17:00')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(saved).toHaveLength(1))
+  expect((saved[0]?.body as { blocks: unknown[] }).blocks[2]).toEqual(
+    { kind: 'TIMED', format: null, type: null, size: null, fixedSetId: null, count: 1, label: 'Doublings', minutes: 6 })
+})
+
+test('with Advanced off, no timed block is offered', async () => {
+  render(<Plans date="2026-12-05" />)
+
+  await userEvent.click(within(await screen.findByRole('region', { name: 'Plan A' })).getByRole('button', { name: 'Add block' }))
+  expect(within(screen.getByRole('dialog', { name: 'Add a block' })).queryByRole('region', { name: 'A timed block' }))
+    .not.toBeInTheDocument()
+})

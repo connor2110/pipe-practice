@@ -12,8 +12,12 @@ export interface ItemTune {
   lengthSeconds: number
 }
 
+/**
+ * An item of tonight's session. TIMED is a warm-up or the like (with Advanced on): no tunes, its
+ * name is the piper's and its length is its minutes. It isn't logged.
+ */
 export interface Item {
-  kind: 'FORMAT' | 'TYPE' | 'FIXED_SET'
+  kind: 'FORMAT' | 'TYPE' | 'FIXED_SET' | 'TIMED'
   format: string | null
   type: TuneType | null
   fixedSetId: number | null
@@ -90,12 +94,16 @@ export interface TuneTypeInfo {
 }
 
 export interface PlanBlock {
-  kind: 'FORMAT' | 'TYPE' | 'ANY_FIXED_SET' | 'FIXED_SET'
+  kind: 'FORMAT' | 'TYPE' | 'ANY_FIXED_SET' | 'FIXED_SET' | 'TIMED'
   format: string | null
   type: TuneType | null
   size: number | null
   fixedSetId: number | null
   count: number
+  /** For TIMED: the piper's name for it, such as Warm-up. */
+  label?: string | null
+  /** For TIMED: how long, in minutes. */
+  minutes?: number | null
 }
 
 export interface SessionPlan {

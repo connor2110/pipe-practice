@@ -124,6 +124,7 @@ final class SessionPrinter {
             case PracticeItem.Combination combination -> combination.format().name();
             case PracticeItem.Group group -> groupName(group.type(), group.tunes().size());
             case PracticeItem.FixedSetItem _ -> "Fixed set";
+            case PracticeItem.Timed timed -> timed.label();
         };
     }
 
@@ -142,6 +143,7 @@ final class SessionPrinter {
             case ItemKind.OfType(TuneType type, int size) -> groupName(type, size);
             case ItemKind.AnyFixedSet() -> "Fixed set";
             case ItemKind.NamedFixedSet(String id) -> "Fixed set " + repertoire.fixedSet(id).orElseThrow().name();
+            case ItemKind.Timed(String label, java.time.Duration length) -> label + " (" + length.toMinutes() + " min)";
         };
     }
 

@@ -8,6 +8,7 @@ import { secondsPlayed } from './Playing'
 import { Sheet } from '../Sheet'
 import { ItemTick, Tick } from './Tick'
 import type { SessionLog } from './useSessionLog'
+import { isTimed } from './timed'
 
 /**
  * "Done for tonight": the streak including tonight, the time played and the tunes played, then
@@ -38,7 +39,8 @@ export function Done({ date, items, log, onBack, onFinish }: {
     if (inLog) keepNextNight(date)
   }, [inLog, date])
   const planned = items.reduce((sum, item) => sum + item.tunes.length, 0)
-  const tunesPlayed = log.played.flat().filter(Boolean).length
+  // A timed block's "done" isn't a tune.
+  const tunesPlayed = log.played.filter((_, i) => items[i] && !isTimed(items[i])).flat().filter(Boolean).length
 
   return (
     <main className="screen">
@@ -56,6 +58,18 @@ export function Done({ date, items, log, onBack, onFinish }: {
           const flags = log.played[i] ?? []
           const count = flags.filter(Boolean).length
           const state = count === flags.length ? 'played' : count === 0 ? 'skipped' : 'part'
+          if (isTimed(item)) {
+            // Not in the log, so nothing to correct: just whether it was done.
+            return (
+              <li key={i} className="logged-row" aria-label={`${item.name}: ${count > 0 ? 'done' : 'skipped'}, not logged`}>
+                <ItemTick state={count > 0 ? 'played' : 'skipped'} />
+                <span className="logged-text">
+                  <span>{item.name}</span>
+                  <span className="secondary logged-detail">{minutesAndSeconds(item.lengthSeconds)}, not logged</span>
+                </span>
+              </li>
+            )
+          }
           return (
             <li key={i}>
               <button type="button" className="logged-row" onClick={() => setCorrecting(i)}

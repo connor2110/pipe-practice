@@ -22,12 +22,14 @@ import java.util.function.Predicate;
  * <ol>
  *   <li>the extras of a protected kind the session has two or more of (two MSRs become one);
  *   <li>then the other items (3/4s, 6/8s, hornpipe and jig, and so on);
+ *   <li>then a timed block, such as a warm-up (Connor, 5 Dec 2026: it may be dropped);
  *   <li>last of all, the final MSR, piobaireachd or fixed set.
  * </ol>
  * Within a step, the item whose tunes least need a play goes first, ties going to the later item.
  * Adding mirrors it, in rounds (Connor, 4 Dec 2026): each round adds at most one more of each
  * block, the other items first, then the protected kinds, the item that most needs a play first,
- * ties going to the earlier block. Rounds go on until nothing more fits.
+ * ties going to the earlier block. Rounds go on until nothing more fits. A timed block is never
+ * added: a longer night brings more tunes, not another warm-up.
  */
 public final class ProtectedKindsFitter implements LengthFitter {
 
@@ -78,7 +80,8 @@ public final class ProtectedKindsFitter implements LengthFitter {
 
         List<Predicate<Placed>> steps = List.of(
                 placed -> placed.kind().isPresent() && perKind.get(placed.kind().get()) >= 2,
-                placed -> placed.kind().isEmpty(),
+                placed -> placed.kind().isEmpty() && !(placed.item() instanceof PracticeItem.Timed),
+                placed -> placed.item() instanceof PracticeItem.Timed,
                 placed -> placed.kind().isPresent());
         // Least need first; on a tie, the later item.
         Comparator<Placed> order = Comparator.<Placed>comparingInt(placed -> fitting.need().applyAsInt(placed.item()))
@@ -128,8 +131,9 @@ public final class ProtectedKindsFitter implements LengthFitter {
         Optional<Addition> best = Optional.empty();
         int bestNeed = Integer.MIN_VALUE;
         for (int block = 0; block < counts.size(); block++) {
-            if (addedTo.contains(block)
-                    || protectedKind(fitting.blocks().get(block).kind()).isPresent() != protectedStep) {
+            ItemKind kind = fitting.blocks().get(block).kind();
+            if (addedTo.contains(block) || kind instanceof ItemKind.Timed
+                    || protectedKind(kind).isPresent() != protectedStep) {
                 continue;
             }
             List<Integer> trial = new ArrayList<>(counts);

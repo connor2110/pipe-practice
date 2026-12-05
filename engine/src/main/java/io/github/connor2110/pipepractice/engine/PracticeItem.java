@@ -90,6 +90,33 @@ public sealed interface PracticeItem {
         }
     }
 
+    /**
+     * A timed block, such as a warm-up: no tunes, just its time, which counts towards the session.
+     * It isn't logged (PLAN.md section 9): the app leaves it out of what it writes to the log.
+     */
+    record Timed(String label, Duration length) implements PracticeItem {
+        public Timed {
+            new ItemKind.Timed(label, length); // The same checks as the plan's block.
+            label = label.strip();
+        }
+
+        @Override
+        public List<Tune> tunes() {
+            return List.of();
+        }
+
+        @Override
+        public ItemKind kind() {
+            return new ItemKind.Timed(label, length);
+        }
+
+        /** Never: a timed block isn't logged. */
+        @Override
+        public PlayedItem asPlayed(Predicate<Tune> played) {
+            throw new IllegalStateException("A timed block (" + label + ") isn't logged");
+        }
+    }
+
     private static PlayedItem.TunesPlayed playedTunes(List<Tune> tunes, Predicate<Tune> played) {
         return new PlayedItem.TunesPlayed(
                 tunes.stream().map(tune -> new PlayedTune(tune.id(), played.test(tune))).toList());

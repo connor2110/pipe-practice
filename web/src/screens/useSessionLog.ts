@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, newStartKey, startSession, type Item } from '../api'
 import { useOnline } from '../useOnline'
+import { blankPlayed, isTimed, loggedIndex } from './timed'
 
 /** Which tunes of tonight's items are played: one row per item, one flag per tune. */
 export type Played = boolean[][]
@@ -75,7 +76,7 @@ export interface SessionLog {
  */
 export function useSessionLog(date: string, planId: number, lengthSeconds: number, initial: Item[],
   resume?: Resume): SessionLog {
-  const startPlayed = resume?.played ?? initial.map((item) => item.tunes.map(() => false))
+  const startPlayed = resume?.played ?? blankPlayed(initial)
   const [items, setItems] = useState<Item[]>(initial)
   const [played, setPlayed] = useState<Played>(startPlayed)
   const [error, setError] = useState<string | null>(null)
@@ -100,11 +101,12 @@ export function useSessionLog(date: string, planId: number, lengthSeconds: numbe
   // Whether the session should be in the log even with nothing ticked ("Start playing").
   const wanted = useRef(resume !== undefined)
 
+  // A timed item (a warm-up) isn't logged: the log has the other items, in order.
   function asLogged(logItems: Item[], flags: Played) {
-    return logItems.map((item, i) => ({
+    return logItems.flatMap((item, i) => (isTimed(item) ? [] : [{
       fixedSetId: item.fixedSetId,
       tunes: item.tunes.map((tune, t) => ({ tuneId: tune.id, played: flags[i]?.[t] ?? false })),
-    }))
+    }]))
   }
 
   /**
@@ -150,7 +152,10 @@ export function useSessionLog(date: string, planId: number, lengthSeconds: numbe
       carried(now, true)
     }
     for (const [key, tick] of unsent.current) {
-      await api.markPlayed(id, tick.item, tick.tune, tick.played)
+      // Ticks name places on screen; the log's places leave timed items out. A change of items
+      // clears the ticks waiting, so tonight's items now are the ones they were made against.
+      const place = loggedIndex(current.current.items, tick.item)
+      if (place !== null) await api.markPlayed(id, place, tick.tune, tick.played)
       // Only if the tune wasn't ticked again while this write was on its way.
       if (unsent.current.get(key) === tick) {
         unsent.current.delete(key)
@@ -206,8 +211,11 @@ export function useSessionLog(date: string, planId: number, lengthSeconds: numbe
       setPlayed(next)
       setStarted(true)
       wanted.current = true
-      unsent.current.set(`${item}/${tune}`, { item, tune, played: value })
-      setWaiting([...unsent.current.values()])
+      // A timed item's "done" stays on the phone: it starts the session, but isn't logged.
+      if (!isTimed(current.current.items[item] ?? { kind: 'TYPE' } as Item)) {
+        unsent.current.set(`${item}/${tune}`, { item, tune, played: value })
+        setWaiting([...unsent.current.values()])
+      }
       flush()
     },
     change: (nextItems, nextPlayed) => {
