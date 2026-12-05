@@ -19,7 +19,8 @@ beforeEach(() => {
       return Response.json(JSON.parse(String(init.body)))
     }
     if (path === '/api/settings') {
-      return Response.json({ usualMinutes: 30, targetDate: null, targetName: null, usualLengths: { REEL: 50 } })
+      return Response.json({ usualMinutes: 30, targetDate: null, targetName: null, usualLengths: { REEL: 50 },
+        piobaireachdLengths: { SHORT: 420, MEDIUM: 720, LONG: 1200 } })
     }
     if (path === '/api/tune-types') return Response.json(types)
     throw new Error(`Unexpected call to ${path}`)
@@ -39,24 +40,39 @@ test('a date to be ready for needs a name, and says how far off its fortnight is
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
   await waitFor(() => expect(saved).toEqual([
-    { usualMinutes: 30, targetDate: '2026-12-12', targetName: 'Winter competition', usualLengths: { REEL: 50 } },
+    { usualMinutes: 30, targetDate: '2026-12-12', targetName: 'Winter competition', usualLengths: { REEL: 50 },
+      piobaireachdLengths: { SHORT: 420, MEDIUM: 720, LONG: 1200 } },
   ]))
   expect(screen.getByRole('status')).toHaveTextContent('Saved.')
 })
 
-test('the usual length of a type can be changed; a piobaireachd keeps its three sizes', async () => {
+test('the usual length of a type, and of each piobaireachd size, can be changed', async () => {
   render(<Settings date="2026-12-05" onClose={vi.fn()} />)
 
   const reel = await screen.findByLabelText('Usual length of a reel')
   await userEvent.clear(reel)
   await userEvent.type(reel, '0:55')
+  const medium = screen.getByLabelText('Usual length of a medium piobaireachd')
+  await userEvent.clear(medium)
+  await userEvent.type(medium, '15:00')
   await userEvent.clear(screen.getByLabelText('Usual session length, in minutes'))
   await userEvent.type(screen.getByLabelText('Usual session length, in minutes'), '45')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
   await waitFor(() => expect(saved).toEqual([
-    { usualMinutes: 45, targetDate: null, targetName: null, usualLengths: { REEL: 55 } },
+    { usualMinutes: 45, targetDate: null, targetName: null, usualLengths: { REEL: 55 },
+      piobaireachdLengths: { SHORT: 420, MEDIUM: 900, LONG: 1200 } },
   ]))
-  expect(screen.queryByLabelText('Usual length of a piobaireachd')).not.toBeInTheDocument()
   expect(screen.getByText(/Version \d/)).toBeInTheDocument()
+})
+
+test('piobaireachd sizes must stay short, medium, long', async () => {
+  render(<Settings date="2026-12-05" onClose={vi.fn()} />)
+
+  const short = await screen.findByLabelText('Usual length of a short piobaireachd')
+  await userEvent.clear(short)
+  await userEvent.type(short, '13:00')
+
+  expect(screen.getByText(/must be shorter than a medium one/)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
 })

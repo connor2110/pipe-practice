@@ -2,6 +2,8 @@ package io.github.connor2110.pipepractice.api.tune;
 
 import io.github.connor2110.pipepractice.engine.model.PiobaireachdLength;
 import io.github.connor2110.pipepractice.engine.model.TuneType;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -9,12 +11,14 @@ import jakarta.validation.constraints.Size;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.function.ToIntFunction;
 
 /**
  * A tune to add or change.
  *
  * @param lengthSeconds the length; leave it out for the type's default
  * @param piobaireachdLength for a piobaireachd with no {@code lengthSeconds}: SHORT, MEDIUM or LONG
+ * @param parts optional, and not for a piobaireachd; with no length either, the type's usual parts
  * @param notes optional
  * @param inRotation optional, default true
  */
@@ -23,14 +27,16 @@ public record TuneRequest(
         @NotNull TuneType type,
         @Positive Integer lengthSeconds,
         PiobaireachdLength piobaireachdLength,
+        @Min(1) @Max(12) Integer parts,
         @Size(max = 2000) String notes,
         Boolean inRotation) {
 
     /**
-     * The length in seconds: as given, else a piobaireachd's size, else the type's usual length
-     * ({@code usualLength}: the piper's own, or the engine's default).
+     * The length in seconds: as given, else a piobaireachd's size ({@code sizeLength}), else the
+     * type's usual length ({@code usualLength}). Both are the piper's own, or the engine's default.
      */
-    int resolvedLengthSeconds(Function<TuneType, Optional<Integer>> usualLength) {
+    int resolvedLengthSeconds(Function<TuneType, Optional<Integer>> usualLength,
+            ToIntFunction<PiobaireachdLength> sizeLength) {
         if (lengthSeconds != null) {
             return lengthSeconds;
         }
@@ -39,9 +45,26 @@ public record TuneRequest(
                 throw new IllegalArgumentException(
                         "A piobaireachd needs lengthSeconds or piobaireachdLength (SHORT, MEDIUM or LONG)");
             }
-            return (int) piobaireachdLength.length().toSeconds();
+            return sizeLength.applyAsInt(piobaireachdLength);
         }
         return usualLength.apply(type).orElseThrow();
+    }
+
+    /**
+     * The parts: as given, else (with no length given either) the type's usual parts, since the
+     * usual length assumes them; else none. A piobaireachd has none.
+     */
+    Integer resolvedParts() {
+        if (type == TuneType.PIOBAIREACHD) {
+            if (parts != null) {
+                throw new IllegalArgumentException("A piobaireachd is short, medium or long: it has no parts here");
+            }
+            return null;
+        }
+        if (parts != null) {
+            return parts;
+        }
+        return lengthSeconds == null ? type.usualParts().orElseThrow() : null;
     }
 
     String resolvedNotes() {

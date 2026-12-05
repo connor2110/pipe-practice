@@ -12,7 +12,7 @@ type Editing = { kind: 'tune'; id: number | null } | { kind: 'set'; id: number |
 
 /**
  * Repertoire: tunes grouped by type, each with its plays in the last 4 weeks and when it was last
- * played. "Behind" (gold) marks a tune short of the top of its type; a paused tune is grey. The
+ * played. "Behind" (gold) marks a tune two or more plays short of the top of its type; a paused tune is grey. The
  * "Fixed sets" chip shows the sets, compared only with each other.
  */
 export function Repertoire({ date }: { date: string }) {

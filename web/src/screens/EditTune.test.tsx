@@ -6,10 +6,10 @@ import { EditTune } from './EditTune'
 
 // Made-up types and catalogue names.
 const types: TuneTypeInfo[] = [
-  { type: 'MARCH_2_4', name: '2/4 march', defaultLengthSeconds: 110 },
-  { type: 'REEL', name: 'reel', defaultLengthSeconds: 50 },
+  { type: 'MARCH_2_4', name: '2/4 march', defaultLengthSeconds: 110, usualParts: 4 },
+  { type: 'REEL', name: 'reel', defaultLengthSeconds: 50, usualParts: 4 },
   {
-    type: 'PIOBAIREACHD', name: 'piobaireachd', defaultLengthSeconds: null,
+    type: 'PIOBAIREACHD', name: 'piobaireachd', defaultLengthSeconds: null, usualParts: null,
     lengthChoices: [
       { size: 'SHORT', lengthSeconds: 420 }, { size: 'MEDIUM', lengthSeconds: 720 }, { size: 'LONG', lengthSeconds: 1200 },
     ],
@@ -32,6 +32,10 @@ beforeEach(() => {
     if (path === '/api/tunes/7' && method === 'DELETE') {
       return Response.json({ detail: 'Reel A has been played, so its history is in the log: pause it instead' },
         { status: 409 })
+    }
+    if (path === '/api/tunes/8') {
+      // Six parts, stored: 50 / 4 × 6 = 75 seconds.
+      return Response.json({ id: 8, name: 'Reel B', type: 'REEL', lengthSeconds: 75, parts: 6, notes: '', inRotation: true })
     }
     if (path === '/api/tunes/7') {
       return Response.json({ id: 7, name: 'Reel A', type: 'REEL', lengthSeconds: 50, notes: '', inRotation: true })
@@ -56,7 +60,7 @@ test('typing a name suggests well-known tunes, and picking one fills in the name
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(onClose).toHaveBeenCalledWith(true))
   expect(saves()).toEqual([{ method: 'POST', path: '/api/tunes',
-    body: { name: 'The Glen Example', type: 'REEL', inRotation: true, notes: '', lengthSeconds: 50 } }])
+    body: { name: 'The Glen Example', type: 'REEL', inRotation: true, notes: '', lengthSeconds: 50, parts: 4 } }])
 })
 
 test('the suggestions work from the keyboard', async () => {
@@ -78,6 +82,18 @@ test('the parts stepper works out the length', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'One part fewer' }))
 
   expect(screen.getByText(/Takes about/)).toHaveTextContent('Takes about 1:23')
+})
+
+test('a tune remembers its parts', async () => {
+  render(<EditTune tuneId={8} types={types} date="2026-12-05" onClose={vi.fn()} />)
+
+  expect(await screen.findByText(/Takes about/)).toHaveTextContent('Takes about 1:15')
+  expect(screen.getByRole('group', { name: 'Parts' })).toHaveTextContent('6')
+  await userEvent.click(screen.getByRole('button', { name: 'One part more' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+  await waitFor(() => expect(saves()).toHaveLength(1))
+  expect(saves()[0]?.body).toMatchObject({ lengthSeconds: 88, parts: 7 })
 })
 
 test('a piobaireachd is short, medium or long', async () => {

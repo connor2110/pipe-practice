@@ -3,6 +3,7 @@ package io.github.connor2110.pipepractice.api.settings;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import io.github.connor2110.pipepractice.engine.model.PiobaireachdLength;
 import io.github.connor2110.pipepractice.engine.model.TuneType;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
@@ -26,9 +27,11 @@ class SettingsController {
      * @param usualLengths each tune type's usual length in seconds, what a new tune starts with
      *     (every type but the piobaireachd, which is short, medium or long). Optional in a PUT:
      *     left out, the lengths stay as they are.
+     * @param piobaireachdLengths a short, medium and long piobaireachd's length in seconds, what a
+     *     new piobaireachd starts with. Optional in a PUT, like {@code usualLengths}.
      */
     record SettingsBody(@Min(1) @Max(600) int usualMinutes, LocalDate targetDate, @Size(max = 100) String targetName,
-            Map<TuneType, Integer> usualLengths) {
+            Map<TuneType, Integer> usualLengths, Map<PiobaireachdLength, Integer> piobaireachdLengths) {
     }
 
     private final SettingsRepository settings;
@@ -54,11 +57,15 @@ class SettingsController {
         if (body.usualLengths() != null) {
             usualLengths.replace(body.usualLengths());
         }
+        if (body.piobaireachdLengths() != null) {
+            usualLengths.replacePiobaireachd(body.piobaireachdLengths());
+        }
         return body(row);
     }
 
     private SettingsBody body(SettingsEntity row) {
-        return new SettingsBody(row.getUsualMinutes(), row.getTargetDate(), row.getTargetName(), usualLengths.all());
+        return new SettingsBody(row.getUsualMinutes(), row.getTargetDate(), row.getTargetName(), usualLengths.all(),
+                usualLengths.piobaireachd());
     }
 
     /** The first migration inserts the only row. */

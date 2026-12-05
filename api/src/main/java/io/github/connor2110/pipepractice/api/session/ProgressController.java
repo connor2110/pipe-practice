@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 class ProgressController {
 
-    /** @param behind in rotation and at least one play short of the most-played tune of its type */
+    /** @param behind in rotation and at least two plays short of the most-played tune of its type */
     record TuneProgressBody(long id, String name, TuneType type, boolean inRotation, int plays, LocalDate lastPlayed,
             boolean behind) {
     }

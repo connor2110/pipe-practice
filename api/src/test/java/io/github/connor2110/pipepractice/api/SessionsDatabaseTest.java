@@ -104,7 +104,8 @@ class SessionsDatabaseTest {
         assertThat(progress).bodyJson().extractingPath("$.tunes[0]").isEqualTo(
                 java.util.Map.of("id", (int) march1, "name", "2/4 March A", "type", "MARCH_2_4", "inRotation", true,
                         "plays", 1, "lastPlayed", "2026-12-05", "behind", false));
-        assertThat(progress).bodyJson().extractingPath("$.tunes[1].behind").isEqualTo(true);
+        // One play short isn't enough for the "Behind" tag, which needs two.
+        assertThat(progress).bodyJson().extractingPath("$.tunes[1].behind").isEqualTo(false);
         assertThat(post("/sessions/recommend", "{\"date\": \"2026-12-06\"}")).bodyJson()
                 .extractingPath("$.plan.name").isEqualTo("Plan B");
     }

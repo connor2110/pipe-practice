@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { api, ApiError, type Settings as SettingsData, type TuneType, type TuneTypeInfo } from '../api'
+import { api, ApiError, type PiobaireachdSize, type Settings as SettingsData, type TuneType, type TuneTypeInfo } from '../api'
 import { longDate, minutesAndSeconds } from '../format'
 import { useLoad } from '../useLoad'
 
@@ -17,7 +17,8 @@ function daysBefore(date: string, days: number): string {
 
 /**
  * Settings (DESIGN.md): the usual session length, one date to be ready for with its name, the usual
- * length of each tune type (what a new tune starts with), and the version. Opened from Progress.
+ * length of each tune type and of a short, medium and long piobaireachd (what a new tune starts
+ * with), and the version. Opened from Progress.
  */
 export function Settings({ date, onClose }: { date: string; onClose: () => void }) {
   const loaded = useLoad(() => Promise.all([api.settings(), api.tuneTypes()]), 'settings')
@@ -46,11 +47,13 @@ function SettingsForm({ settings, types, date, onClose }: {
   const [targetName, setTargetName] = useState(settings.targetName ?? '')
   const [targetDate, setTargetDate] = useState(settings.targetDate ?? '')
   const [lengths, setLengths] = useState<Partial<Record<TuneType, number>>>(settings.usualLengths)
+  const [sizes, setSizes] = useState<Partial<Record<PiobaireachdSize, number>>>(settings.piobaireachdLengths)
   const [problem, setProblem] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
 
   const hasDate = targetDate !== ''
-  const ready = usualMinutes >= 5 && (hasDate === (targetName.trim() !== ''))
+  const sizesInOrder = (sizes.SHORT ?? 0) < (sizes.MEDIUM ?? 0) && (sizes.MEDIUM ?? 0) < (sizes.LONG ?? 0)
+  const ready = usualMinutes >= 5 && (hasDate === (targetName.trim() !== '')) && sizesInOrder
 
   async function save() {
     try {
@@ -59,6 +62,7 @@ function SettingsForm({ settings, types, date, onClose }: {
         targetDate: hasDate ? targetDate : null,
         targetName: hasDate ? targetName.trim() : null,
         usualLengths: lengths,
+        piobaireachdLengths: sizes,
       })
       setProblem(null)
       setSaved(true)
@@ -109,20 +113,20 @@ function SettingsForm({ settings, types, date, onClose }: {
         <ul className="hairline-list">
           {types.filter((type) => type.type !== 'PIOBAIREACHD').map((type) => (
             <li key={type.type} className="tune-row">
-              <label className="length-row usual-length">
-                <span>{type.name.charAt(0).toUpperCase() + type.name.slice(1)}</span>
-                <input className="text-input figures length-input" type="text" inputMode="numeric"
-                  aria-label={`Usual length of a ${type.name}`}
-                  defaultValue={minutesAndSeconds(lengths[type.type] ?? type.defaultLengthSeconds ?? 0)}
-                  onChange={(event) => {
-                    const match = /^(\d+):([0-5]\d)$/.exec(event.target.value.trim())
-                    if (match) setLengths({ ...lengths, [type.type]: Number(match[1]) * 60 + Number(match[2]) })
-                  }} />
-              </label>
+              <LengthRow label={type.name.charAt(0).toUpperCase() + type.name.slice(1)}
+                name={`Usual length of a ${type.name}`} seconds={lengths[type.type] ?? type.defaultLengthSeconds ?? 0}
+                onChange={(seconds) => setLengths({ ...lengths, [type.type]: seconds })} />
             </li>
           ))}
-          <li className="tune-row secondary">A piobaireachd is short (7:00), medium (12:00) or long (20:00).</li>
+          {SIZES.map(([size, word]) => (
+            <li key={size} className="tune-row">
+              <LengthRow label={`${word.charAt(0).toUpperCase() + word.slice(1)} piobaireachd`}
+                name={`Usual length of a ${word} piobaireachd`} seconds={sizes[size] ?? 0}
+                onChange={(seconds) => setSizes({ ...sizes, [size]: seconds })} />
+            </li>
+          ))}
         </ul>
+        {!sizesInOrder && <p className="secondary">A short piobaireachd must be shorter than a medium one, and a medium one shorter than a long one.</p>}
       </section>
 
       <p className="secondary">Version {__APP_VERSION__}</p>
@@ -130,6 +134,28 @@ function SettingsForm({ settings, types, date, onClose }: {
       {saved && <p role="status">Saved.</p>}
       <button type="button" className="primary-button" disabled={!ready} onClick={save}>Save</button>
     </main>
+  )
+}
+
+const SIZES: [PiobaireachdSize, string][] = [['SHORT', 'short'], ['MEDIUM', 'medium'], ['LONG', 'long']]
+
+/** One usual length, typed as minutes and seconds ("1:05"); a change counts once it reads as m:ss. */
+function LengthRow({ label, name, seconds, onChange }: {
+  label: string
+  name: string
+  seconds: number
+  onChange: (seconds: number) => void
+}) {
+  return (
+    <label className="length-row usual-length">
+      <span>{label}</span>
+      <input className="text-input figures length-input" type="text" inputMode="numeric" aria-label={name}
+        defaultValue={minutesAndSeconds(seconds)}
+        onChange={(event) => {
+          const match = /^(\d+):([0-5]\d)$/.exec(event.target.value.trim())
+          if (match) onChange(Number(match[1]) * 60 + Number(match[2]))
+        }} />
+    </label>
   )
 }
 
