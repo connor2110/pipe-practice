@@ -10,5 +10,5 @@ ALTER TABLE settings ADD CONSTRAINT settings_target_named
 -- one never alters existing tunes. A piobaireachd keeps short, medium and long.
 CREATE TABLE usual_length (
     type           VARCHAR(20) PRIMARY KEY CHECK (type <> 'PIOBAIREACHD'),
-    length_seconds INTEGER     NOT NULL CHECK (length_seconds > 0)
+    length_seconds INTEGER     NOT NULL CHECK (length_seconds BETWEEN 1 AND 3600) -- an hour at most
 );
