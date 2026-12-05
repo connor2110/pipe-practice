@@ -3,15 +3,18 @@ import { api, ApiError, type PiobaireachdSize, type Settings as SettingsData, ty
 import { longDate, minutesAndSeconds } from '../format'
 import { useLoad } from '../useLoad'
 
+// Dates here are calendar days with no time of day, so the arithmetic is all in UTC: a local time
+// read back as UTC can land on the next or previous day, far enough east or west.
+
 /** Days from one ISO date to another. */
-function daysBetween(from: string, to: string): number {
-  return Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000)
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000)
 }
 
 /** The ISO date `days` before another. */
-function daysBefore(date: string, days: number): string {
-  const d = new Date(`${date}T12:00:00`)
-  d.setDate(d.getDate() - days)
+export function daysBefore(date: string, days: number): string {
+  const d = new Date(`${date}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() - days)
   return d.toISOString().slice(0, 10)
 }
 
@@ -49,23 +52,37 @@ function SettingsForm({ settings, types, date, onClose }: {
   const [lengths, setLengths] = useState<Partial<Record<TuneType, number>>>(settings.usualLengths)
   const [sizes, setSizes] = useState<Partial<Record<PiobaireachdSize, number>>>(settings.piobaireachdLengths)
   const [problem, setProblem] = useState<string | null>(null)
-  const [saved, setSaved] = useState(false)
+  // The settings as last saved: "Saved." shows only while the form still says the same.
+  const [savedAs, setSavedAs] = useState<string | null>(null)
+  // Length fields whose text isn't m:ss yet: Save waits for them.
+  const [unreadable, setUnreadable] = useState<ReadonlySet<string>>(new Set())
 
   const hasDate = targetDate !== ''
   const sizesInOrder = (sizes.SHORT ?? 0) < (sizes.MEDIUM ?? 0) && (sizes.MEDIUM ?? 0) < (sizes.LONG ?? 0)
-  const ready = usualMinutes >= 5 && (hasDate === (targetName.trim() !== '')) && sizesInOrder
+  const ready = usualMinutes >= 5 && (hasDate === (targetName.trim() !== '')) && sizesInOrder && unreadable.size === 0
+  const asSaved: SettingsData = {
+    usualMinutes,
+    targetDate: hasDate ? targetDate : null,
+    targetName: hasDate ? targetName.trim() : null,
+    usualLengths: lengths,
+    piobaireachdLengths: sizes,
+  }
+  const saved = savedAs === JSON.stringify(asSaved)
+
+  function readable(field: string, ok: boolean) {
+    setUnreadable((now) => {
+      const next = new Set(now)
+      if (ok) next.delete(field)
+      else next.add(field)
+      return next
+    })
+  }
 
   async function save() {
     try {
-      await api.saveSettings({
-        usualMinutes,
-        targetDate: hasDate ? targetDate : null,
-        targetName: hasDate ? targetName.trim() : null,
-        usualLengths: lengths,
-        piobaireachdLengths: sizes,
-      })
+      await api.saveSettings(asSaved)
       setProblem(null)
-      setSaved(true)
+      setSavedAs(JSON.stringify(asSaved))
     } catch (error) {
       setProblem(error instanceof ApiError ? error.message : String(error))
     }
@@ -115,14 +132,16 @@ function SettingsForm({ settings, types, date, onClose }: {
             <li key={type.type} className="tune-row">
               <LengthRow label={type.name.charAt(0).toUpperCase() + type.name.slice(1)}
                 name={`Usual length of a ${type.name}`} seconds={lengths[type.type] ?? type.defaultLengthSeconds ?? 0}
-                onChange={(seconds) => setLengths({ ...lengths, [type.type]: seconds })} />
+                onChange={(seconds) => setLengths({ ...lengths, [type.type]: seconds })}
+                onReadable={(ok) => readable(type.type, ok)} />
             </li>
           ))}
           {SIZES.map(([size, word]) => (
             <li key={size} className="tune-row">
               <LengthRow label={`${word.charAt(0).toUpperCase() + word.slice(1)} piobaireachd`}
                 name={`Usual length of a ${word} piobaireachd`} seconds={sizes[size] ?? 0}
-                onChange={(seconds) => setSizes({ ...sizes, [size]: seconds })} />
+                onChange={(seconds) => setSizes({ ...sizes, [size]: seconds })}
+                onReadable={(ok) => readable(size, ok)} />
             </li>
           ))}
         </ul>
@@ -139,23 +158,33 @@ function SettingsForm({ settings, types, date, onClose }: {
 
 const SIZES: [PiobaireachdSize, string][] = [['SHORT', 'short'], ['MEDIUM', 'medium'], ['LONG', 'long']]
 
-/** One usual length, typed as minutes and seconds ("1:05"); a change counts once it reads as m:ss. */
-function LengthRow({ label, name, seconds, onChange }: {
+/**
+ * One usual length, typed as minutes and seconds ("1:05"). A change counts once it reads as m:ss;
+ * until then the row says how to write it, and `onReadable(false)` holds Save back.
+ */
+function LengthRow({ label, name, seconds, onChange, onReadable }: {
   label: string
   name: string
   seconds: number
   onChange: (seconds: number) => void
+  onReadable: (ok: boolean) => void
 }) {
+  const [bad, setBad] = useState(false)
   return (
-    <label className="length-row usual-length">
-      <span>{label}</span>
-      <input className="text-input figures length-input" type="text" inputMode="numeric" aria-label={name}
-        defaultValue={minutesAndSeconds(seconds)}
-        onChange={(event) => {
-          const match = /^(\d+):([0-5]\d)$/.exec(event.target.value.trim())
-          if (match) onChange(Number(match[1]) * 60 + Number(match[2]))
-        }} />
-    </label>
+    <>
+      <label className="length-row usual-length">
+        <span>{label}</span>
+        <input className="text-input figures length-input" type="text" inputMode="numeric" aria-label={name}
+          defaultValue={minutesAndSeconds(seconds)}
+          onChange={(event) => {
+            const match = /^(\d+):([0-5]\d)$/.exec(event.target.value.trim())
+            setBad(match === null)
+            onReadable(match !== null)
+            if (match) onChange(Number(match[1]) * 60 + Number(match[2]))
+          }} />
+      </label>
+      {bad && <p className="secondary">Type it as minutes and seconds, like 1:05.</p>}
+    </>
   )
 }
 
