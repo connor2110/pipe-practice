@@ -206,3 +206,66 @@ test('items alike: the later ones are the extra ones', () => {
   expect(listNames(['MSR'])).toBe('MSR')
   expect(listNames(['MSR', '3/4 marches', 'Piobaireachd'])).toBe('MSR, 3/4 marches and Piobaireachd')
 })
+
+test('"Drop something else": the piper picks the items to leave out', async () => {
+  answer = shorter
+  render(<App date="2026-12-05" />)
+
+  const choice = await screen.findByRole('region', { name: 'Shorter night' })
+  await userEvent.click(within(choice).getByRole('button', { name: 'Drop something else' }))
+  // Start from the suggestion (the second MSR), keep it, and drop the piobaireachd instead.
+  await userEvent.click(screen.getByRole('button', { name: 'Keep MSR' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Drop Piobaireachd' }))
+  expect(choice).toHaveTextContent('that makes it 7:30 of 12:00')
+  await userEvent.click(within(choice).getByRole('button', { name: 'Drop it' }))
+
+  expect(screen.queryByText('Piobaireachd A')).not.toBeInTheDocument()
+  expect(screen.getByText('7:30 of 12:00 planned')).toBeInTheDocument()
+})
+
+test('a drop the piper chose stays when the date is answered after it', async () => {
+  answer = { ...shorter, dateReport: {
+    targetDate: '2026-12-12', targetName: 'Winter competition', daysLeft: 7, offeredAdditions: [jigs],
+    tunesStillToPlay: [], fixedSetsStillToPlay: [], fitsInTimeLeft: true,
+  } }
+  render(<App date="2026-12-05" />)
+
+  const choice = await screen.findByRole('region', { name: 'Shorter night' })
+  await userEvent.click(within(choice).getByRole('button', { name: 'Drop something else' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Keep MSR' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Drop Piobaireachd' }))
+  await userEvent.click(within(choice).getByRole('button', { name: 'Drop it' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Add the other 2' }))
+
+  expect(screen.queryByText('Piobaireachd A')).not.toBeInTheDocument()
+  expect(screen.getByText('Jig A')).toBeInTheDocument()
+  expect(screen.getAllByText('MSR')).toHaveLength(2)
+})
+
+test('only the plan’s items can be dropped: not the date’s extras once added', async () => {
+  answer = { ...shorter, dateReport: {
+    targetDate: '2026-12-12', targetName: 'Winter competition', daysLeft: 7, offeredAdditions: [jigs],
+    tunesStillToPlay: [], fixedSetsStillToPlay: [], fitsInTimeLeft: true,
+  } }
+  render(<App date="2026-12-05" />)
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Add the other 2' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Drop something else' }))
+
+  expect(screen.getAllByRole('button', { name: /^(Drop|Keep) (MSR|Piobaireachd)$/ })).toHaveLength(3)
+  expect(screen.queryByRole('button', { name: /^(Drop|Keep) Jigs$/ })).not.toBeInTheDocument()
+})
+
+test('dropping every planned item isn’t allowed', async () => {
+  answer = shorter
+  render(<App date="2026-12-05" />)
+
+  const choice = await screen.findByRole('region', { name: 'Shorter night' })
+  await userEvent.click(within(choice).getByRole('button', { name: 'Drop something else' }))
+  for (const name of ['Drop MSR', 'Drop Piobaireachd']) {
+    await userEvent.click(screen.getByRole('button', { name }))
+  }
+
+  expect(choice).toHaveTextContent('Keep at least one item to play.')
+  expect(within(choice).getByRole('button', { name: /^Drop (it|those)/ })).toBeDisabled()
+})
