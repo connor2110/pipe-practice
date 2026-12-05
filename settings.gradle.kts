@@ -5,4 +5,4 @@ plugins {
 
 rootProject.name = "pipe-practice"
 
-include("engine", "cli")
+include("engine", "cli", "api")

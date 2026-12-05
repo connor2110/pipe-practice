@@ -1,0 +1,20 @@
+spring:
+  application:
+    name: pipe-practice
+  # The database. The password has no default: set DB_PASSWORD (see .env.example).
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/pipe_practice}
+    username: ${DB_USER:pipe_practice}
+    password: ${DB_PASSWORD}
+  jpa:
+    # Flyway owns the schema; Hibernate only checks it matches the entities.
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  mvc:
+    problemdetails:
+      enabled: true
+
+springdoc:
+  swagger-ui:
+    path: /docs
