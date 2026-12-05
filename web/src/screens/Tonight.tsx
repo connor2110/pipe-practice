@@ -256,7 +256,9 @@ function TonightSession({ date, recommendation, items: planned, dropped, choices
   }
   if (mode === 'done') {
     return <Done date={date} items={items} log={log} onBack={() => show('playing')} onFinish={() => {
-      clearInProgress()
+      // The phone's copy goes only once the log has everything: offline, it's what outlasts the
+      // app being closed, and is sent from it later.
+      if (!log.pending) clearInProgress()
       show('overview')
     }} />
   }

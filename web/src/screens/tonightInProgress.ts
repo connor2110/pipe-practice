@@ -103,7 +103,18 @@ export function leftovers(today: string): InProgress[] {
  * phone has it, in one write that carries every tick. Each one sent is forgotten; the rest wait
  * for the next try. Resolves to what is still left.
  */
-export async function sendLeftovers(today: string): Promise<InProgress[]> {
+export function sendLeftovers(today: string): Promise<InProgress[]> {
+  // One send at a time: a second (the app opening just as the connection returns) waits for the
+  // first rather than logging the same night again.
+  sending ??= sendEach(today).finally(() => {
+    sending = null
+  })
+  return sending
+}
+
+let sending: Promise<InProgress[]> | null = null
+
+async function sendEach(today: string): Promise<InProgress[]> {
   const still: InProgress[] = []
   for (const session of leftovers(today)) {
     const items = session.recommendation.items.map((item, i) => ({

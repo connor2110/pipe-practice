@@ -457,3 +457,39 @@ test("starting tonight doesn't lose an earlier night that is still waiting to be
   const left = JSON.parse(localStorage.getItem('birl.unsent') ?? '[]') as { date: string }[]
   expect(left.map((session) => session.date)).toEqual(['2026-12-01'])
 })
+
+test('Done with something unsaved keeps the phone\'s copy, which is sent when the app next opens', async () => {
+  failingStarts = 99
+  const first = render(<App date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Start playing' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Played' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Played' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Done' }))
+  expect(stored()).toMatchObject({ date: '2026-12-05', sessionId: null })
+  first.unmount()
+
+  failingStarts = 0
+  const before = writes().length
+  render(<App date="2026-12-05" />)
+  await waitFor(() => expect(stored()).toMatchObject({ sessionId: 42 }))
+  expect(writes().slice(before)[0]).toBe('POST /api/sessions')
+})
+
+test("an earlier night is sent once, even if the connection returns while it's being sent", async () => {
+  leftFrom('2026-12-01', null, 1)
+  let answer: () => void = () => {}
+  sessionsAnswer = null
+  const held = new Promise<void>((resolve) => { answer = resolve })
+  const realFetch = fetch
+  vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
+    if (path === '/api/sessions' && init?.method === 'POST') await held
+    return (realFetch as (path: string, init?: RequestInit) => Promise<Response>)(path, init)
+  }))
+  render(<App date="2026-12-05" />)
+  await screen.findByRole('button', { name: 'Strathspey A: not played' })
+  act(() => goOnline(true))
+  answer()
+
+  await waitFor(() => expect(localStorage.getItem('birl.unsent')).toBeNull())
+  expect(writes()).toEqual(['POST /api/sessions'])
+})
