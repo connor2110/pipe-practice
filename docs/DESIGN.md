@@ -66,7 +66,7 @@ Four tabs along the bottom: **Tonight, Repertoire, Plans, Progress.**
    (outlined). A short "Up next" list at the bottom.
 3. **Repertoire.** Tunes grouped by type. Each row: the tune name, and on the right its
    plays in the last 4 weeks and when it was last played ("4, 2 days ago"). A tune that
-   is behind gets a gold "Behind" tag. A paused tune is grey and says "Paused". Filter
+   is two or more plays behind gets a gold "Behind" tag. A paused tune is grey and says "Paused". Filter
    chips by type, and an "Add tune" button.
 4. **Session plans.** The piper's plans as tabs (Plan A, B, C), with a line saying
    which is next in the rotation. Each plan is an ordered list of blocks: a drag grip,
@@ -178,7 +178,7 @@ Shown after the last item on the playing screen, or when the piper ends early. T
   about 1:50", worked out from type and parts, with "Change" to set it by hand), an
   "In rotation" switch (off means paused, history kept), a line of its recent plays,
   "Delete this tune" as a plain underlined link, and "Save". For a piobaireachd the
-  parts stepper is replaced by short, medium or long.
+  parts stepper is replaced by short, medium or long. The tune remembers its parts.
 - **Repertoire, fixed sets.** A "Fixed sets" filter chip beside the type chips. Each
   set is a row: its name, its tunes (or a count and length when there are many), and
   the same plays and last-played figures as a tune. "Behind" and "Paused" work as they
@@ -201,8 +201,9 @@ still only compared with other sets.
 
 - **Settings.** Opened from a "Settings" link at the top right of Progress; no tab of
   its own. Rows between hairlines: usual session length, the date to be ready for,
-  usual lengths by type (the defaults a new tune starts with), and the version.
-- **A date to be ready for.** A name ("Winter competition") and a date. Under the date
+  usual lengths by type and of a short, medium and long piobaireachd (the defaults a new
+  tune starts with), and the version.
+- **A date to be ready for.** A name ("Winter competition") and a date, both required. Under the date
   it says how many days away it is and when the fortnight began. It states what the
   date covers: every tune and fixed set in rotation. "Remove the date" and "Save".
 - **Tonight, with a date coming.** Only inside the fortnight. A block above the running

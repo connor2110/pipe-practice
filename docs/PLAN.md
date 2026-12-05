@@ -83,7 +83,8 @@ two weeks are ordinary sessions.
   optional notes. The app adds these up, so it knows a set of three takes 3:30.
   - The length is filled in from a default for the tune's type, and the piper can
     change it for any tune.
-  - A piobaireachd is added as short (7:00), medium (12:00) or long (20:00).
+  - A piobaireachd is added as short (7:00), medium (12:00) or long (20:00). Those are the
+    defaults; the piper can change all three in Settings.
   - Default lengths for the other types. The parts are Connor's. The lengths are
     **estimates** worked out as beats ÷ tempo, not measured from recordings. They
     assume 8 bars repeated per part, except strathspeys and reels (8 bars, played once;
@@ -209,9 +210,11 @@ the log alone (nothing stored; the date is passed in).
 - The longest run is the longest such run anywhere in the log.
 - Any missed date breaks the streak, including a planned rest day.
 
-**"Behind"** (the gold tag in the design): a tune is behind when it has at least one play
-fewer in the last 4 weeks than the most-played tune of its type in rotation. A fixed set
-is behind against the other sets in the same way.
+**"Behind"** (the gold tag in the design): a tune is tagged behind when it has at least
+two plays fewer in the last 4 weeks than the most-played tune of its type in rotation
+(Connor, 5 Dec 2026: following the recommendations keeps a type within one play, so a bar
+of one tagged about half of every type). A fixed set is tagged against the other sets in
+the same way. The drop and add order still count every play short.
 
 **Engine properties to test** (jqwik property tests, on top of example tests):
 - If every recommendation is followed, no tune in rotation is more than one play behind
@@ -248,13 +251,14 @@ is behind against the other sets in the same way.
 
 ## 6. Data model (first cut)
 
-- `Tune`: id, name, type, length in seconds, notes, in rotation (true / paused).
+- `Tune`: id, name, type, length in seconds, parts (none for a piobaireachd), notes, in
+  rotation (true / paused).
 - `Format`: id, name, ordered slot types (built-in or the user's own).
 - `FixedSet`: id, name, ordered tune ids, in rotation (true / paused).
 - `TuneType`: name, default parts, default length in seconds. Piobaireachd has three
   defaults: short, medium and long.
-- `Settings`: default session length, the usual length for each type (what a new tune
-  starts with), and one optional date to be ready for, with a name ("Winter
+- `Settings`: default session length, the usual length for each type and for a short,
+  medium and long piobaireachd (what a new tune starts with), and one optional date to be ready for, with a name ("Winter
   competition"). The balance window is a fixed 4 weeks, not a setting.
 - `SessionPlan`: id, name, position in the rotation, ordered blocks. A block is an item
   kind (an MSR, a set of three 3/4 marches, a fixed set, a piobaireachd) and how many
@@ -321,7 +325,7 @@ Document it with OpenAPI.
    - **Warm-up and technique:** a timed block in a session plan ("Warm-up, 5 minutes")
      that counts towards the session's time but isn't tracked or balanced.
 
-## 9. Decided (3-4 Dec 2026)
+## 9. Decided (3-5 Dec 2026)
 
 - **Session plans rotate in order.** Tonight's is the one after the plan last logged.
 - **A fixed set's own count is separate,** compared only with other fixed sets. Playing
@@ -431,8 +435,8 @@ anything above that disagrees):
   fixed set's plays count for its tunes, a set played often puts its tunes ahead; the
   engine catches the others up wherever the plan gives it a slot.
 - **The name:** Birl. The repository and folder stay `pipe-practice`. The intended
-  domain is `birlpractice.com`, which Connor registers himself. Not yet checked: whether
-  another product or trademark already uses the name.
+  domain is `birlpractice.com`, which Connor registers himself. Connor is content with the
+  name as it stands (5 Dec 2026).
 - **Design:** [`DESIGN.md`](DESIGN.md), signed off by Connor, for release 1. The app
   follows the phone's light or dark setting, with no switch of its own; its colours are
   tokens for both modes. The app icon is decided; the final SVG and PWA sizes are still
@@ -445,7 +449,30 @@ anything above that disagrees):
 - **Pipers can customise tune lengths:** any tune's by hand, and the usual length for
   each type in Settings. Changing a type's usual length doesn't alter existing tunes.
 
+Decided by Connor on 5 Dec 2026, going through the builder's questions:
+
+- **Piobaireachd lengths:** 7, 12 and 20 minutes stay the defaults, and Settings lets the
+  piper change short, medium and long, like the other types' usual lengths.
+- **The date's name is required:** both or neither, so the piper sees what they are working
+  towards ("the Cowal Gathering", "the Northern Meeting").
+- **A tune remembers its parts,** so Edit tune shows them again. A new tune starts with its
+  type's usual parts (nearly every 6/8 march has four).
+- **"Behind" is tagged from two plays short.** See §5.
+- **Starter plans** on the first run, as built: "3/4s, 6/8s, MSRs and a piobaireachd"
+  (three 3/4 marches, three 6/8 marches, two MSRs, a piobaireachd), "MSRs and a
+  piobaireachd" (three 3/4 marches, an MSR, a piobaireachd) and "Light music" (three 6/8
+  marches, a hornpipe & jig, two MSRs).
+- **Confirmed, as built:** pairings count over the same 4 weeks as plays; "won't make it"
+  before a date assumes one session a day; a date's extra items are offered as one group
+  per type; a replacement is the same kind of item and avoids the removed tunes; no tune
+  comes twice in one item while another of its type is free.
+- **The tune-name catalogue ships empty** for now; the name field still works as plain
+  typing. See §10.
+
 ## 10. Open questions
 
 1. **What did the friend actually say** he wants to see in a session? Ask him before
    release 1.
+2. **A catalogue of tune names:** Connor's idea is to work through Pekkar's tune index
+   (name to confirm) and build a database of our own tune names and types from it, for the
+   name suggestions.
