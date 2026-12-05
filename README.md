@@ -43,10 +43,12 @@ Flyway migrations). So far: tunes, tune types, settings, and suggestions from a 
 well-known tune names while a new tune's name is typed (`GET /tune-names?search=...`). To run it:
 
 ```
-cp .env.example .env        # then choose a password in .env
-docker compose up -d        # PostgreSQL 18 on localhost:5432
-DB_PASSWORD=... ./gradlew :api:bootRun
+cp .env.example .env              # then choose a password in .env
+docker compose up -d --build      # PostgreSQL 18 and the API
 ```
+
+Or run only the database in Docker (`docker compose up -d db`) and the API from Gradle:
+`DB_PASSWORD=... ./gradlew :api:bootRun`.
 
 The OpenAPI docs are at http://localhost:8080/docs. The database tests use Testcontainers, so they
 need Docker; without it they are skipped.
