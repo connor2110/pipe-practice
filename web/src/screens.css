@@ -305,6 +305,18 @@
   margin: 8px auto 0;
 }
 
+/* Offline: grey, not gold, as nothing is wrong (DESIGN.md). */
+.choice.offline {
+  background: var(--hairline);
+  border-color: var(--border);
+  border-radius: 8px;
+  padding: 12px 16px;
+}
+
+.choice.offline p {
+  margin: 4px 0;
+}
+
 /* Suggested for dropping: struck through, the words say it for screen readers. */
 .item-block.dropped .tune-name,
 .item-block.dropped .block-label {

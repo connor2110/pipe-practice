@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, type Item } from '../api'
+import { api, newStartKey, startSession, type Item } from '../api'
+import { useOnline } from '../useOnline'
 
 /** Which tunes of tonight's items are played: one row per item, one flag per tune. */
 export type Played = boolean[][]
@@ -13,12 +14,17 @@ export interface Tick {
 
 /** A session already in the log, to carry on with (after a reload). */
 export interface Resume {
-  sessionId: number
+  /** Null if the session hadn't reached the log yet (started offline, say): it's started again. */
+  sessionId: number | null
   played: Played
   /** Ticks that hadn't reached the log yet: sent again straight away. */
   unsent: Tick[]
   /** Whether a change of items hadn't reached the log yet: sent again straight away. */
   itemsUnsent?: boolean
+  /** The key the session is started with, so a start repeated after a reload finds it. */
+  startKey?: string
+  /** Whether the piper had pressed Done (kept by Tonight, not used here). */
+  finished?: boolean
 }
 
 export interface SessionLog {
@@ -27,6 +33,8 @@ export interface SessionLog {
   played: Played
   /** Tonight's session in the log, once it's there. */
   sessionId: number | null
+  /** The key tonight's session is started with, kept with it on the phone. */
+  startKey: string
   /** Ticks shown on screen that the log doesn't have yet, in the order they were made. */
   unsent: Tick[]
   /** Whether a change of items (a swap, an added item) hasn't reached the log yet. */
@@ -44,6 +52,8 @@ export interface SessionLog {
   saved: () => Promise<void>
   /** Why the log is behind the screen, while it is. */
   error: string | null
+  /** Whether anything tonight hasn't reached the log yet: a tick, a change of items, the session. */
+  pending: boolean
   /** Whether tonight's session is in the log yet: once it is, the plan's suggestions are settled. */
   started: boolean
 }
@@ -69,9 +79,12 @@ export function useSessionLog(date: string, planId: number, lengthSeconds: numbe
   const [items, setItems] = useState<Item[]>(initial)
   const [played, setPlayed] = useState<Played>(startPlayed)
   const [error, setError] = useState<string | null>(null)
+  const { online } = useOnline()
   const [loggedId, setLoggedId] = useState<number | null>(resume?.sessionId ?? null)
   const [started, setStarted] = useState(resume !== undefined)
   const sessionId = useRef<number | null>(resume?.sessionId ?? null)
+  // One key for tonight's start, however many times it's tried (docs/PLAN.md, release 2).
+  const [startKey] = useState(() => resume?.startKey ?? newStartKey())
   const queue = useRef<Promise<void>>(Promise.resolve())
   // What the log should hold, for writes queued before a render catches up.
   const current = useRef({ items: initial, played: startPlayed })
@@ -113,12 +126,12 @@ export function useSessionLog(date: string, planId: number, lengthSeconds: numbe
   async function ensureStarted(): Promise<number> {
     if (sessionId.current === null) {
       const now = current.current
-      const session = await api.startSession({
+      const session = await startSession({
         date,
         lengthMinutes: Math.round(lengthSeconds / 60),
         sessionPlanId: planId,
         items: asLogged(now.items, now.played),
-      })
+      }, startKey)
       sessionId.current = session.id
       setLoggedId(session.id)
       // The ticks still go one by one after it; repeating what the start carried is harmless.
@@ -153,9 +166,20 @@ export function useSessionLog(date: string, planId: number, lengthSeconds: numbe
       .catch((thrown: unknown) => setError(thrown instanceof Error ? thrown.message : String(thrown)))
   }
 
+  // When the connection comes back, whatever is waiting goes (DESIGN.md, "Offline").
+  useEffect(() => {
+    const retry = () => {
+      if (unsent.current.size > 0 || itemsChanged.current || (wanted.current && sessionId.current === null)) flush()
+    }
+    window.addEventListener('online', retry)
+    return () => window.removeEventListener('online', retry)
+    // flush only reads refs, so the listener needs setting once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   // Writes carried over from before a reload go to the log straight away.
   useEffect(() => {
-    if (unsent.current.size > 0 || itemsChanged.current) flush()
+    if (unsent.current.size > 0 || itemsChanged.current || (wanted.current && sessionId.current === null)) flush()
     // Once, on mount: later ticks flush as they're made.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -164,9 +188,12 @@ export function useSessionLog(date: string, planId: number, lengthSeconds: numbe
     items,
     played,
     sessionId: loggedId,
+    startKey,
     unsent: waiting,
     itemsUnsent: itemsWaiting,
-    error,
+    // Offline isn't an error: the ticks are kept and go when the phone is back (DESIGN.md).
+    error: online ? error : null,
+    pending: waiting.length > 0 || itemsWaiting || (started && loggedId === null),
     started,
     start: () => {
       setStarted(true)

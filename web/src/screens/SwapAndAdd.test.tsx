@@ -58,8 +58,10 @@ beforeEach(() => {
       return Response.json({ detail: 'The server is busy' }, { status: 503 })
     }
     if (method !== 'GET') {
-      writes.push({ method, path, body: JSON.parse(String(init?.body)) })
-      return Response.json({ id: 42 }, { status: method === 'POST' ? 201 : 200 })
+      const body = JSON.parse(String(init?.body)) as { items?: unknown }
+      writes.push({ method, path, body })
+      // A start is echoed back, as the API does.
+      return Response.json({ id: 42, items: body.items }, { status: method === 'POST' ? 201 : 200 })
     }
     if (path.startsWith('/api/progress')) return Response.json(progress)
     if (path === '/api/tunes') return Response.json(tunes)

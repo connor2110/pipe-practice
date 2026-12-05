@@ -37,6 +37,10 @@ public class PracticeSessionEntity {
     @Column(name = "session_plan_id")
     private Long sessionPlanId;
 
+    /** The app's key for the start of this session, so a repeated start finds it; may be null. */
+    @Column(name = "start_key", length = 64)
+    private String startKey;
+
     @OneToMany(mappedBy = "session", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("position")
     private List<PlayedItemEntity> items = new ArrayList<>();
@@ -46,9 +50,14 @@ public class PracticeSessionEntity {
     }
 
     public PracticeSessionEntity(LocalDate date, Integer lengthMinutes, Long sessionPlanId) {
+        this(date, lengthMinutes, sessionPlanId, null);
+    }
+
+    public PracticeSessionEntity(LocalDate date, Integer lengthMinutes, Long sessionPlanId, String startKey) {
         this.date = date;
         this.lengthMinutes = lengthMinutes;
         this.sessionPlanId = sessionPlanId;
+        this.startKey = startKey;
     }
 
     /**

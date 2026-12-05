@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 import { App } from '../App'
@@ -48,7 +48,7 @@ beforeEach(() => {
   sessionsAnswer = null
   failingStarts = 0
   failingTicks = false
-  sessionStorage.clear()
+  localStorage.clear()
   vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
     calls.push(`${init?.method ?? 'GET'} ${path}${init?.body && init.method === 'PATCH' ? ` ${String(init.body)}` : ''}`)
     if (path === '/api/sessions/recommend') return Response.json(recommendation)
@@ -60,7 +60,11 @@ beforeEach(() => {
       failingStarts--
       return Response.json({ detail: 'The server is busy' }, { status: 503 })
     }
-    if (path === '/api/sessions') return Response.json({ id: 42, date: '2026-12-05', items: [] }, { status: 201 })
+    if (path === '/api/sessions') {
+      // The log echoes what it was given, as the API does.
+      const body = JSON.parse(String(init?.body)) as { date: string; items: unknown[] }
+      return Response.json({ id: 42, date: body.date, items: body.items }, { status: 201 })
+    }
     if (path.startsWith('/api/sessions/42/') && failingTicks) {
       return Response.json({ detail: 'The server is busy' }, { status: 503 })
     }
@@ -332,4 +336,237 @@ test('in the correction sheet, focus stays on the tick just pressed; "None of it
   expect(within(sheet).getByRole('status')).toHaveTextContent('Logged as not played.')
   await userEvent.click(within(sheet).getByRole('button', { name: 'All three' }))
   expect(within(sheet).getByRole('status')).toHaveTextContent('Logged as played.')
+})
+
+/** Takes the phone off or back on line, as the browser reports it. */
+function goOnline(online: boolean) {
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(online)
+  window.dispatchEvent(new Event(online ? 'online' : 'offline'))
+}
+
+afterEach(() => vi.restoreAllMocks())
+
+const stored = () => JSON.parse(localStorage.getItem('birl.tonight') ?? 'null') as
+  { date: string; sessionId: number | null; unsavedSince: string | null } | null
+
+test('offline: a grey block at the top of Tonight, then briefly "Back online" when it comes back', async () => {
+  render(<App date="2026-12-05" />)
+  await screen.findByRole('button', { name: 'Strathspey A: not played' })
+  act(() => goOnline(false))
+  expect(screen.getByRole('region', { name: 'Offline' })).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+  act(() => goOnline(true))
+  expect(screen.queryByRole('region', { name: 'Offline' })).not.toBeInTheDocument()
+  expect(screen.getByRole('status')).toHaveTextContent('Back online. Everything is saved.')
+})
+
+test('offline mid-session: no block and no error, the ticks kept on the phone and sent when back online', async () => {
+  render(<App date="2026-12-05" />)
+  await screen.findByRole('button', { name: 'Strathspey A: not played' })
+  act(() => goOnline(false))
+  failingStarts = 1
+  expect(screen.getByRole('region', { name: 'Offline' })).toBeInTheDocument()
+
+  await userEvent.click(screen.getByRole('button', { name: 'Strathspey A: not played' }))
+  await waitFor(() => expect(writes()).toEqual(['POST /api/sessions']))
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  // Nothing at the top mid-session (DESIGN.md): the piper carries on.
+  expect(screen.queryByRole('region', { name: 'Offline' })).not.toBeInTheDocument()
+  // Kept on the phone, though the log hasn't got the session yet.
+  await waitFor(() => expect(stored()).toMatchObject({ date: '2026-12-05', sessionId: null }))
+  expect(stored()?.unsavedSince).not.toBeNull()
+
+  act(() => goOnline(true))
+  await waitFor(() => expect(writes()).toEqual([
+    'POST /api/sessions',
+    'POST /api/sessions',
+    'PATCH /api/sessions/42/items/0/tunes/1 {"played":true}',
+  ]))
+  await waitFor(() => expect(stored()).toMatchObject({ sessionId: 42, unsavedSince: null }))
+})
+
+test('a session started offline survives the app being closed, and is sent when it opens again', async () => {
+  failingStarts = 1
+  const first = render(<App date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Strathspey A: not played' }))
+  await waitFor(() => expect(stored()).toMatchObject({ sessionId: null }))
+  first.unmount()
+
+  render(<App date="2026-12-05" />)
+  expect(await screen.findByRole('button', { name: 'Strathspey A: played' })).toBeInTheDocument()
+  await waitFor(() => expect(writes()).toEqual([
+    'POST /api/sessions',
+    'POST /api/sessions',
+    'PATCH /api/sessions/42/items/0/tunes/1 {"played":true}',
+  ]))
+})
+
+/** An earlier night's session, as the phone kept it, never sent. */
+function leftFrom(date: string, sessionId: number | null, daysAgo: number) {
+  localStorage.setItem('birl.tonight', JSON.stringify({
+    date, recommendation, sessionId,
+    played: [[true, true, false], [false]], unsent: [], itemsUnsent: sessionId !== null,
+    unsavedSince: new Date(Date.now() - daysAgo * 86_400_000).toISOString(),
+  }))
+}
+
+test("an earlier night's unsent session is sent, whole, when the app opens", async () => {
+  leftFrom('2026-12-01', null, 4)
+  render(<App date="2026-12-05" />)
+
+  await waitFor(() => expect(writes()).toEqual(['POST /api/sessions']))
+  await waitFor(() => expect(localStorage.getItem('birl.unsent')).toBeNull())
+  expect(stored()).toBeNull()
+  const start = (fetch as unknown as { mock: { calls: [string, RequestInit][] } }).mock.calls
+    .find(([path, init]) => path === '/api/sessions' && init.method === 'POST')
+  expect(JSON.parse(String(start?.[1].body))).toMatchObject({
+    date: '2026-12-01', lengthMinutes: 30, sessionPlanId: 1,
+    items: [
+      { fixedSetId: null, tunes: [{ tuneId: 1, played: true }, { tuneId: 3, played: true }, { tuneId: 5, played: false }] },
+      { fixedSetId: null, tunes: [{ tuneId: 7, played: false }] },
+    ],
+  })
+  expect(screen.queryByText(/Not saved for/)).not.toBeInTheDocument()
+})
+
+test("an earlier night's session already in the log has its ticks sent as its items", async () => {
+  leftFrom('2026-12-01', 42, 1)
+  render(<App date="2026-12-05" />)
+  await waitFor(() => expect(writes()).toEqual(['PUT /api/sessions/42/items']))
+  await waitFor(() => expect(localStorage.getItem('birl.unsent')).toBeNull())
+})
+
+test('practice unsaved for 3 days shows a gold tag, and is sent once the phone is back online', async () => {
+  leftFrom('2026-12-01', null, 4)
+  failingStarts = 1
+  render(<App date="2026-12-05" />)
+
+  expect(await screen.findByText('Not saved for 4 days')).toHaveClass('tag-gold')
+  expect(screen.getByText(/Open Birl somewhere with a signal/)).toBeInTheDocument()
+
+  act(() => goOnline(true))
+  await waitFor(() => expect(writes()).toEqual(['POST /api/sessions', 'POST /api/sessions']))
+  await waitFor(() => expect(screen.queryByText(/Not saved for/)).not.toBeInTheDocument())
+})
+
+test("starting tonight doesn't lose an earlier night that is still waiting to be sent", async () => {
+  leftFrom('2026-12-01', null, 1)
+  failingStarts = 1
+  render(<App date="2026-12-05" />)
+  await waitFor(() => expect(writes()).toEqual(['POST /api/sessions']))
+
+  await userEvent.click(screen.getByRole('button', { name: 'Strathspey A: not played' }))
+  await waitFor(() => expect(stored()).toMatchObject({ date: '2026-12-05', sessionId: 42 }))
+  const left = JSON.parse(localStorage.getItem('birl.unsent') ?? '[]') as { date: string }[]
+  expect(left.map((session) => session.date)).toEqual(['2026-12-01'])
+})
+
+test('Done with something unsaved keeps the phone\'s copy, which is sent when the app next opens', async () => {
+  failingStarts = 99
+  const first = render(<App date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Start playing' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Played' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Played' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Done' }))
+  expect(stored()).toMatchObject({ date: '2026-12-05', sessionId: null })
+  first.unmount()
+
+  failingStarts = 0
+  const before = writes().length
+  render(<App date="2026-12-05" />)
+  await waitFor(() => expect(writes().slice(before)[0]).toBe('POST /api/sessions'))
+  // Once the log has it all, the copy of a finished night goes.
+  await waitFor(() => expect(stored()).toBeNull())
+})
+
+test('Done offline, then back online: the copy goes, and reopening shows "Done for tonight"', async () => {
+  failingStarts = 99
+  const first = render(<App date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Start playing' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Played' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Played' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Done' }))
+  expect(stored()).toMatchObject({ sessionId: null, finished: true })
+
+  failingStarts = 0
+  act(() => goOnline(true))
+  await waitFor(() => expect(writes()).toContain('POST /api/sessions'))
+  await waitFor(() => expect(stored()).toBeNull())
+  first.unmount()
+  loggedTonight = [{ id: 42, date: '2026-12-05', items: [{ fixedSetId: null, tunes: [{ tuneId: 1, played: true }] }] }]
+
+  render(<App date="2026-12-05" />)
+  expect(await screen.findByRole('heading', { name: 'Done for tonight' })).toBeInTheDocument()
+})
+
+test("an earlier night is sent once, even if the connection returns while it's being sent", async () => {
+  leftFrom('2026-12-01', null, 1)
+  let answer: () => void = () => {}
+  sessionsAnswer = null
+  const held = new Promise<void>((resolve) => { answer = resolve })
+  const realFetch = fetch
+  vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
+    if (path === '/api/sessions' && init?.method === 'POST') await held
+    return (realFetch as (path: string, init?: RequestInit) => Promise<Response>)(path, init)
+  }))
+  render(<App date="2026-12-05" />)
+  await screen.findByRole('button', { name: 'Strathspey A: not played' })
+  act(() => goOnline(true))
+  answer()
+
+  await waitFor(() => expect(localStorage.getItem('birl.unsent')).toBeNull())
+  expect(writes()).toEqual(['POST /api/sessions'])
+})
+
+/** The Idempotency-Key of each start the app sent. */
+function startKeys(): (string | undefined)[] {
+  return (fetch as unknown as { mock: { calls: [string, RequestInit | undefined][] } }).mock.calls
+    .filter(([path, init]) => path === '/api/sessions' && init?.method === 'POST')
+    .map(([, init]) => (init?.headers as Record<string, string> | undefined)?.['Idempotency-Key'])
+}
+
+test('every try at starting tonight, even after a reload, sends the same key', async () => {
+  failingStarts = 2
+  const first = render(<App date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Strathspey A: not played' }))
+  await waitFor(() => expect(writes()).toHaveLength(1))
+  first.unmount()
+
+  render(<App date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Reel A: not played' }))
+  await waitFor(() => expect(stored()).toMatchObject({ sessionId: 42 }))
+  const keys = startKeys()
+  expect(keys.length).toBeGreaterThanOrEqual(3)
+  expect(new Set(keys).size).toBe(1)
+  expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/)
+})
+
+test('if a start reached the log but its answer was lost, what was ticked since is sent with the items', async () => {
+  // The first start lands, but the answer never comes back; the repeat gets the session as logged then.
+  const realFetch = fetch as (path: string, init?: RequestInit) => Promise<Response>
+  let logged: unknown = null
+  vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
+    if (path === '/api/sessions' && init?.method === 'POST') {
+      calls.push(`POST ${path}`)
+      if (logged === null) {
+        logged = (JSON.parse(String(init.body)) as { items: unknown }).items
+        return Response.json({ detail: 'Gateway timeout' }, { status: 504 })
+      }
+      return Response.json({ id: 42, date: '2026-12-05', items: logged })
+    }
+    return realFetch(path, init)
+  }))
+  render(<App date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Strathspey A: not played' }))
+  await waitFor(() => expect(writes()).toEqual(['POST /api/sessions']))
+  await userEvent.click(screen.getByRole('button', { name: 'Reel A: not played' }))
+
+  await waitFor(() => expect(writes()).toEqual([
+    'POST /api/sessions',
+    'POST /api/sessions',
+    'PUT /api/sessions/42/items',
+    'PATCH /api/sessions/42/items/0/tunes/1 {"played":true}',
+    'PATCH /api/sessions/42/items/0/tunes/2 {"played":true}',
+  ]))
 })

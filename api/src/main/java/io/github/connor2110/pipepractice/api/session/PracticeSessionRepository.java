@@ -2,6 +2,7 @@ package io.github.connor2110.pipepractice.api.session;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -12,6 +13,9 @@ public interface PracticeSessionRepository extends JpaRepository<PracticeSession
     List<PracticeSessionEntity> findAllByDateLessThanEqualOrderByDateAscIdAsc(LocalDate date);
 
     List<PracticeSessionEntity> findAllByDateBetweenOrderByDateAscIdAsc(LocalDate from, LocalDate to);
+
+    /** The session started with this key, if there is one. */
+    Optional<PracticeSessionEntity> findByStartKey(String startKey);
 
     @Query("SELECT COUNT(t) FROM PlayedItemEntity i JOIN i.tunes t WHERE t.tuneId = :tuneId")
     long timesLogged(@Param("tuneId") long tuneId);

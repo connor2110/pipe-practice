@@ -243,4 +243,38 @@ class SessionsDatabaseTest {
         assertThat(result).bodyJson().extractingPath("$.dateReport.offeredAdditions[*].type").asArray()
                 .containsExactly("MARCH_2_4", "STRATHSPEY", "PIOBAIREACHD");
     }
+
+    @Test
+    void aRepeatedStartWithTheSameKeyGetsTheSessionAlreadyLogged() {
+        String body = """
+                {"date": "2026-12-05", "lengthMinutes": 30, "sessionPlanId": %d, "items": [
+                  {"tunes": [{"tuneId": %d, "played": true}]}
+                ]}
+                """.formatted(planA, march1);
+        var first = mvc.post().uri("/sessions").header("Idempotency-Key", "made-up-key-1")
+                .contentType(MediaType.APPLICATION_JSON).content(body).exchange();
+        var again = mvc.post().uri("/sessions").header("Idempotency-Key", "made-up-key-1")
+                .contentType(MediaType.APPLICATION_JSON).content(body).exchange();
+        var another = mvc.post().uri("/sessions").header("Idempotency-Key", "made-up-key-2")
+                .contentType(MediaType.APPLICATION_JSON).content(body).exchange();
+
+        assertThat(first).hasStatus(HttpStatus.CREATED);
+        assertThat(again).hasStatusOk();
+        assertThat(again).bodyJson().extractingPath("$.id").isEqualTo((int) id(first));
+        assertThat(another).hasStatus(HttpStatus.CREATED);
+        // Without a key, each start is a new session, as before.
+        assertThat(post("/sessions", body)).hasStatus(HttpStatus.CREATED);
+        assertThat(post("/sessions", body)).hasStatus(HttpStatus.CREATED);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM practice_session", Integer.class)).isEqualTo(4);
+    }
+
+    @Test
+    void anIdempotencyKeyThatIsTooLongIsRefused() {
+        var result = mvc.post().uri("/sessions").header("Idempotency-Key", "k".repeat(65))
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"date": "2026-12-05", "items": []}
+                        """).exchange();
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM practice_session", Integer.class)).isZero();
+    }
 }
