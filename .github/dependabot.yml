@@ -23,6 +23,11 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # PostgreSQL stays on 18 for release 1 (PLAN.md section 9): a major upgrade moves the test
+      # database too and carries existing data across, so it's a PR of its own.
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: npm
     directory: /web
