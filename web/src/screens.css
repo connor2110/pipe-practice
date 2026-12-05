@@ -386,6 +386,17 @@
   margin-top: 24px;
 }
 
+/* ── Settings ── */
+
+.settings-row {
+  border-bottom: 1px solid var(--hairline);
+  padding-bottom: 8px;
+}
+
+.usual-length {
+  width: 100%;
+}
+
 /* ── Forms ── */
 
 .title-row {
