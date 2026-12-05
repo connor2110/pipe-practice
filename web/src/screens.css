@@ -357,6 +357,35 @@
   margin: 12px 0;
 }
 
+/* ── First run ── */
+
+.radio-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.radio-row input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--accent);
+}
+
+.radio-row > span {
+  display: flex;
+  flex-direction: column;
+}
+
+.radio-row.unavailable {
+  color: var(--text-secondary);
+}
+
+.next-step {
+  margin-top: 24px;
+}
+
 /* ── Forms ── */
 
 .title-row {

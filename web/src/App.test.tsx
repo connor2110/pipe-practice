@@ -47,6 +47,7 @@ function answer(path: string): unknown {
   if (path.startsWith('/api/sessions/recommend')) return recommendation
   if (path.startsWith('/api/progress')) return progress
   if (path.startsWith('/api/tune-types')) return tuneTypes
+  if (path.startsWith('/api/session-plans')) return [{ id: 1, name: 'Plan A', rotationOrder: 1, blocks: [] }]
   throw new Error(`Unexpected call to ${path}`)
 }
 
@@ -70,13 +71,13 @@ test('Tonight asks for today in the piper\'s own date', async () => {
   render(<App date="2026-12-05" />)
   await screen.findByRole('heading', { name: 'Tonight' })
 
-  const init = vi.mocked(fetch).mock.calls[0]?.[1]
+  const init = vi.mocked(fetch).mock.calls.find(([path]) => path === '/api/sessions/recommend')?.[1]
   expect(JSON.parse(String(init?.body))).toEqual({ date: '2026-12-05' })
 })
 
 test('Repertoire marks a tune behind in words as well as gold, and a paused one as paused', async () => {
   render(<App date="2026-12-05" />)
-  await userEvent.click(screen.getByRole('button', { name: 'Repertoire' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Repertoire' }))
 
   const reels = await screen.findByRole('region', { name: 'reel' })
   const rows = within(reels).getAllByRole('listitem')
@@ -88,7 +89,7 @@ test('Repertoire marks a tune behind in words as well as gold, and a paused one 
 
 test('Progress shows the streak and a bar per tune in rotation', async () => {
   render(<App date="2026-12-05" />)
-  await userEvent.click(screen.getByRole('button', { name: 'Progress' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Progress' }))
 
   expect(await screen.findByText('nights in a row')).toBeInTheDocument()
   expect(screen.getByText('longest run')).toBeInTheDocument()

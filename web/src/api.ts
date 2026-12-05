@@ -207,6 +207,7 @@ export const api = {
   formats: () => call<Format[]>('/formats'),
   fixedSets: () => call<FixedSet[]>('/fixed-sets'),
   settings: () => call<Settings>('/settings'),
+  saveSettings: (settings: Settings) => call<Settings>('/settings', { method: 'PUT', body: JSON.stringify(settings) }),
   addPlan: (plan: PlanChange) => call<SessionPlan>('/session-plans', { method: 'POST', body: JSON.stringify(plan) }),
   changePlan: (id: number, plan: PlanChange) =>
     call<SessionPlan>(`/session-plans/${id}`, { method: 'PUT', body: JSON.stringify(plan) }),
