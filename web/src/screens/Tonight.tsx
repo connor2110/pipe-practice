@@ -1,6 +1,6 @@
 import { ArrowLeftRight } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
-import { api, type Item, type LoggedSession, type Progress, type Recommendation, type Tune } from '../api'
+import { api, type Item, type ItemTune, type LoggedSession, type Progress, type Recommendation, type Tune } from '../api'
 import { AddItem } from './AddItem'
 import { longDate, minutesAndSeconds, nightsInARow } from '../format'
 import { useLoad } from '../useLoad'
@@ -143,6 +143,9 @@ function Answers({ date, recommendation, onMinutes, onFocus, context, resume }: 
   // Items added before the session starts: kept here, beside the answers, so that answering a
   // suggestion afterwards keeps them. (Once it starts, the session log keeps tonight's items.)
   const [added, setAdded] = useState<Item[]>([])
+  // Tunes swapped before the session starts, in order, for the same reason: by the tune swapped
+  // out, so they still apply when an answer changes which items there are.
+  const [swaps, setSwaps] = useState<Swapped[]>([])
   const suggestion = recommendation.suggestion
   const shorter = suggestion !== null && suggestion.totalSeconds < recommendation.totalSeconds
   const lengthAnswered = lengthTaken !== null
@@ -154,7 +157,7 @@ function Answers({ date, recommendation, onMinutes, onFocus, context, resume }: 
   // The date's report for the night the piper chose: the plan as planned once the length
   // suggestion is declined, so the tunes only the declined items held are offered.
   const report = lengthTaken === false ? recommendation.dateReportAsPlanned : recommendation.dateReport
-  const items = dateTaken ? [...base, ...extrasNotIn(base, report?.offeredAdditions ?? [])] : base
+  const items = withSwaps(dateTaken ? [...base, ...extrasNotIn(base, report?.offeredAdditions ?? [])] : base, swaps)
   const dropped = !shorter || lengthAnswered ? new Set<number>() : chosen ?? suggested
   const lengthPending = suggestion !== null && !lengthAnswered
   const toggleDrop = (index: number) => {
@@ -194,14 +197,37 @@ function Answers({ date, recommendation, onMinutes, onFocus, context, resume }: 
       date={date} recommendation={recommendation} items={items} dropped={dropped} choices={choices}
       primaryTaken={lengthPending} onMinutes={onMinutes} onFocus={onFocus} context={context} resume={resume}
       onAddBeforeStart={(item) => setAdded([...added, item])}
+      onSwapBeforeStart={(swapped) => setSwaps([...swaps, swapped])}
       onToggleDrop={lengthPending && shorter && chosen !== null ? toggleDrop : undefined} />
   )
 }
 
 type Mode = 'overview' | 'playing' | 'swap' | 'done'
 
+/** A swap made before the session starts: the tune swapped out (by id) and the one in its place. */
+interface Swapped {
+  out: number
+  picked: ItemTune
+}
+
+/**
+ * Tonight's items with the swaps made before the start applied, in order. Each finds the tune it
+ * swapped out wherever it now is (outside a fixed set); one whose tune has gone, with an item
+ * dropped, is left out.
+ */
+function withSwaps(items: Item[], swaps: Swapped[]): Item[] {
+  return swaps.reduce((current, swap) => {
+    for (const [i, item] of current.entries()) {
+      if (item.kind === 'FIXED_SET') continue
+      const t = item.tunes.findIndex((tune) => tune.id === swap.out)
+      if (t >= 0) return swapTune(current, blankPlayed(current), i, t, swap.picked).items
+    }
+    return current
+  }, items)
+}
+
 function TonightSession({ date, recommendation, items: planned, dropped, choices, primaryTaken, onMinutes, onFocus, context,
-  resume, onAddBeforeStart, onToggleDrop }: {
+  resume, onAddBeforeStart, onSwapBeforeStart, onToggleDrop }: {
   date: string
   recommendation: Recommendation
   items: Item[]
@@ -214,6 +240,8 @@ function TonightSession({ date, recommendation, items: planned, dropped, choices
   resume?: Resume
   /** An item added before the session starts, for the answers to keep. */
   onAddBeforeStart: (item: Item) => void
+  /** A tune swapped before the session starts, for the answers to keep. */
+  onSwapBeforeStart: (swapped: Swapped) => void
   /** While the piper chooses what to drop: toggles an item. */
   onToggleDrop?: (index: number) => void
 }) {
@@ -285,8 +313,14 @@ function TonightSession({ date, recommendation, items: planned, dropped, choices
   if (swapping !== null && swappingItem !== undefined) {
     return <Swap date={date} item={swappingItem} items={items} tune={swapping.tune} onCancel={() => setSwapping(null)}
       onPick={(tune, picked) => {
-        const swapped = swapTune(items, log.played, swapping.item, tune, picked)
-        log.change(swapped.items, swapped.played)
+        const out = swappingItem.tunes[tune]
+        if (log.started || out === undefined) {
+          const swapped = swapTune(items, log.played, swapping.item, tune, picked)
+          log.change(swapped.items, swapped.played)
+        } else {
+          // Kept with the answers, as an added item is, so answering a suggestion keeps it.
+          onSwapBeforeStart({ out: out.id, picked })
+        }
         setSwapping(null)
       }} />
   }
@@ -377,7 +411,7 @@ function TonightSession({ date, recommendation, items: planned, dropped, choices
             restBefore={index > 0 ? rest : 0}
             dropped={dropped.has(index)} repeats={repeatNotes(items, index, context.progress)}
             onToggleDrop={onToggleDrop && index < recommendation.items.length ? () => onToggleDrop(index) : undefined}
-            onSwap={(tune) => setSwapping({ item: index, tune })} />
+            onSwap={dropped.has(index) ? undefined : (tune) => setSwapping({ item: index, tune })} />
         ))}
       </ol>
 
@@ -424,8 +458,11 @@ function ItemBlock({ item, index, log, upNext, dropped, repeats, onToggleDrop, r
   dropped: boolean
   repeats: (string | null)[]
   onToggleDrop?: () => void
-  /** Swaps one of the item's tunes for tonight (DESIGN.md): not in a fixed set, nor once played. */
-  onSwap: (tune: number) => void
+  /**
+   * Swaps one of the item's tunes for tonight (DESIGN.md): not in a fixed set, nor once played,
+   * nor in an item suggested for dropping.
+   */
+  onSwap?: (tune: number) => void
 }) {
   return (
     <li className={`item-block${dropped ? ' dropped' : ''}`}>
@@ -465,7 +502,7 @@ function ItemBlock({ item, index, log, upNext, dropped, repeats, onToggleDrop, r
                 {repeats[t] && <span className="secondary block-detail">{repeats[t]}</span>}
               </span>
               <span className="tune-figures">
-                {!played && item.kind !== 'FIXED_SET' && (
+                {onSwap && !played && item.kind !== 'FIXED_SET' && (
                   <button type="button" className="swap-button" aria-label={`Swap ${tune.name}`} onClick={() => onSwap(t)}>
                     <ArrowLeftRight size={20} aria-hidden="true" />
                   </button>

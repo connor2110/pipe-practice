@@ -270,6 +270,28 @@ test('a tune can be swapped from the overview before the session starts, and the
   expect(started.items[0]?.tunes.map((tune) => tune.tuneId)).toEqual([1, 2, 5])
 })
 
+test('a swap made before the start is kept when an item is added afterwards', async () => {
+  const fetchAll = vi.mocked(fetch).getMockImplementation()
+  if (fetchAll === undefined) throw new Error('fetch is stubbed in beforeEach')
+  vi.mocked(fetch).mockImplementation(async (path, init) => String(path) === '/api/sessions/recommend/fill'
+    ? Response.json({ item: reel(t(7, 'Reel E', 'REEL', 40)) })
+    : fetchAll(path, init))
+  render(<App date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Swap Reel A' }))
+  await userEvent.click(await screen.findByRole('button', { name: /Reel C/ }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Add item' }))
+  const sheet = await screen.findByRole('dialog', { name: 'Add to tonight' })
+  await userEvent.click(await within(sheet).findByRole('button', { name: /^A reel/ }))
+
+  expect(await screen.findByText('Reel E')).toBeInTheDocument()
+  expect(screen.getByText('Reel C')).toBeInTheDocument()
+  expect(screen.queryByText('Reel A')).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Start playing' }))
+  await waitFor(() => expect(writes.map((w) => `${w.method} ${w.path}`)).toEqual(['POST /api/sessions']))
+  const started = writes[0]?.body as { items: { tunes: { tuneId: number }[] }[] }
+  expect(started.items.map((item) => item.tunes.map((tune) => tune.tuneId))).toEqual([[1, 2, 5], [4], [7]])
+})
+
 test('swapping from the overview during the session: back to the overview, and the log gets it', async () => {
   render(<App date="2026-12-05" />)
   await userEvent.click(await screen.findByRole('button', { name: 'Start playing' }))
