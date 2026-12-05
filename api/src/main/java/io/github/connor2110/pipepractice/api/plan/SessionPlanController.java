@@ -17,6 +17,7 @@ import java.net.URI;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.regex.Pattern;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -66,6 +67,9 @@ class SessionPlanController {
     /** Every plan's id, in the new rotation order. */
     record OrderRequest(@NotEmpty List<@NotNull Long> planIds) {
     }
+
+    /** A positive row id with no sign or leading zeros, short enough to fit a long. */
+    private static final Pattern OWN_FORMAT_ID = Pattern.compile("[1-9][0-9]{0,17}");
 
     private final SessionPlanRepository plans;
     private final FormatRepository formats;
@@ -173,16 +177,16 @@ class SessionPlanController {
         };
     }
 
-    /** A built-in format's id ("msr"), or an own format's number. */
+    /**
+     * A built-in format's id, or an own format's id exactly as the engine writes it (its row id,
+     * with no sign or leading zeros). The id is stored as given, so "007" for format 7 would never
+     * match the engine's "7".
+     */
     private boolean isFormat(String id) {
         if (Format.BUILT_IN.stream().anyMatch(format -> format.id().equals(id))) {
             return true;
         }
-        try {
-            return formats.existsById(Long.parseLong(id));
-        } catch (NumberFormatException e) {
-            return false;
-        }
+        return OWN_FORMAT_ID.matcher(id).matches() && formats.existsById(Long.parseLong(id));
     }
 
     private static void require(boolean condition, String message) {

@@ -81,7 +81,9 @@ class FixedSetController {
     FixedSetResponse change(@PathVariable long id, @Valid @RequestBody FixedSetRequest request) {
         FixedSetEntity set = find(id);
         Map<Long, TuneEntity> byId = tunesOf(request.tuneIds());
-        set.update(request.name().strip(), request.tuneIds(), Objects.requireNonNullElse(request.inRotation(), true));
+        // Left out, inRotation keeps the set's own: a rename never puts a paused set back in rotation.
+        set.update(request.name().strip(), request.tuneIds(),
+                Objects.requireNonNullElse(request.inRotation(), set.isInRotation()));
         return response(set, byId);
     }
 

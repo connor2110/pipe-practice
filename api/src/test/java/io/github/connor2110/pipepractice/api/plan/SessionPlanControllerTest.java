@@ -76,4 +76,15 @@ class SessionPlanControllerTest {
         assertThat(add("[{\"kind\": \"FORMAT\", \"format\": \"polka\"}]")).hasStatus(HttpStatus.BAD_REQUEST)
                 .bodyJson().extractingPath("$.detail").isEqualTo("No format with id polka");
     }
+
+    @Test
+    void anOwnFormatMustBeNamedByItsIdExactly() {
+        given(formats.existsById(7L)).willReturn(true);
+
+        // Stored as typed, "007" would never match the engine's "7".
+        for (String spelling : new String[] {"007", "+7", "7 "}) {
+            assertThat(add("[{\"kind\": \"FORMAT\", \"format\": \"" + spelling + "\"}]"))
+                    .hasStatus(HttpStatus.BAD_REQUEST);
+        }
+    }
 }

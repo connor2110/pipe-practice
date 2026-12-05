@@ -73,6 +73,15 @@ class PlansDatabaseTest {
     }
 
     @Test
+    void changingASetWithoutItsRotationFlagKeepsItPaused() {
+        long reel = tune("Reel A", "REEL");
+        long set = id(post("/fixed-sets", "{\"name\": \"Practice Medley\", \"tuneIds\": [" + reel + "], \"inRotation\": false}"));
+
+        assertThat(put("/fixed-sets/" + set, "{\"name\": \"Renamed Medley\", \"tuneIds\": [" + reel + "]}"))
+                .bodyJson().extractingPath("$.inRotation").isEqualTo(false);
+    }
+
+    @Test
     void aTuneInASetCantBeDeleted() {
         long reel = tune("Reel A", "REEL");
         post("/fixed-sets", "{\"name\": \"Practice Medley\", \"tuneIds\": [" + reel + "]}");
@@ -108,6 +117,21 @@ class PlansDatabaseTest {
                   {"kind": "TYPE", "format": null, "type": "PIOBAIREACHD", "size": 1, "fixedSetId": null, "count": 1}
                 ]}
                 """.formatted(id(added), set));
+    }
+
+    @Test
+    void anOwnFormatIsNamedByItsIdExactly() {
+        long format = id(post("/formats", "{\"name\": \"Air and jig\", \"slots\": [\"SLOW_AIR\", \"JIG\"]}"));
+
+        // "07" for format 7 would be stored as typed and never match the engine's "7".
+        for (String spelling : new String[] {"0" + format, "+" + format, " " + format}) {
+            assertThat(post("/session-plans", """
+                    {"name": "Plan A", "blocks": [{"kind": "FORMAT", "format": "%s"}]}
+                    """.formatted(spelling))).hasStatus(HttpStatus.BAD_REQUEST);
+        }
+        assertThat(post("/session-plans", """
+                {"name": "Plan A", "blocks": [{"kind": "FORMAT", "format": "%d"}]}
+                """.formatted(format))).hasStatus(HttpStatus.CREATED);
     }
 
     @Test
