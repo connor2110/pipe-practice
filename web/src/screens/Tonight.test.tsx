@@ -35,6 +35,8 @@ const progressAfter: Progress = {
 let calls: string[]
 /** Tonight's sessions as the log has them. */
 let loggedTonight: unknown[]
+/** If set, the answer about tonight's sessions waits for this. */
+let sessionsAnswer: Promise<void> | null
 /** How many of the next session starts fail, as the network or the server might. */
 let failingStarts: number
 /** Whether writes of ticks fail. */
@@ -43,13 +45,17 @@ let failingTicks: boolean
 beforeEach(() => {
   calls = []
   loggedTonight = []
+  sessionsAnswer = null
   failingStarts = 0
   failingTicks = false
   sessionStorage.clear()
   vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
     calls.push(`${init?.method ?? 'GET'} ${path}${init?.body && init.method === 'PATCH' ? ` ${String(init.body)}` : ''}`)
     if (path === '/api/sessions/recommend') return Response.json(recommendation)
-    if (path.startsWith('/api/sessions?')) return Response.json(loggedTonight)
+    if (path.startsWith('/api/sessions?')) {
+      await sessionsAnswer
+      return Response.json(loggedTonight)
+    }
     if (path === '/api/sessions' && failingStarts > 0) {
       failingStarts--
       return Response.json({ detail: 'The server is busy' }, { status: 503 })
@@ -269,4 +275,19 @@ test('after a reload mid-session, Tonight carries on rather than saying it’s d
 
   expect(await screen.findByRole('button', { name: 'Strathspey A: played' })).toBeInTheDocument()
   expect(screen.queryByRole('heading', { name: 'Done for tonight' })).not.toBeInTheDocument()
+})
+
+test('Tonight waits to know what was played tonight before offering a session to start', async () => {
+  let answer = () => {}
+  sessionsAnswer = new Promise((resolve) => { answer = resolve })
+  loggedTonight = [{ id: 41, date: '2026-12-05', items: [{ fixedSetId: null, tunes: [{ tuneId: 3, played: true }] }] }]
+  render(<App date="2026-12-05" />)
+
+  // The recommendation is in, but nothing can be started until tonight's sessions are known.
+  await waitFor(() => expect(calls.some((call) => call.includes('/recommend'))).toBe(true))
+  expect(screen.queryByRole('button', { name: 'Start playing' })).not.toBeInTheDocument()
+  answer()
+
+  expect(await screen.findByRole('heading', { name: 'Done for tonight' })).toBeInTheDocument()
+  expect(writes()).toEqual([])
 })

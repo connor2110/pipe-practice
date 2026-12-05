@@ -35,7 +35,10 @@ export function Tonight({ date, onFocus }: { date: string; onFocus: (focused: bo
     api.tunes().catch(() => []),
   ]), date)
 
-  if (tonight.state === 'loading') {
+  // Both, before choosing between tonight's session and "Done for tonight": choosing early could
+  // swap a session the piper had just started for "Done for tonight" when the sessions arrived.
+  // The extras never fail (each falls back to nothing), so this waits only for them to answer.
+  if (tonight.state === 'loading' || extras.state === 'loading') {
     return <main className="screen" aria-busy="true" />
   }
   if (tonight.state === 'failed') {
