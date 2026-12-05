@@ -41,6 +41,23 @@ public class TuneKeys {
                 """, UnlistedTuneNames.key(typed), type.name(), key.name());
     }
 
+    /**
+     * A tune no longer says it's in this key under this name and type (its key was changed, it was
+     * renamed or retyped, or it was deleted): its vote is taken back.
+     */
+    @Transactional
+    public void takeBack(String name, TuneType type, TuneKey key) {
+        String nameKey = UnlistedTuneNames.key(name);
+        // The last vote goes with its row; otherwise one fewer. (Deleted first, so a row of two
+        // becomes one rather than none.)
+        int deleted = jdbc.update("DELETE FROM tune_name_key WHERE name_key = ? AND type = ? AND key = ? AND votes = 1",
+                nameKey, type.name(), key.name());
+        if (deleted == 0) {
+            jdbc.update("UPDATE tune_name_key SET votes = votes - 1 WHERE name_key = ? AND type = ? AND key = ?",
+                    nameKey, type.name(), key.name());
+        }
+    }
+
     /** The key pipers agree a name is in, or null while they haven't said or don't agree. */
     @Transactional(readOnly = true)
     public TuneKey suggested(String name, TuneType type) {

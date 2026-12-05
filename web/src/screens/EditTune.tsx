@@ -255,7 +255,7 @@ function TuneForm({ tune, types, recent, inSets, date, advanced, tuneKeys, onClo
             ))}
             <button type="button" className="chip" aria-pressed={key === null} onClick={() => setKey(null)}>None</button>
           </div>
-          <p className="secondary">Two tunes of a type in one item come in different keys where they can.</p>
+          <p className="secondary">A set of one type, such as two 6/8 marches, comes in different keys where it can.</p>
         </div>
       )}
       {advanced && (

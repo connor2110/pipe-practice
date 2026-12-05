@@ -98,4 +98,18 @@ class TuneKeysDatabaseTest {
         assertThat(send("POST", "/sessions/recommend", tonight)).bodyJson()
                 .extractingPath("$.items[0].tunes[*].name").asArray().containsExactly("Made-up March 1", "Made-up March 3");
     }
+
+    @Test
+    void aCorrectedKeyTakesBackItsOldVoteAndSoDoesDeleting() {
+        jdbc.update("INSERT INTO tune_name (name, type) VALUES ('Made-up Hornpipe', 'HORNPIPE')");
+        long hornpipe = tune("Made-up Hornpipe", "HORNPIPE", "D");
+        // Corrected to A: one vote, for A, so A is suggested.
+        send("PUT", "/tunes/" + hornpipe, "{\"name\": \"Made-up Hornpipe\", \"type\": \"HORNPIPE\", \"key\": \"A\"}");
+        assertThat(mvc.get().uri("/tune-names").param("search", "made-up hornpipe").exchange()).bodyJson()
+                .extractingPath("$[0].key").isEqualTo("A");
+        assertThat(jdbc.queryForObject("SELECT SUM(votes) FROM tune_name_key", Integer.class)).isEqualTo(1);
+
+        mvc.delete().uri("/tunes/" + hornpipe).exchange();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM tune_name_key", Integer.class)).isZero();
+    }
 }

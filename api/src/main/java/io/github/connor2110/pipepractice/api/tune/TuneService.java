@@ -7,6 +7,7 @@ import io.github.connor2110.pipepractice.api.fixedset.FixedSetRepository;
 import io.github.connor2110.pipepractice.api.name.TuneKeys;
 import io.github.connor2110.pipepractice.api.name.UnlistedTuneNames;
 import io.github.connor2110.pipepractice.engine.model.TuneKey;
+import io.github.connor2110.pipepractice.engine.model.TuneType;
 import io.github.connor2110.pipepractice.api.session.PracticeSessionRepository;
 import io.github.connor2110.pipepractice.api.settings.UsualLengths;
 import java.util.List;
@@ -66,6 +67,8 @@ public class TuneService {
             unlisted.noteAdded(request.name(), request.type());
         }
         TuneKey keyBefore = tune.getKey();
+        String nameBefore = tune.getName();
+        TuneType typeBefore = tune.getType();
         tune.update(request.name().strip(), request.type(),
                 request.resolvedLengthSeconds(usualLengths::of, usualLengths::ofSize), request.resolvedParts(),
                 request.resolvedNotes(), request.resolvedInRotation());
@@ -75,8 +78,14 @@ public class TuneService {
         // A key given anew (a new key, or the same tune renamed or retyped) is a vote for it.
         if (request.key() != null) {
             TuneKey key = request.resolvedKey();
-            if (key != null && (key != keyBefore || renamed)) {
-                keys.noteKey(request.name(), request.type(), key);
+            if (key != keyBefore || renamed) {
+                // The old vote goes, and the new one counts: a correction leaves one vote, not two.
+                if (keyBefore != null) {
+                    keys.takeBack(nameBefore, typeBefore, keyBefore);
+                }
+                if (key != null) {
+                    keys.noteKey(request.name(), request.type(), key);
+                }
             }
             tune.setKey(key);
         }
@@ -102,6 +111,9 @@ public class TuneService {
                     + ": delete the set first, or pause the tune instead");
         }
         sets.forEach(set -> set.removeTune(id));
+        if (tune.getKey() != null) {
+            keys.takeBack(tune.getName(), tune.getType(), tune.getKey());
+        }
         if (sessions.hasPlayedTune(id)) {
             tune.markDeleted();
         } else {
