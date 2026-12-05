@@ -223,6 +223,8 @@ export const api = {
   changePlan: (id: number, plan: PlanChange) =>
     call<SessionPlan>(`/session-plans/${id}`, { method: 'PUT', body: JSON.stringify(plan) }),
   deletePlan: (id: number) => call<null>(`/session-plans/${id}`, { method: 'DELETE' }),
+  reorderPlans: (planIds: number[]) =>
+    call<SessionPlan[]>('/session-plans/order', { method: 'PUT', body: JSON.stringify({ planIds }) }),
   tunes: () => call<Tune[]>('/tunes'),
   tune: (id: number) => call<Tune>(`/tunes/${id}`),
   addTune: (tune: TuneChange) => call<Tune>('/tunes', { method: 'POST', body: JSON.stringify(tune) }),

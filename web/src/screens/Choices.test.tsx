@@ -144,3 +144,19 @@ test('items alike: the later ones are the extra ones', () => {
   expect(listNames(['MSR'])).toBe('MSR')
   expect(listNames(['MSR', '3/4 marches', 'Piobaireachd'])).toBe('MSR, 3/4 marches and Piobaireachd')
 })
+
+test('"Drop something else": the piper picks the items to leave out', async () => {
+  answer = shorter
+  render(<App date="2026-12-05" />)
+
+  const choice = await screen.findByRole('region', { name: 'Shorter night' })
+  await userEvent.click(within(choice).getByRole('button', { name: 'Drop something else' }))
+  // Start from the suggestion (the second MSR), keep it, and drop the piobaireachd instead.
+  await userEvent.click(screen.getByRole('button', { name: 'Keep MSR' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Drop Piobaireachd' }))
+  expect(choice).toHaveTextContent('that makes it 7:30 of 12:00')
+  await userEvent.click(within(choice).getByRole('button', { name: 'Drop it' }))
+
+  expect(screen.queryByText('Piobaireachd A')).not.toBeInTheDocument()
+  expect(screen.getByText('7:30 of 12:00 planned')).toBeInTheDocument()
+})

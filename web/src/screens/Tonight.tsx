@@ -104,20 +104,30 @@ function Answers({ date, recommendation, onMinutes, onFocus, context }: {
   const [items, setItems] = useState<Item[]>(recommendation.items)
   const [lengthAnswered, setLengthAnswered] = useState(false)
   const [dateAnswered, setDateAnswered] = useState(false)
+  // "Drop something else": the items the piper chose to drop, while choosing.
+  const [chosen, setChosen] = useState<Set<number> | null>(null)
   const suggestion = recommendation.suggestion
   const shorter = suggestion !== null && suggestion.totalSeconds < recommendation.totalSeconds
-  const dropped = shorter && !lengthAnswered ? itemsNotIn(recommendation.items, suggestion.items) : new Set<number>()
+  const suggested = shorter ? itemsNotIn(recommendation.items, suggestion.items) : new Set<number>()
+  const dropped = !shorter || lengthAnswered ? new Set<number>() : chosen ?? suggested
   const lengthPending = suggestion !== null && !lengthAnswered
+  const toggleDrop = (index: number) => {
+    const next = new Set(chosen ?? suggested)
+    if (next.has(index)) next.delete(index)
+    else next.add(index)
+    setChosen(next)
+  }
 
   const choices = (
     <>
       {lengthPending && shorter && (
-        <ShorterNight recommendation={recommendation} dropped={dropped}
+        <ShorterNight recommendation={recommendation} dropped={dropped} choosing={chosen !== null}
           onDrop={() => {
-            setItems(suggestion.items)
+            setItems(chosen === null ? suggestion.items : recommendation.items.filter((_, i) => !chosen.has(i)))
             setLengthAnswered(true)
           }}
-          onKeep={() => setLengthAnswered(true)} />
+          onKeep={() => setLengthAnswered(true)}
+          onChoose={() => setChosen(new Set(suggested))} />
       )}
       {lengthPending && !shorter && (
         <LongerNight recommendation={recommendation}
@@ -142,13 +152,15 @@ function Answers({ date, recommendation, onMinutes, onFocus, context }: {
   return (
     <TonightSession key={items.map((item) => item.tunes.map((tune) => tune.id).join('.')).join('|')}
       date={date} recommendation={recommendation} items={items} dropped={dropped} choices={choices}
-      primaryTaken={lengthPending} onMinutes={onMinutes} onFocus={onFocus} context={context} />
+      primaryTaken={lengthPending} onMinutes={onMinutes} onFocus={onFocus} context={context}
+      onToggleDrop={lengthPending && shorter && chosen !== null ? toggleDrop : undefined} />
   )
 }
 
 type Mode = 'overview' | 'playing' | 'swap' | 'done'
 
-function TonightSession({ date, recommendation, items: planned, dropped, choices, primaryTaken, onMinutes, onFocus, context }: {
+function TonightSession({ date, recommendation, items: planned, dropped, choices, primaryTaken, onMinutes, onFocus, context,
+  onToggleDrop }: {
   date: string
   recommendation: Recommendation
   items: Item[]
@@ -158,6 +170,8 @@ function TonightSession({ date, recommendation, items: planned, dropped, choices
   onMinutes: (minutes: number | undefined) => void
   onFocus: (focused: boolean) => void
   context: Context
+  /** While the piper chooses what to drop: toggles an item. */
+  onToggleDrop?: (index: number) => void
 }) {
   const log = useSessionLog(date, recommendation.plan.id, recommendation.lengthSeconds, planned)
   const items = log.items
@@ -252,7 +266,8 @@ function TonightSession({ date, recommendation, items: planned, dropped, choices
       <ol className="running-order hairline-list">
         {items.map((item, index) => (
           <ItemBlock key={index} item={item} index={index} log={log} upNext={index === upNext && !dropped.has(index)}
-            dropped={dropped.has(index)} repeats={repeatNotes(items, index, context.progress)} />
+            dropped={dropped.has(index)} repeats={repeatNotes(items, index, context.progress)}
+            onToggleDrop={onToggleDrop && (() => onToggleDrop(index))} />
         ))}
       </ol>
 
@@ -286,13 +301,14 @@ function repeatNotes(items: Item[], index: number, progress: Progress | null): (
   })
 }
 
-function ItemBlock({ item, index, log, upNext, dropped, repeats }: {
+function ItemBlock({ item, index, log, upNext, dropped, repeats, onToggleDrop }: {
   item: Item
   index: number
   log: SessionLog
   upNext: boolean
   dropped: boolean
   repeats: (string | null)[]
+  onToggleDrop?: () => void
 }) {
   return (
     <li className={`item-block${dropped ? ' dropped' : ''}`}>
@@ -301,6 +317,10 @@ function ItemBlock({ item, index, log, upNext, dropped, repeats }: {
         {upNext && <span className="tag tag-gold">Up next</span>}
         {dropped && <span className="visually-hidden">(suggested for dropping)</span>}
         <span className="secondary figures item-time">{minutesAndSeconds(item.lengthSeconds)}</span>
+        {onToggleDrop && (
+          <button type="button" className="chip" aria-pressed={dropped} onClick={onToggleDrop}
+            aria-label={`${dropped ? 'Keep' : 'Drop'} ${item.name}`}>{dropped ? 'Keep' : 'Drop'}</button>
+        )}
       </div>
       <ul className="hairline-list">
         {item.tunes.map((tune, t) => {

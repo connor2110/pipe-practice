@@ -105,3 +105,27 @@ test('a new plan: name it, add blocks, save', async () => {
     blocks: [{ kind: 'TYPE', format: null, type: 'PIOBAIREACHD', size: 1, fixedSetId: null, count: 1 }],
   } })
 })
+
+test('the rotation order can be changed', async () => {
+  const planB: SessionPlan = { ...planA, id: 2, name: 'Plan B', rotationOrder: 2 }
+  vi.mocked(fetch).mockImplementation(async (path, init) => {
+    const method = init?.method ?? 'GET'
+    if (method !== 'GET') {
+      saved.push({ method, path: String(path), body: JSON.parse(String(init?.body)) })
+      return Response.json([planB, planA])
+    }
+    if (path === '/api/session-plans') return Response.json([planA, planB])
+    if (String(path).startsWith('/api/progress')) return Response.json({ streaks: { current: 0, longest: 0 }, nextPlan: { id: 1, name: 'Plan A' }, tunes: [], fixedSets: [] })
+    if (path === '/api/tune-types') return Response.json(types)
+    if (path === '/api/formats') return Response.json(formats)
+    if (path === '/api/fixed-sets') return Response.json(fixedSets)
+    return Response.json({ usualMinutes: 30, targetDate: null, targetName: null, usualLengths: {} })
+  })
+  render(<Plans date="2026-12-05" />)
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Change the order' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Move Plan B up' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Save the order' }))
+
+  await waitFor(() => expect(saved).toEqual([{ method: 'PUT', path: '/api/session-plans/order', body: { planIds: [2, 1] } }]))
+})
