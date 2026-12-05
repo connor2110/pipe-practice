@@ -1,5 +1,7 @@
 -- One date to be ready for at a time, with a name ("Winter competition"): both or neither.
 ALTER TABLE settings ADD COLUMN target_name VARCHAR(100);
+-- A date set before dates had names gets one, which the piper can change in Settings.
+UPDATE settings SET target_name = 'My date' WHERE target_date IS NOT NULL;
 ALTER TABLE settings ADD CONSTRAINT settings_target_named
     CHECK ((target_date IS NULL) = (target_name IS NULL));
 

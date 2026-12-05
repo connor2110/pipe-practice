@@ -15,6 +15,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class UsualLengths {
 
+    /** An hour: longer than any tune, so a usual length beyond it is a typo. */
+    public static final int MAX_SECONDS = 3600;
+
     private final UsualLengthRepository lengths;
 
     UsualLengths(UsualLengthRepository lengths) {
@@ -48,8 +51,9 @@ public class UsualLengths {
         }
         lengths.deleteAllInBatch();
         given.forEach((type, seconds) -> {
-            if (seconds == null || seconds <= 0) {
-                throw new IllegalArgumentException("The usual length of a " + type.displayName() + " must be above zero");
+            if (seconds == null || seconds <= 0 || seconds > MAX_SECONDS) {
+                throw new IllegalArgumentException("The usual length of a " + type.displayName()
+                        + " must be above zero and at most an hour");
             }
             boolean isDefault = type.defaultLength().map(length -> length.toSeconds() == seconds).orElse(false);
             if (!isDefault) {

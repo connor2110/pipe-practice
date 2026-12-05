@@ -94,9 +94,10 @@ class TunesDatabaseTest {
     @Test
     void settingsAreReadAndReplaced() {
         assertThat(mvc.get().uri("/settings").exchange()).bodyJson()
-                .isLenientlyEqualTo("""
+                .isStrictlyEqualTo("""
                         {"usualMinutes": 30, "targetDate": null, "targetName": null,
-                         "usualLengths": {"MARCH_2_4": 110, "REEL": 50}}
+                         "usualLengths": {"MARCH_2_4": 110, "MARCH_3_4": 70, "MARCH_6_8": 95, "MARCH_9_8": 70,
+                                          "STRATHSPEY": 65, "REEL": 50, "HORNPIPE": 95, "JIG": 65, "SLOW_AIR": 105}}
                         """);
 
         var replaced = mvc.put().uri("/settings").contentType(MediaType.APPLICATION_JSON)
@@ -107,11 +108,17 @@ class TunesDatabaseTest {
 
         assertThat(replaced).hasStatusOk();
         assertThat(mvc.get().uri("/settings").exchange()).bodyJson()
-                .isLenientlyEqualTo("""
-                        {"usualMinutes": 45, "targetDate": "2027-03-14", "targetName": "Winter competition"}
+                .isStrictlyEqualTo("""
+                        {"usualMinutes": 45, "targetDate": "2027-03-14", "targetName": "Winter competition",
+                         "usualLengths": {"MARCH_2_4": 110, "MARCH_3_4": 70, "MARCH_6_8": 95, "MARCH_9_8": 70,
+                                          "STRATHSPEY": 65, "REEL": 50, "HORNPIPE": 95, "JIG": 65, "SLOW_AIR": 105}}
                         """);
         assertThat(mvc.put().uri("/settings").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"usualMinutes\": 0}").exchange()).hasStatus(HttpStatus.BAD_REQUEST);
+        // A length over an hour is a typo.
+        assertThat(mvc.put().uri("/settings").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"usualMinutes\": 30, \"usualLengths\": {\"REEL\": 3601}}").exchange())
+                .hasStatus(HttpStatus.BAD_REQUEST);
         // A date needs its name.
         assertThat(mvc.put().uri("/settings").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"usualMinutes\": 30, \"targetDate\": \"2027-03-14\"}").exchange())
@@ -125,6 +132,9 @@ class TunesDatabaseTest {
 
         assertThat(mvc.put().uri("/settings").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"usualMinutes\": 30, \"usualLengths\": {\"REEL\": 60}}").exchange()).hasStatusOk();
+        // A PUT that leaves usualLengths out keeps them.
+        assertThat(mvc.put().uri("/settings").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"usualMinutes\": 40}").exchange()).bodyJson().extractingPath("$.usualLengths.REEL").isEqualTo(60);
         long after = id(mvc.post().uri("/tunes").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\": \"Reel B\", \"type\": \"REEL\"}").exchange());
 

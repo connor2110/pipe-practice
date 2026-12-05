@@ -1,7 +1,9 @@
 package io.github.connor2110.pipepractice.api.tune;
 
+import io.github.connor2110.pipepractice.api.settings.UsualLengths;
 import io.github.connor2110.pipepractice.engine.model.PiobaireachdLength;
 import io.github.connor2110.pipepractice.engine.model.TuneType;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -13,7 +15,7 @@ import java.util.function.Function;
 /**
  * A tune to add or change.
  *
- * @param lengthSeconds the length; leave it out for the type's default
+ * @param lengthSeconds the length, at most an hour; leave it out for the type's default
  * @param piobaireachdLength for a piobaireachd with no {@code lengthSeconds}: SHORT, MEDIUM or LONG
  * @param notes optional
  * @param inRotation optional, default true
@@ -21,7 +23,7 @@ import java.util.function.Function;
 public record TuneRequest(
         @NotBlank @Size(max = 200) String name,
         @NotNull TuneType type,
-        @Positive Integer lengthSeconds,
+        @Positive @Max(UsualLengths.MAX_SECONDS) Integer lengthSeconds,
         PiobaireachdLength piobaireachdLength,
         @Size(max = 2000) String notes,
         Boolean inRotation) {
