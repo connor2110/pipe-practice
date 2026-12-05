@@ -1,10 +1,13 @@
 import { useState } from 'react'
 import { ChartBar, List, Moon, Music } from 'lucide-react'
+import { api } from './api'
 import { today } from './format'
+import { FirstRun } from './screens/FirstRun'
 import { Plans } from './screens/Plans'
 import { Progress } from './screens/Progress'
 import { Repertoire } from './screens/Repertoire'
 import { Tonight } from './screens/Tonight'
+import { useLoad } from './useLoad'
 
 const TABS = [
   { name: 'Tonight', Icon: Moon },
@@ -15,9 +18,26 @@ const TABS = [
 
 type TabName = (typeof TABS)[number]['name']
 
-/** The four tabs along the bottom, each a line icon above its word. */
+/**
+ * The app. A piper with no tunes and no plans yet gets the first run; everyone else the four tabs.
+ */
 export function App({ date = today() }: { date?: string }) {
-  const [tab, setTab] = useState<TabName>('Tonight')
+  const setup = useLoad(() => Promise.all([api.plans(), api.progress(date)]), 'setup')
+  const [firstRun, setFirstRun] = useState<'tonight' | 'plans' | null>(null)
+
+  if (setup.state === 'loading') {
+    return <main className="screen" aria-busy="true" />
+  }
+  const fresh = setup.state === 'ready' && setup.value[0].length === 0 && setup.value[1].tunes.length === 0
+  if (fresh && firstRun === null) {
+    return <FirstRun onDone={setFirstRun} />
+  }
+  return <Tabs date={date} first={firstRun === 'plans' ? 'Plans' : 'Tonight'} />
+}
+
+/** The four tabs along the bottom, each a line icon above its word. */
+function Tabs({ date, first }: { date: string; first: TabName }) {
+  const [tab, setTab] = useState<TabName>(first)
   // While playing, and at the end of a session, the tabs stay out of the way.
   const [focused, setFocused] = useState(false)
   return (
