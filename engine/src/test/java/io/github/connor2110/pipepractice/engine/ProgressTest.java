@@ -43,9 +43,21 @@ class ProgressTest {
                         // Paused: never "behind", but its history is kept.
                         org.assertj.core.groups.Tuple.tuple("reel-3", 0, false));
         assertThat(progress.tunes().get(2).lastPlayed()).contains(TODAY.minusDays(40));
+        // Medley 2 is one play short of medley 1: not enough for the tag, which needs two.
         assertThat(progress.fixedSets()).extracting(Progress.FixedSetProgress::plays, Progress.FixedSetProgress::behind)
-                .containsExactly(org.assertj.core.groups.Tuple.tuple(1, false), org.assertj.core.groups.Tuple.tuple(0, true));
+                .containsExactly(org.assertj.core.groups.Tuple.tuple(1, false), org.assertj.core.groups.Tuple.tuple(0, false));
         assertThat(progress.streaks()).isEqualTo(new Streaks(0, 1));
+    }
+
+    @Test
+    void aFixedSetTwoPlaysShortIsBehind() {
+        PracticeLog log = log(
+                session(TODAY.minusDays(3), null, set("medley-1", tune("reel-1"))),
+                session(TODAY.minusDays(2), null, set("medley-1", tune("reel-1"))));
+
+        Progress progress = Progress.of(repertoire, log, TODAY);
+
+        assertThat(progress.fixedSets()).extracting(Progress.FixedSetProgress::behind).containsExactly(false, true);
     }
 
     @Test

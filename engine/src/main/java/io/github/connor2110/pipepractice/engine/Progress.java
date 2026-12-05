@@ -18,6 +18,13 @@ import java.util.Optional;
  */
 public record Progress(List<TuneProgress> tunes, List<FixedSetProgress> fixedSets, Streaks streaks) {
 
+    /**
+     * How many plays short of the top a tune or set is before the app tags it "Behind" (Connor,
+     * 5 Dec 2026). Following the recommendations keeps a type within a play of level, so a bar of
+     * one would tag about half of every type at once. The drop order still counts every play short.
+     */
+    public static final int BEHIND_TAG_PLAYS = 2;
+
     public Progress {
         tunes = List.copyOf(tunes);
         fixedSets = List.copyOf(fixedSets);
@@ -26,14 +33,14 @@ public record Progress(List<TuneProgress> tunes, List<FixedSetProgress> fixedSet
     /**
      * @param plays plays in the last 4 weeks, a fixed set's included
      * @param lastPlayed looking back over the whole log
-     * @param behind in rotation, and at least one play short of the most-played tune of its type
+     * @param behind in rotation, and at least {@link #BEHIND_TAG_PLAYS} plays short of the most-played tune of its type
      */
     public record TuneProgress(Tune tune, int plays, Optional<LocalDate> lastPlayed, boolean behind) {
     }
 
     /**
      * @param plays plays in full in the last 4 weeks
-     * @param behind in rotation, and at least one play short of the most-played set
+     * @param behind in rotation, and at least {@link #BEHIND_TAG_PLAYS} plays short of the most-played set
      */
     public record FixedSetProgress(FixedSet fixedSet, int plays, Optional<LocalDate> lastPlayed, boolean behind) {
     }
@@ -43,11 +50,11 @@ public record Progress(List<TuneProgress> tunes, List<FixedSetProgress> fixedSet
         Need need = new Need(repertoire, log, date);
         List<TuneProgress> tunes = repertoire.tunes().stream()
                 .map(tune -> new TuneProgress(tune, history.tunePlays(tune.id()), history.tuneLastPlayed(tune.id()),
-                        tune.inRotation() && need.shortOfTop(tune) >= 1))
+                        tune.inRotation() && need.shortOfTop(tune) >= BEHIND_TAG_PLAYS))
                 .toList();
         List<FixedSetProgress> sets = repertoire.fixedSets().stream()
                 .map(set -> new FixedSetProgress(set, history.fixedSetPlays(set.id()),
-                        history.fixedSetLastPlayed(set.id()), set.inRotation() && need.shortOfTop(set) >= 1))
+                        history.fixedSetLastPlayed(set.id()), set.inRotation() && need.shortOfTop(set) >= BEHIND_TAG_PLAYS))
                 .toList();
         return new Progress(tunes, sets, Streaks.of(log, date));
     }

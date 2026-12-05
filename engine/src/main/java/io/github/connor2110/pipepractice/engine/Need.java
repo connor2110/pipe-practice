@@ -10,7 +10,8 @@ import java.time.LocalDate;
  * How much tunes need a play, from the log as of a date (tonight's picks not included).
  *
  * <p>A tune is short of the top of its type by (the most plays in the last 4 weeks of any tune of
- * its type in rotation) minus (its own plays). It is <em>behind</em> when that is at least one.
+ * its type in rotation) minus (its own plays). The app tags it "Behind" from
+ * {@link Progress#BEHIND_TAG_PLAYS} plays short; the drop and add order count every play.
  * A fixed set is measured the same way against the other sets in rotation.
  */
 final class Need {
