@@ -1,11 +1,14 @@
 import { useState, type ReactNode } from 'react'
 import { api, type Item, type Recommendation } from '../api'
+import { AddItem } from './AddItem'
 import { longDate, minutesAndSeconds, nightsInARow } from '../format'
 import { useLoad } from '../useLoad'
 import { DateComing, itemsNotIn, LongerNight, ShorterNight } from './Choices'
 import { Done } from './Done'
 import { Playing } from './Playing'
 import { SLOT_NAMES } from './slots'
+import { Swap } from './Swap'
+import { swapTune } from './swapTune'
 import { Tick } from './Tick'
 import { useSessionLog, type SessionLog } from './useSessionLog'
 
@@ -91,9 +94,9 @@ function Answers({ date, recommendation, onMinutes, onFocus }: {
   )
 }
 
-type Mode = 'overview' | 'playing' | 'done'
+type Mode = 'overview' | 'playing' | 'swap' | 'done'
 
-function TonightSession({ date, recommendation, items, dropped, choices, primaryTaken, onMinutes, onFocus }: {
+function TonightSession({ date, recommendation, items: planned, dropped, choices, primaryTaken, onMinutes, onFocus }: {
   date: string
   recommendation: Recommendation
   items: Item[]
@@ -103,10 +106,12 @@ function TonightSession({ date, recommendation, items, dropped, choices, primary
   onMinutes: (minutes: number | undefined) => void
   onFocus: (focused: boolean) => void
 }) {
-  const log = useSessionLog(date, recommendation.plan.id, recommendation.lengthSeconds, items)
+  const log = useSessionLog(date, recommendation.plan.id, recommendation.lengthSeconds, planned)
+  const items = log.items
   const [mode, setMode] = useState<Mode>('overview')
   const [current, setCurrent] = useState(0)
   const [choosingLength, setChoosingLength] = useState(false)
+  const [adding, setAdding] = useState(false)
 
   function show(next: Mode) {
     setMode(next)
@@ -115,7 +120,16 @@ function TonightSession({ date, recommendation, items, dropped, choices, primary
 
   if (mode === 'playing') {
     return <Playing items={items} log={log} current={current} onMove={setCurrent}
-      onWhole={() => show('overview')} onDone={() => show('done')} />
+      onWhole={() => show('overview')} onDone={() => show('done')} onSwap={() => setMode('swap')} />
+  }
+  const playingItem = items[current]
+  if (mode === 'swap' && playingItem !== undefined) {
+    return <Swap date={date} item={playingItem} items={items} onCancel={() => setMode('playing')}
+      onPick={(tune, picked) => {
+        const swapped = swapTune(items, log.played, current, tune, picked)
+        log.change(swapped.items, swapped.played)
+        setMode('playing')
+      }} />
   }
   if (mode === 'done') {
     return <Done date={date} items={items} log={log} onBack={() => show('playing')} onFinish={() => show('overview')} />
@@ -145,7 +159,14 @@ function TonightSession({ date, recommendation, items, dropped, choices, primary
           onClick={() => setChoosingLength(!choosingLength)}>
           {minutesAndSeconds(recommendation.lengthSeconds)}
         </button>
+        <button type="button" className="chip" aria-expanded={adding} onClick={() => setAdding(!adding)}>Add item</button>
       </div>
+      {adding && (
+        <AddItem date={date} items={items} onCancel={() => setAdding(false)} onAdd={(item) => {
+          log.change([...items, item], [...log.played, item.tunes.map(() => false)])
+          setAdding(false)
+        }} />
+      )}
       {choosingLength && !log.started && (
         <div className="chips" role="group" aria-label="Tonight's length">
           {LENGTHS.map((length) => (
