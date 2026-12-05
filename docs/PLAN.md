@@ -552,6 +552,17 @@ Decided by Connor on 5 Dec 2026, going through the builder's questions:
   PR of its own: the test database and Compose together, with a note on carrying existing
   data across (pg_upgrade, or a dump and restore). Dependabot holds back the majors.
 
+- **A rest between items** (Connor, 5 Dec 2026, with the details he confirmed). A session has a
+  rest between every two items, around a timed block too, and none before the first or after
+  the last: always one fewer rest than items, whatever is dropped, swapped or added. One length
+  for all, in plain Settings: 0 to 10 minutes in half minutes, 2 minutes unless changed, 0 for
+  none. Rests count towards the session's time, so the engine's fit includes them (30 minutes
+  with four items and 2-minute rests is 24 minutes of playing). A rest is never logged, never a
+  play, and has no effect on the balance or the streak. On the playing screen it counts down
+  like a timed block, with "Skip rest"; on Tonight it is a thin "Rest 2:00" line between items,
+  and the total includes it; "time played" at the end leaves rests out. The CLI reads a `rest`
+  ("m:ss") from its file's settings, 2:00 unless given.
+
 **Follow-ups noted on 5 Dec 2026, both done in release 2:**
 - **An idempotency key on starting a session** (#42). The app sends a key with
   `POST /sessions` (one per night's session, kept on the phone with it), and the server

@@ -230,6 +230,35 @@ class RecommenderProperties {
         assertThat(recommendation.sessionIfAccepted().total()).isLessThanOrEqualTo(length);
     }
 
+    // A session's time is its items and one rest fewer than its items (PLAN.md section 9): none
+    // before the first or after the last, and none at all for a single item.
+    @Property
+    void aSessionsTimeIsItsItemsAndOneRestFewer(
+            @ForAll("scenarios") Scenario scenario, @ForAll @IntRange(min = 1, max = 120) int minutes) {
+        Recommendation recommendation = recommender.recommend(scenario.request(Duration.ofMinutes(minutes)));
+
+        for (Session session : List.of(recommendation.session(), recommendation.sessionIfAccepted())) {
+            Duration items = session.items().stream().map(PracticeItem::length).reduce(Duration.ZERO, Duration::plus);
+            Duration rests = scenario.settings().rest().multipliedBy(Math.max(0, session.items().size() - 1));
+            assertThat(session.total()).isEqualTo(items.plus(rests));
+        }
+    }
+
+    // Rests take time from the playing, so on a night no longer than usual they never let more
+    // items in than the same night without them.
+    @Property
+    void restsNeverLetMoreItemsIn(
+            @ForAll("scenarios") Scenario scenario, @ForAll @IntRange(min = 1, max = 120) int minutes) {
+        Duration length = Duration.ofMinutes(minutes);
+        Assume.that(length.compareTo(scenario.settings().usualLength()) <= 0);
+        Statistics.label("rest").collect(scenario.settings().rest().isZero() ? "none" : "some");
+
+        int withRests = recommender.recommend(scenario.request(length)).sessionIfAccepted().items().size();
+        int without = recommender.recommend(scenario.withRest(Duration.ZERO).request(length)).sessionIfAccepted().items().size();
+
+        assertThat(withRests).isLessThanOrEqualTo(without);
+    }
+
     // The same inputs always produce the same recommendation.
     @Property
     void theSameInputsAlwaysGiveTheSameRecommendation(
