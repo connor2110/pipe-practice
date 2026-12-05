@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
@@ -76,5 +77,33 @@ class UnlistedTuneNamesDatabaseTest {
         jdbc.update("INSERT INTO tune_name (name, type) VALUES ('Soon Catalogued Made-up Air', 'SLOW_AIR')");
 
         assertThat(mvc.get().uri("/tune-names/unlisted").exchange()).bodyJson().isStrictlyEqualTo("[]");
+    }
+
+    private MvcTestResult send(String method, String uri, String name, String type) {
+        var request = "POST".equals(method) ? mvc.post() : mvc.delete();
+        return request.uri(uri).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\": \"" + name + "\", \"type\": \"" + type + "\"}").exchange();
+    }
+
+    @Test
+    void anAdminAddsANameUnderABetterSpellingOrDismissesOne() {
+        add("Made-up Tune, Spelt Badly", "REEL");
+        add("Not Really A Tune", "JIG");
+
+        // Added to the catalogue as it should be spelt, and the review's spelling taken off.
+        assertThat(send("POST", "/tune-names", "Made-up Tune, Spelt Well", "REEL")).hasStatus(HttpStatus.CREATED);
+        assertThat(send("POST", "/tune-names", "Made-up Tune, Spelt Well", "REEL")).hasStatusOk();
+        assertThat(send("DELETE", "/tune-names/unlisted", "made-up tune, spelt badly", "REEL"))
+                .hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(send("DELETE", "/tune-names/unlisted", "Not Really A Tune", "JIG")).hasStatus(HttpStatus.NO_CONTENT);
+
+        assertThat(mvc.get().uri("/tune-names/unlisted").exchange()).bodyJson().isStrictlyEqualTo("[]");
+        assertThat(mvc.get().uri("/tune-names").param("search", "spelt").exchange()).bodyJson()
+                .isStrictlyEqualTo("[{\"name\": \"Made-up Tune, Spelt Well\", \"type\": \"REEL\"}]");
+        // Only names added from the review are in the download, ready for the private file.
+        var download = mvc.get().uri("/tune-names/reviewed.csv").exchange();
+        assertThat(download).hasStatusOk().hasContentTypeCompatibleWith("text/csv");
+        assertThat(download).bodyText().isEqualTo("name,type\r\n\"Made-up Tune, Spelt Well\",REEL\r\n");
+        assertThat(send("POST", "/tune-names", " ", "REEL")).hasStatus(HttpStatus.BAD_REQUEST);
     }
 }

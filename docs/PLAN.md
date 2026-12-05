@@ -334,8 +334,10 @@ Document it with OpenAPI.
      before anyone reviews them, and say so in the privacy notice.
      Started on 5 Dec 2026: each name and type added (or a tune renamed or retyped) that
      the catalogue doesn't have is counted, however it's cased or spaced, and
-     `GET /tune-names/unlisted` lists them most added first. Grouping different spellings
-     of one tune, and a screen to review them, come later.
+     `GET /tune-names/unlisted` lists them most added first. "Tune names to review", at
+     the foot of Settings (an admin's alone from release 3), adds one to the catalogue,
+     spelt and typed right, or dismisses it, and downloads the names added there for the
+     private catalogue file. Grouping different spellings of one tune comes later.
    - **Focus tunes:** flag tunes being polished so they come up more often than the
      rest of their type, e.g. double the share.
    - **Warm-up and technique:** a timed block in a session plan ("Warm-up, 5 minutes")

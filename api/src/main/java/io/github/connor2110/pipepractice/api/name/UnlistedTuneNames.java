@@ -70,6 +70,35 @@ public class UnlistedTuneNames {
     }
 
     /**
+     * Adds a name to the catalogue from the review (an admin's choice, PLAN.md). Already there, it's
+     * left as it is. Resolves true if it was added.
+     */
+    @Transactional
+    public boolean addToCatalogue(String name, TuneType type) {
+        String typed = name.strip().replaceAll("\\s+", " ");
+        if (typed.isEmpty() || typed.length() > TuneNameImport.MAX_NAME) {
+            throw new IllegalArgumentException("A tune name is 1 to " + TuneNameImport.MAX_NAME + " characters");
+        }
+        return jdbc.update("""
+                INSERT INTO tune_name (name, type, from_review) VALUES (?, ?, TRUE)
+                ON CONFLICT (name, type) DO NOTHING
+                """, typed, type.name()) > 0;
+    }
+
+    /** Takes a name off the list to review (dismissed, or added under another spelling). */
+    @Transactional
+    public void dismiss(String name, TuneType type) {
+        jdbc.update("DELETE FROM unlisted_tune_name WHERE name_key = ? AND type = ?", key(name), type.name());
+    }
+
+    /** The names added to the catalogue from the review, alphabetically, to keep in the private file. */
+    @Transactional(readOnly = true)
+    public List<TuneNames.Suggestion> addedFromReview() {
+        return jdbc.query("SELECT name, type FROM tune_name WHERE from_review ORDER BY LOWER(name), type",
+                (row, i) -> new TuneNames.Suggestion(row.getString("name"), TuneType.valueOf(row.getString("type"))));
+    }
+
+    /**
      * The names to check, most added first, then the most recent. Any the catalogue has since
      * gained are left out.
      */

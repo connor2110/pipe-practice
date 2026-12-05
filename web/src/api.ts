@@ -139,6 +139,14 @@ export interface TuneNameSuggestion {
   type: TuneType
 }
 
+/** A name pipers added that the catalogue doesn't have: as first typed, how often and when last. */
+export interface UnlistedName {
+  name: string
+  type: TuneType
+  times: number
+  lastAdded: string
+}
+
 export interface FixedSet {
   id: number
   name: string
@@ -216,7 +224,9 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   if (response.status === 204) {
     return null as T
   }
-  return (await response.json()) as T
+  // Some answers have no body (adding a tune name: 201 or 200).
+  const text = await response.text()
+  return (text === '' ? null : JSON.parse(text)) as T
 }
 
 export const api = {
@@ -246,6 +256,11 @@ export const api = {
     call<Tune>(`/tunes/${id}`, { method: 'PUT', body: JSON.stringify(tune) }),
   deleteTune: (id: number) => call<null>(`/tunes/${id}`, { method: 'DELETE' }),
   tuneNames: (search: string) => call<TuneNameSuggestion[]>(`/tune-names?search=${encodeURIComponent(search)}&limit=8`),
+  /** Names pipers added that the catalogue doesn't have, most added first (an admin's review). */
+  unlistedNames: () => call<UnlistedName[]>('/tune-names/unlisted?limit=200'),
+  addToCatalogue: (name: TuneNameSuggestion) => call<null>('/tune-names', { method: 'POST', body: JSON.stringify(name) }),
+  dismissUnlisted: (name: TuneNameSuggestion) =>
+    call<null>('/tune-names/unlisted', { method: 'DELETE', body: JSON.stringify(name) }),
   sessionsOn: (date: string) => call<LoggedSession[]>(`/sessions?from=${date}&to=${date}`),
   /**
    * Starts a session in the log. The key makes a repeat of the same start (a retry after the
