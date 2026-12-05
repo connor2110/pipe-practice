@@ -19,10 +19,10 @@ const recommendation: Recommendation = {
   notices: [], suggestion: null, longerThanSession: [], dateReport: null, streaks: { current: 0, longest: 0 },
 }
 const tunes: Tune[] = [
-  { id: 3, name: 'Reel A', type: 'REEL', lengthSeconds: 50, notes: '', inRotation: true },
-  { id: 4, name: 'Reel B', type: 'REEL', lengthSeconds: 55, notes: '', inRotation: true },
-  { id: 5, name: 'Reel C', type: 'REEL', lengthSeconds: 60, notes: '', inRotation: true },
-  { id: 6, name: 'Reel D', type: 'REEL', lengthSeconds: 45, notes: '', inRotation: false },
+  { id: 3, name: 'Reel A', type: 'REEL', lengthSeconds: 50, parts: 4, notes: '', inRotation: true },
+  { id: 4, name: 'Reel B', type: 'REEL', lengthSeconds: 55, parts: 4, notes: '', inRotation: true },
+  { id: 5, name: 'Reel C', type: 'REEL', lengthSeconds: 60, parts: 4, notes: '', inRotation: true },
+  { id: 6, name: 'Reel D', type: 'REEL', lengthSeconds: 45, parts: 4, notes: '', inRotation: false },
 ]
 const progress: Progress = {
   streaks: { current: 0, longest: 0 }, nextPlan: null, fixedSets: [],
@@ -31,13 +31,21 @@ const progress: Progress = {
 }
 
 let writes: { method: string; path: string; body: unknown }[]
+/** How many of the next item changes fail, as the network might. */
+let failingReplaces: number
 
 beforeEach(() => {
   writes = []
+  failingReplaces = 0
   vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET'
     if (path === '/api/sessions/recommend') return Response.json(recommendation)
     if (path === '/api/sessions/recommend/fill') return Response.json({ item: reel(t(5, 'Reel C', 'REEL', 60)) })
+    if (method === 'PUT' && path === '/api/sessions/42/items' && failingReplaces > 0) {
+      failingReplaces--
+      writes.push({ method, path: `${path} (failed)`, body: JSON.parse(String(init?.body)) })
+      return Response.json({ detail: 'The server is busy' }, { status: 503 })
+    }
     if (method !== 'GET') {
       writes.push({ method, path, body: JSON.parse(String(init?.body)) })
       return Response.json({ id: 42 }, { status: method === 'POST' ? 201 : 200 })
@@ -92,4 +100,26 @@ test('"Add item" asks the engine to fill one in, counting what\'s already tonigh
   expect(screen.getByText('5:40 of 30:00 planned')).toBeInTheDocument()
   // Nothing is logged until the session starts.
   expect(writes).toEqual([])
+})
+
+test("a swap that didn't reach the log goes again with the next tick", async () => {
+  failingReplaces = 1
+  render(<App date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Start playing' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Swap a tune' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Reel A' }))
+  await userEvent.click(await screen.findByRole('button', { name: /Reel C/ }))
+  await waitFor(() => expect(writes.map((w) => w.path)).toContain('/api/sessions/42/items (failed)'))
+
+  await userEvent.click(screen.getByRole('button', { name: 'Played' }))
+
+  await waitFor(() => expect(writes.map((w) => `${w.method} ${w.path}`)).toEqual([
+    'POST /api/sessions',
+    'PUT /api/sessions/42/items (failed)',
+    'PUT /api/sessions/42/items',
+  ]))
+  // "Played" marks the whole MSR; the items as rewritten carry those ticks, so they aren't sent on
+  // their own as well.
+  expect((writes[2]?.body as { tunes: { tuneId: number; played: boolean }[] }[])[0]?.tunes.map((tune) => tune.played))
+    .toEqual([true, true, true])
 })
