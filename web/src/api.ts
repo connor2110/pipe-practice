@@ -154,7 +154,11 @@ export interface Settings {
   targetDate: string | null
   targetName: string | null
   usualLengths: Partial<Record<TuneType, number>>
+  /** A short, medium and long piobaireachd's length in seconds: what a new one starts with. */
+  piobaireachdLengths: Partial<Record<PiobaireachdSize, number>>
 }
+
+export type PiobaireachdSize = 'SHORT' | 'MEDIUM' | 'LONG'
 
 export interface PlayedTune {
   tuneId: number

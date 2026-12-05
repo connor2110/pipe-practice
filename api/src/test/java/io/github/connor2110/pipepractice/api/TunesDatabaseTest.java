@@ -137,6 +137,26 @@ class TunesDatabaseTest {
                 .hasStatus(HttpStatus.BAD_REQUEST);
     }
 
+    @Test
+    void aNewPiobaireachdStartsWithThePipersOwnLengthForItsSize() {
+        assertThat(mvc.get().uri("/settings").exchange()).bodyJson()
+                .extractingPath("$.piobaireachdLengths.MEDIUM").isEqualTo(720);
+        assertThat(mvc.put().uri("/settings").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"usualMinutes\": 30, \"piobaireachdLengths\": {\"MEDIUM\": 900}}").exchange()).hasStatusOk();
+
+        long tune = id(mvc.post().uri("/tunes").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\": \"Piobaireachd A\", \"type\": \"PIOBAIREACHD\", \"piobaireachdLength\": \"MEDIUM\"}")
+                .exchange());
+
+        assertThat(mvc.get().uri("/tunes/" + tune).exchange()).bodyJson().extractingPath("$.lengthSeconds").isEqualTo(900);
+        assertThat(mvc.get().uri("/tune-types").exchange()).bodyJson()
+                .extractingPath("$[9].lengthChoices[1].lengthSeconds").isEqualTo(900);
+        // Short, medium and long stay in that order.
+        assertThat(mvc.put().uri("/settings").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"usualMinutes\": 30, \"piobaireachdLengths\": {\"SHORT\": 1000}}").exchange())
+                .hasStatus(HttpStatus.BAD_REQUEST);
+    }
+
     private static long id(org.springframework.test.web.servlet.assertj.MvcTestResult created) {
         String location = created.getResponse().getHeader("Location");
         return Long.parseLong(location.substring(location.lastIndexOf('/') + 1));

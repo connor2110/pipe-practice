@@ -9,6 +9,7 @@ import jakarta.validation.constraints.Size;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.function.ToIntFunction;
 
 /**
  * A tune to add or change.
@@ -27,10 +28,11 @@ public record TuneRequest(
         Boolean inRotation) {
 
     /**
-     * The length in seconds: as given, else a piobaireachd's size, else the type's usual length
-     * ({@code usualLength}: the piper's own, or the engine's default).
+     * The length in seconds: as given, else a piobaireachd's size ({@code sizeLength}), else the
+     * type's usual length ({@code usualLength}). Both are the piper's own, or the engine's default.
      */
-    int resolvedLengthSeconds(Function<TuneType, Optional<Integer>> usualLength) {
+    int resolvedLengthSeconds(Function<TuneType, Optional<Integer>> usualLength,
+            ToIntFunction<PiobaireachdLength> sizeLength) {
         if (lengthSeconds != null) {
             return lengthSeconds;
         }
@@ -39,7 +41,7 @@ public record TuneRequest(
                 throw new IllegalArgumentException(
                         "A piobaireachd needs lengthSeconds or piobaireachdLength (SHORT, MEDIUM or LONG)");
             }
-            return (int) piobaireachdLength.length().toSeconds();
+            return sizeLength.applyAsInt(piobaireachdLength);
         }
         return usualLength.apply(type).orElseThrow();
     }
