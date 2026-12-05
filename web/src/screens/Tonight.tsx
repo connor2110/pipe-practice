@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { api, type Item, type Recommendation } from '../api'
+import { api, type Item, type LoggedSession, type Progress, type Recommendation, type Tune } from '../api'
 import { AddItem } from './AddItem'
 import { longDate, minutesAndSeconds, nightsInARow } from '../format'
 import { useLoad } from '../useLoad'
@@ -22,10 +22,18 @@ const LENGTHS = [20, 30, 45, 60]
 export function Tonight({ date, onFocus }: { date: string; onFocus: (focused: boolean) => void }) {
   // Tonight's length: the usual one unless the piper picks another.
   const [minutes, setMinutes] = useState<number | undefined>(undefined)
+  // After a session tonight, the piper can still play another.
+  const [another, setAnother] = useState(false)
   const key = `${date}/${minutes ?? 'usual'}`
   // A session already under way in this tab (before a reload) carries on, rather than a new one.
   const [resumed] = useState(() => readInProgress(date))
   const tonight = useLoad(() => (resumed ? Promise.resolve(resumed.recommendation) : api.recommend(date, minutes)), key)
+  // What else Tonight shows if it can: tonight's sessions so far, and progress. Not essential.
+  const extras = useLoad(() => Promise.all([
+    api.sessionsOn(date).catch(() => []),
+    api.progress(date).catch(() => null),
+    api.tunes().catch(() => []),
+  ]), date)
 
   if (tonight.state === 'loading') {
     return <main className="screen" aria-busy="true" />
@@ -38,9 +46,53 @@ export function Tonight({ date, onFocus }: { date: string; onFocus: (focused: bo
       </main>
     )
   }
+  const [sessions, progress, tunes] = extras.state === 'ready' ? extras.value : [[], null, []]
+  const playedTonight = sessions.filter((session) => session.items.some((item) => item.tunes.some((tune) => tune.played)))
+  // "Done for tonight" only when no session is under way in this tab: a resumed one carries on.
+  if (playedTonight.length > 0 && !another && !resumed) {
+    return <AlreadyPlayed date={date} sessions={playedTonight} tunes={tunes} nextPlan={progress?.nextPlan?.name ?? null}
+      onAnother={() => setAnother(true)} />
+  }
   return <Answers key={key} date={date} recommendation={tonight.value} onMinutes={setMinutes} onFocus={onFocus}
+    context={{ progress, lastPlayed: lastPlayed(progress) }}
     resume={resumed ? { sessionId: resumed.sessionId, played: resumed.played, unsent: resumed.unsent ?? [],
       itemsUnsent: resumed.itemsUnsent ?? false } : undefined} />
+}
+
+/** What Tonight knows besides the recommendation: for "Last played", and why a tune repeats. */
+interface Context {
+  progress: Progress | null
+  lastPlayed: string | null
+}
+
+/** The last date anything was played, from progress. */
+function lastPlayed(progress: Progress | null): string | null {
+  const dates = (progress?.tunes ?? []).map((tune) => tune.lastPlayed).filter((d): d is string => d !== null)
+  return dates.length === 0 ? null : dates.reduce((a, b) => (a > b ? a : b))
+}
+
+/** "Done for tonight", after a session: the tunes and time played, the next plan, and another session. */
+function AlreadyPlayed({ date, sessions, tunes, nextPlan, onAnother }: {
+  date: string
+  sessions: LoggedSession[]
+  tunes: Tune[]
+  nextPlan: string | null
+  onAnother: () => void
+}) {
+  const lengths = new Map(tunes.map((tune) => [tune.id, tune.lengthSeconds]))
+  const played = sessions.flatMap((session) => session.items.flatMap((item) => item.tunes.filter((tune) => tune.played)))
+  const seconds = played.reduce((sum, tune) => sum + (lengths.get(tune.tuneId) ?? 0), 0)
+  return (
+    <main className="screen">
+      <header className="tonight-header"><span className="secondary">{longDate(date)}</span></header>
+      <h1 className="title">Done for tonight</h1>
+      <p className="figures">
+        {played.length} {played.length === 1 ? 'tune' : 'tunes'} played{seconds > 0 && `, ${minutesAndSeconds(seconds)}`}.
+      </p>
+      {nextPlan && <p className="secondary">Next time: {nextPlan}</p>}
+      <button type="button" className="chip wide-chip" onClick={onAnother}>Play another session</button>
+    </main>
+  )
 }
 
 /**
@@ -48,11 +100,12 @@ export function Tonight({ date, onFocus }: { date: string; onFocus: (focused: bo
  * before a date. Nothing changes until they answer, and once the session is in the log the items
  * are settled and the suggestions go.
  */
-function Answers({ date, recommendation, onMinutes, onFocus, resume }: {
+function Answers({ date, recommendation, onMinutes, onFocus, context, resume }: {
   date: string
   recommendation: Recommendation
   onMinutes: (minutes: number | undefined) => void
   onFocus: (focused: boolean) => void
+  context: Context
   resume?: Resume
 }) {
   // The two answers are kept apart and tonight's items worked out from both, so answering one
@@ -96,15 +149,15 @@ function Answers({ date, recommendation, onMinutes, onFocus, resume }: {
   return (
     <TonightSession key={items.map((item) => item.tunes.map((tune) => tune.id).join('.')).join('|')}
       date={date} recommendation={recommendation} items={items} dropped={dropped} choices={choices}
-      primaryTaken={lengthPending} onMinutes={onMinutes} onFocus={onFocus} resume={resume}
+      primaryTaken={lengthPending} onMinutes={onMinutes} onFocus={onFocus} context={context} resume={resume}
       onAddBeforeStart={(item) => setAdded([...added, item])} />
   )
 }
 
 type Mode = 'overview' | 'playing' | 'swap' | 'done'
 
-function TonightSession({ date, recommendation, items: planned, dropped, choices, primaryTaken, onMinutes, onFocus, resume,
-  onAddBeforeStart }: {
+function TonightSession({ date, recommendation, items: planned, dropped, choices, primaryTaken, onMinutes, onFocus, context,
+  resume, onAddBeforeStart }: {
   date: string
   recommendation: Recommendation
   items: Item[]
@@ -113,6 +166,7 @@ function TonightSession({ date, recommendation, items: planned, dropped, choices
   primaryTaken: boolean
   onMinutes: (minutes: number | undefined) => void
   onFocus: (focused: boolean) => void
+  context: Context
   resume?: Resume
   /** An item added before the session starts, for the answers to keep. */
   onAddBeforeStart: (item: Item) => void
@@ -165,6 +219,9 @@ function TonightSession({ date, recommendation, items: planned, dropped, choices
   }
 
   const upNext = items.findIndex((_, i) => log.played[i]?.some((played) => !played))
+  // After two or more days without playing, the streak line says when the piper last played.
+  const daysSince = context.lastPlayed === null ? 0 : Math.round((Date.parse(date) - Date.parse(context.lastPlayed)) / 86_400_000)
+  const gap = recommendation.streaks.current === 0 && daysSince >= 2 ? daysSince : null
   const total = items.reduce((sum, item) => sum + item.lengthSeconds, 0)
   function startPlaying() {
     log.start()
@@ -179,8 +236,18 @@ function TonightSession({ date, recommendation, items: planned, dropped, choices
         {recommendation.streaks.current > 0 && (
           <span className="streak">{nightsInARow(recommendation.streaks.current)}</span>
         )}
+        {gap !== null && <span className="secondary">Last played {gap} days ago</span>}
       </header>
       <h1 className="title">Tonight</h1>
+      {gap !== null && !log.started && context.lastPlayed && (
+        <section className="choice" aria-label="Welcome back">
+          <p className="tune-name">Welcome back.</p>
+          <p>
+            You last played on {longDate(context.lastPlayed)}. There's nothing to catch up on: tonight is the
+            next plan in the rotation, as usual.
+          </p>
+        </section>
+      )}
 
       <div className="chips">
         <span className="chip">{recommendation.plan.name}</span>
@@ -219,7 +286,7 @@ function TonightSession({ date, recommendation, items: planned, dropped, choices
       <ol className="running-order hairline-list">
         {items.map((item, index) => (
           <ItemBlock key={index} item={item} index={index} log={log} upNext={index === upNext && !dropped.has(index)}
-            dropped={dropped.has(index)} />
+            dropped={dropped.has(index)} repeats={repeatNotes(items, index, context.progress)} />
         ))}
       </ol>
 
@@ -236,12 +303,30 @@ function TonightSession({ date, recommendation, items: planned, dropped, choices
   )
 }
 
-function ItemBlock({ item, index, log, upNext, dropped }: {
+/**
+ * For each tune of an item, why it's there again if it's already earlier in tonight's session:
+ * the type ran out ("Again: only 2 reels in rotation"). Fixed sets play their own tunes.
+ */
+function repeatNotes(items: Item[], index: number, progress: Progress | null): (string | null)[] {
+  const item = items[index]
+  if (item === undefined || item.kind === 'FIXED_SET') return []
+  const seen: number[] = items.slice(0, index).filter((it) => it.kind !== 'FIXED_SET').flatMap((it) => it.tunes.map((t) => t.id))
+  return item.tunes.map((tune) => {
+    const again = seen.includes(tune.id)
+    seen.push(tune.id)
+    if (!again) return null
+    const inRotation = progress?.tunes.filter((t) => t.type === tune.type && t.inRotation).length
+    return inRotation ? `Again: only ${inRotation} of this type in rotation` : 'Again: not enough of this type in rotation'
+  })
+}
+
+function ItemBlock({ item, index, log, upNext, dropped, repeats }: {
   item: Item
   index: number
   log: SessionLog
   upNext: boolean
   dropped: boolean
+  repeats: (string | null)[]
 }) {
   return (
     <li className={`item-block${dropped ? ' dropped' : ''}`}>
@@ -257,7 +342,10 @@ function ItemBlock({ item, index, log, upNext, dropped }: {
           return (
             <li key={`${tune.id}-${t}`} className={`tune-row${played ? ' played' : ''}`}>
               {item.kind === 'FORMAT' && <span className="slot secondary">{SLOT_NAMES[tune.type]}</span>}
-              <span className="tune-name">{tune.name}</span>
+              <span className="block-text">
+                <span className="tune-name">{tune.name}</span>
+                {repeats[t] && <span className="secondary block-detail">{repeats[t]}</span>}
+              </span>
               <span className="tune-figures">
                 <Tick played={played} label={tune.name} onToggle={() => log.mark(index, t, !played)} />
               </span>

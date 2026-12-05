@@ -47,6 +47,11 @@ beforeEach(() => {
       asked.push(JSON.parse(String(init?.body)))
       return Response.json(answer)
     }
+    if ((init?.method ?? 'GET') === 'GET') {
+      if (path.startsWith('/api/progress')) return Response.json({ streaks: { current: 0, longest: 0 }, nextPlan: null, tunes: [], fixedSets: [] })
+      if (path === '/api/session-plans') return Response.json([{ id: 1, name: 'Plan A', rotationOrder: 1, blocks: [] }])
+      return Response.json([])
+    }
     return Response.json({ id: 42 }, { status: 201 })
   }))
 })
