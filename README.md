@@ -124,6 +124,9 @@ cli/build/install/pipe-practice/bin/pipe-practice log       -r samples/repertoir
 - `log` adds tonight's session, with the same edits, to the log. `--not-played reel-a,jig-b`
   marks tunes you didn't play; `--with-date-additions` logs the items offered for a date.
 - `-p B` picks plan B tonight; `-d` defaults to today.
+- In the repertoire file, a tune can say `"focus": true` and `"key": "D"` (A, D, B minor or G), and
+  a plan's block can be `{ "timed": "Warm-up", "minutes": 5 }`. They count as written; there's no
+  Advanced switch on the command line. A timed block isn't logged.
 
 ---
 
