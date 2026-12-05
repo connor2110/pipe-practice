@@ -222,3 +222,22 @@ test('"Drop something else": the piper picks the items to leave out', async () =
   expect(screen.queryByText('Piobaireachd A')).not.toBeInTheDocument()
   expect(screen.getByText('7:30 of 12:00 planned')).toBeInTheDocument()
 })
+
+test('a drop the piper chose stays when the date is answered after it', async () => {
+  answer = { ...shorter, dateReport: {
+    targetDate: '2026-12-12', targetName: 'Winter competition', daysLeft: 7, offeredAdditions: [jigs],
+    tunesStillToPlay: [], fixedSetsStillToPlay: [], fitsInTimeLeft: true,
+  } }
+  render(<App date="2026-12-05" />)
+
+  const choice = await screen.findByRole('region', { name: 'Shorter night' })
+  await userEvent.click(within(choice).getByRole('button', { name: 'Drop something else' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Keep MSR' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Drop Piobaireachd' }))
+  await userEvent.click(within(choice).getByRole('button', { name: 'Drop it' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Add the other 2' }))
+
+  expect(screen.queryByText('Piobaireachd A')).not.toBeInTheDocument()
+  expect(screen.getByText('Jig A')).toBeInTheDocument()
+  expect(screen.getAllByText('MSR')).toHaveLength(2)
+})
