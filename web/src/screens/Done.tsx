@@ -1,8 +1,10 @@
+import { useState } from 'react'
 import { api, type Item } from '../api'
 import { minutesAndSeconds } from '../format'
 import { useLoad } from '../useLoad'
 import { secondsPlayed } from './Playing'
-import { ItemTick } from './Tick'
+import { Sheet } from '../Sheet'
+import { ItemTick, Tick } from './Tick'
 import type { SessionLog } from './useSessionLog'
 
 /**
@@ -17,6 +19,8 @@ export function Done({ date, items, log, onBack, onFinish }: {
   onBack: () => void
   onFinish: () => void
 }) {
+  // The item whose tunes are being corrected, in a sheet.
+  const [correcting, setCorrecting] = useState<number | null>(null)
   // Once tonight's ticks have reached the log, the streak and the next plan include tonight. If
   // any didn't, the figures wait rather than show a streak that leaves tonight out. They load
   // again after a correction here, and once a failed write has gone through.
@@ -43,10 +47,9 @@ export function Done({ date, items, log, onBack, onFinish }: {
           const flags = log.played[i] ?? []
           const count = flags.filter(Boolean).length
           const state = count === flags.length ? 'played' : count === 0 ? 'skipped' : 'part'
-          const correct = () => item.tunes.forEach((_, t) => log.mark(i, t, state !== 'played'))
           return (
             <li key={i}>
-              <button type="button" className="logged-row" onClick={correct}
+              <button type="button" className="logged-row" onClick={() => setCorrecting(i)}
                 aria-label={`${item.name}: ${state === 'part' ? 'part played' : state}. Tap to change`}>
                 <ItemTick state={state} />
                 <span className="logged-text">
@@ -63,6 +66,10 @@ export function Done({ date, items, log, onBack, onFinish }: {
           )
         })}
       </ul>
+
+      {correcting !== null && items[correcting] && (
+        <CorrectRow item={items[correcting]} index={correcting} log={log} onClose={() => setCorrecting(null)} />
+      )}
 
       {log.error && <p role="alert">Couldn't save that: {log.error}</p>}
       {progress.state === 'ready' && progress.value.nextPlan && (
@@ -81,5 +88,49 @@ function Figure({ value, label, accent = false }: { value: string; label: string
       <span className={`big-figure figures${accent ? '' : ' plain'}`}>{value}</span>
       <span className="secondary">{label}</span>
     </div>
+  )
+}
+
+const COUNT_WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
+
+/**
+ * Correcting a row (DESIGN.md): a sheet with a tick per tune, plus "All three" and "None of it",
+ * saying how the item is logged. Each tick goes to the log straight away, as everywhere else.
+ */
+function CorrectRow({ item, index, log, onClose }: {
+  item: Item
+  index: number
+  log: SessionLog
+  onClose: () => void
+}) {
+  const flags = log.played[index] ?? []
+  const count = flags.filter(Boolean).length
+  const markAll = (played: boolean) => item.tunes.forEach((_, t) => {
+    if ((flags[t] ?? false) !== played) log.mark(index, t, played)
+  })
+  const all = item.tunes.length === 1 ? 'Played'
+    : item.tunes.length === 2 ? 'Both' : `All ${COUNT_WORDS[item.tunes.length] ?? item.tunes.length}`
+  const logged = count === flags.length ? 'Logged as played.'
+    : count === 0 ? 'Logged as not played.'
+    : "Logged as part played: the tunes ticked count as played, the others don't."
+  return (
+    <Sheet title={item.name} onClose={onClose}>
+      <ul className="hairline-list">
+        {item.tunes.map((tune, t) => (
+          <li key={`${tune.id}-${t}`} className="tune-row">
+            <span className="tune-name">{tune.name}</span>
+            <span className="tune-figures">
+              <Tick played={flags[t] ?? false} label={tune.name} onToggle={() => log.mark(index, t, !(flags[t] ?? false))} />
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="secondary" role="status">{logged}</p>
+      <div className="outlined-pair">
+        <button type="button" className="chip" onClick={() => markAll(true)}>{all}</button>
+        <button type="button" className="chip" onClick={() => markAll(false)}>None of it</button>
+      </div>
+      <button type="button" className="primary-button" onClick={onClose}>Done</button>
+    </Sheet>
   )
 }

@@ -134,11 +134,33 @@ test('a correction at the end goes straight to the log', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Skip' }))
 
   await userEvent.click(screen.getByRole('button', { name: 'Piobaireachd: skipped. Tap to change' }))
+  const sheet = screen.getByRole('dialog', { name: 'Piobaireachd' })
+  expect(within(sheet).getByRole('status')).toHaveTextContent('Logged as not played.')
+  await userEvent.click(within(sheet).getByRole('button', { name: 'Played' }))
+  expect(within(sheet).getByRole('status')).toHaveTextContent('Logged as played.')
+  await userEvent.click(within(sheet).getByRole('button', { name: 'Done' }))
 
   expect(screen.getByRole('button', { name: 'Piobaireachd: played. Tap to change' })).toBeInTheDocument()
   await waitFor(() => expect(writes()).toContain('PATCH /api/sessions/42/items/1/tunes/0 {"played":true}'))
   await userEvent.click(screen.getByRole('button', { name: 'Done' }))
   expect(screen.getByRole('navigation', { name: 'Screens' })).toBeInTheDocument()
+})
+
+test('a correction can mark part of an item, tune by tune', async () => {
+  render(<App date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Start playing' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Played' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Skip' }))
+
+  await userEvent.click(screen.getByRole('button', { name: 'MSR: played. Tap to change' }))
+  const sheet = screen.getByRole('dialog', { name: 'MSR' })
+  await userEvent.click(within(sheet).getByRole('button', { name: 'Reel A: played' }))
+  expect(within(sheet).getByRole('status')).toHaveTextContent('Logged as part played')
+  await userEvent.click(within(sheet).getByRole('button', { name: 'Done' }))
+
+  expect(screen.getByRole('button', { name: 'MSR: part played. Tap to change' })).toBeInTheDocument()
+  expect(screen.getByText(/Played 2\/4 March A, Strathspey A; not Reel A/)).toBeInTheDocument()
+  await waitFor(() => expect(writes()).toContain('PATCH /api/sessions/42/items/0/tunes/2 {"played":false}'))
 })
 
 test("another tab and back keeps tonight's session: no second session is logged", async () => {
