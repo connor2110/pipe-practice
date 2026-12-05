@@ -16,13 +16,14 @@ export function secondsPlayed(items: Item[], played: boolean[][]): number {
  * accent, current in gold); the current item's tunes are large. "Played" logs the whole item,
  * "Part played" lets the piper tick the tunes they played, "Skip" moves on without logging.
  */
-export function Playing({ items, log, current, onMove, onWhole, onDone }: {
+export function Playing({ items, log, current, onMove, onWhole, onDone, onSwap }: {
   items: Item[]
   log: SessionLog
   current: number
   onMove: (index: number) => void
   onWhole: () => void
   onDone: () => void
+  onSwap: () => void
 }) {
   const [partly, setPartly] = useState(false)
   const item = items[current]
@@ -84,6 +85,9 @@ export function Playing({ items, log, current, onMove, onWhole, onDone }: {
             </li>
           ))}
         </ul>
+        {item.kind !== 'FIXED_SET' && (
+          <button type="button" className="link-button" onClick={onSwap}>Swap a tune</button>
+        )}
       </section>
 
       {log.error && <p role="alert">Couldn't save that: {log.error}</p>}

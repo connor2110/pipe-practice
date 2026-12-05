@@ -14,6 +14,8 @@ export interface InProgress {
   sessionId: number
   played: Played
   unsent: Tick[]
+  /** Whether a change of items (a swap, an added item) hadn't reached the log yet. */
+  itemsUnsent?: boolean
 }
 
 const KEY = 'birl.tonight'

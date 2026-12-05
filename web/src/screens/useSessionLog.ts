@@ -17,23 +17,34 @@ export interface Resume {
   played: Played
   /** Ticks that hadn't reached the log yet: sent again straight away. */
   unsent: Tick[]
+  /** Whether a change of items hadn't reached the log yet: sent again straight away. */
+  itemsUnsent?: boolean
 }
 
 export interface SessionLog {
+  /** Tonight's items, as the piper has them now. */
+  items: Item[]
   played: Played
   /** Tonight's session in the log, once it's there. */
   sessionId: number | null
   /** Ticks shown on screen that the log doesn't have yet, in the order they were made. */
   unsent: Tick[]
+  /** Whether a change of items (a swap, an added item) hasn't reached the log yet. */
+  itemsUnsent: boolean
   /** Ticks or unticks one tune, written to the log at once. */
   mark: (item: number, tune: number, played: boolean) => void
+  /**
+   * Changes tonight's items (an added item, a swapped tune). `played` says what's played in the
+   * new items. Once the session is in the log, the log gets the new items too.
+   */
+  change: (items: Item[], played: Played) => void
   /** Puts the session in the log now (when "Start playing" is pressed). */
   start: () => void
-  /** Resolves once every tick so far has reached the log; rejects while any hasn't. */
+  /** Resolves once every tick and change so far has reached the log; rejects while any hasn't. */
   saved: () => Promise<void>
   /** Why the log is behind the screen, while it is. */
   error: string | null
-  /** Whether tonight's session is in the log yet: once it is, tonight's items are settled. */
+  /** Whether tonight's session is in the log yet: once it is, the plan's suggestions are settled. */
   started: boolean
 }
 
@@ -42,40 +53,61 @@ export interface SessionLog {
  * when playing starts or the first tune is ticked; each tick after that is written straight away.
  *
  * A tick waits in `unsent` until the log has it. Every write sends whatever is waiting, in the
- * order it was ticked, so a tick whose write failed goes again with the next one rather than
- * being lost; the error stays until nothing is waiting. Writes run one at a time, in order. If
- * starting the session fails, the next write tries that again too.
+ * order it was made, so a write that failed goes again with the next one rather than being lost;
+ * the error stays until nothing is waiting. Writes run one at a time, in order. If starting the
+ * session fails, the next write tries that again too.
+ *
+ * A change of items rewrites the session's items in the log, with what's played in each, so it
+ * carries every tick made before it: the ticks waiting then are dropped, since they name places
+ * in the old items. Until it reaches the log it waits too (`itemsUnsent`), and goes first.
  */
-export function useSessionLog(date: string, planId: number, lengthSeconds: number, items: Item[],
+export function useSessionLog(date: string, planId: number, lengthSeconds: number, initial: Item[],
   resume?: Resume): SessionLog {
-  const [played, setPlayed] = useState<Played>(() => resume?.played ?? items.map((item) => item.tunes.map(() => false)))
+  const startPlayed = resume?.played ?? initial.map((item) => item.tunes.map(() => false))
+  const [items, setItems] = useState<Item[]>(initial)
+  const [played, setPlayed] = useState<Played>(startPlayed)
   const [error, setError] = useState<string | null>(null)
   const [loggedId, setLoggedId] = useState<number | null>(resume?.sessionId ?? null)
   const [started, setStarted] = useState(resume !== undefined)
   const sessionId = useRef<number | null>(resume?.sessionId ?? null)
   const queue = useRef<Promise<void>>(Promise.resolve())
+  // What the log should hold, for writes queued before a render catches up.
+  const current = useRef({ items: initial, played: startPlayed })
   // Ticks the log doesn't have yet, by "item/tune", with the value to write. A Map keeps the order
   // they were made, and a later tick of the same tune replaces the earlier one.
   const unsent = useRef(new Map<string, Tick>(
     (resume?.unsent ?? []).map((tick) => [`${tick.item}/${tick.tune}`, tick])))
   // The same, for rendering and for the copy kept for a reload.
   const [waiting, setWaiting] = useState<Tick[]>(resume?.unsent ?? [])
+  // A change of items the log doesn't have yet.
+  const itemsChanged = useRef(resume?.itemsUnsent ?? false)
+  const [itemsWaiting, setItemsWaiting] = useState(resume?.itemsUnsent ?? false)
   // Whether the session should be in the log even with nothing ticked ("Start playing").
   const wanted = useRef(resume !== undefined)
 
+  function asLogged(logItems: Item[], flags: Played) {
+    return logItems.map((item, i) => ({
+      fixedSetId: item.fixedSetId,
+      tunes: item.tunes.map((tune, t) => ({ tuneId: tune.id, played: flags[i]?.[t] ?? false })),
+    }))
+  }
+
   async function ensureStarted(): Promise<number> {
     if (sessionId.current === null) {
+      const now = current.current
       const session = await api.startSession({
         date,
         lengthMinutes: Math.round(lengthSeconds / 60),
         sessionPlanId: planId,
-        items: items.map((item) => ({
-          fixedSetId: item.fixedSetId,
-          tunes: item.tunes.map((tune) => ({ tuneId: tune.id, played: false })),
-        })),
+        items: asLogged(now.items, now.played.map((row) => row.map(() => false))),
       })
       sessionId.current = session.id
       setLoggedId(session.id)
+      // Started with the items as they are now: no change of them is left to send.
+      if (current.current.items === now.items) {
+        itemsChanged.current = false
+        setItemsWaiting(false)
+      }
     }
     return sessionId.current
   }
@@ -84,6 +116,17 @@ export function useSessionLog(date: string, planId: number, lengthSeconds: numbe
   async function send(): Promise<void> {
     if (!wanted.current) return
     const id = await ensureStarted()
+    if (itemsChanged.current) {
+      const now = current.current
+      await api.replaceSessionItems(id, asLogged(now.items, now.played))
+      if (current.current === now) {
+        itemsChanged.current = false
+        setItemsWaiting(false)
+        // The items as written carry every tick made before them.
+        unsent.current.clear()
+        setWaiting([])
+      }
+    }
     for (const [key, tick] of unsent.current) {
       await api.markPlayed(id, tick.item, tick.tune, tick.played)
       // Only if the tune wasn't ticked again while this write was on its way.
@@ -101,17 +144,19 @@ export function useSessionLog(date: string, planId: number, lengthSeconds: numbe
       .catch((thrown: unknown) => setError(thrown instanceof Error ? thrown.message : String(thrown)))
   }
 
-  // Ticks carried over from before a reload go to the log straight away.
+  // Writes carried over from before a reload go to the log straight away.
   useEffect(() => {
-    if (unsent.current.size > 0) flush()
+    if (unsent.current.size > 0 || itemsChanged.current) flush()
     // Once, on mount: later ticks flush as they're made.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   return {
+    items,
     played,
     sessionId: loggedId,
     unsent: waiting,
+    itemsUnsent: itemsWaiting,
     error,
     started,
     start: () => {
@@ -120,15 +165,27 @@ export function useSessionLog(date: string, planId: number, lengthSeconds: numbe
       flush()
     },
     mark: (item, tune, value) => {
-      setPlayed((now) => now.map((row, i) => (i === item ? row.map((flag, t) => (t === tune ? value : flag)) : row)))
+      const next = current.current.played.map((row, i) => (i === item ? row.map((flag, t) => (t === tune ? value : flag)) : row))
+      current.current = { ...current.current, played: next }
+      setPlayed(next)
       setStarted(true)
       wanted.current = true
       unsent.current.set(`${item}/${tune}`, { item, tune, played: value })
       setWaiting([...unsent.current.values()])
       flush()
     },
+    change: (nextItems, nextPlayed) => {
+      current.current = { items: nextItems, played: nextPlayed }
+      setItems(nextItems)
+      setPlayed(nextPlayed)
+      if (wanted.current) {
+        itemsChanged.current = true
+        setItemsWaiting(true)
+        flush()
+      }
+    },
     saved: () => queue.current.then(() => {
-      if (unsent.current.size > 0 || (wanted.current && sessionId.current === null)) {
+      if (unsent.current.size > 0 || itemsChanged.current || (wanted.current && sessionId.current === null)) {
         throw new Error('Some of tonight isn\'t in the log yet')
       }
     }),

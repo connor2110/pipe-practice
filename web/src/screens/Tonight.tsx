@@ -1,11 +1,14 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { api, type Item, type Recommendation } from '../api'
+import { AddItem } from './AddItem'
 import { longDate, minutesAndSeconds, nightsInARow } from '../format'
 import { useLoad } from '../useLoad'
 import { DateComing, extrasNotIn, itemsNotIn, LongerNight, ShorterNight } from './Choices'
 import { Done } from './Done'
 import { Playing } from './Playing'
 import { SLOT_NAMES } from './slots'
+import { Swap } from './Swap'
+import { swapTune } from './swapTune'
 import { Tick } from './Tick'
 import { clearInProgress, readInProgress, saveInProgress } from './tonightInProgress'
 import { useSessionLog, type Resume, type SessionLog } from './useSessionLog'
@@ -36,7 +39,8 @@ export function Tonight({ date, onFocus }: { date: string; onFocus: (focused: bo
     )
   }
   return <Answers key={key} date={date} recommendation={tonight.value} onMinutes={setMinutes} onFocus={onFocus}
-    resume={resumed ? { sessionId: resumed.sessionId, played: resumed.played, unsent: resumed.unsent ?? [] } : undefined} />
+    resume={resumed ? { sessionId: resumed.sessionId, played: resumed.played, unsent: resumed.unsent ?? [],
+      itemsUnsent: resumed.itemsUnsent ?? false } : undefined} />
 }
 
 /**
@@ -92,9 +96,9 @@ function Answers({ date, recommendation, onMinutes, onFocus, resume }: {
   )
 }
 
-type Mode = 'overview' | 'playing' | 'done'
+type Mode = 'overview' | 'playing' | 'swap' | 'done'
 
-function TonightSession({ date, recommendation, items, dropped, choices, primaryTaken, onMinutes, onFocus, resume }: {
+function TonightSession({ date, recommendation, items: planned, dropped, choices, primaryTaken, onMinutes, onFocus, resume }: {
   date: string
   recommendation: Recommendation
   items: Item[]
@@ -105,7 +109,9 @@ function TonightSession({ date, recommendation, items, dropped, choices, primary
   onFocus: (focused: boolean) => void
   resume?: Resume
 }) {
-  const log = useSessionLog(date, recommendation.plan.id, recommendation.lengthSeconds, items, resume)
+  const log = useSessionLog(date, recommendation.plan.id, recommendation.lengthSeconds, planned, resume)
+  // Tonight's items as they are now: the plan's, then any swap or added item.
+  const items = log.items
   // Once the session is in the log, this tab remembers it and what's ticked, for a reload. It keeps
   // tonight's items as answered, and no suggestions: once the session is in the log they're settled.
   useEffect(() => {
@@ -116,12 +122,14 @@ function TonightSession({ date, recommendation, items, dropped, choices, primary
         sessionId: log.sessionId,
         played: log.played,
         unsent: log.unsent,
+        itemsUnsent: log.itemsUnsent,
       })
     }
-  }, [date, recommendation, items, log.sessionId, log.played, log.unsent])
+  }, [date, recommendation, items, log.sessionId, log.played, log.unsent, log.itemsUnsent])
   const [mode, setMode] = useState<Mode>('overview')
   const [current, setCurrent] = useState(0)
   const [choosingLength, setChoosingLength] = useState(false)
+  const [adding, setAdding] = useState(false)
 
   function show(next: Mode) {
     setMode(next)
@@ -130,7 +138,16 @@ function TonightSession({ date, recommendation, items, dropped, choices, primary
 
   if (mode === 'playing') {
     return <Playing items={items} log={log} current={current} onMove={setCurrent}
-      onWhole={() => show('overview')} onDone={() => show('done')} />
+      onWhole={() => show('overview')} onDone={() => show('done')} onSwap={() => setMode('swap')} />
+  }
+  const playingItem = items[current]
+  if (mode === 'swap' && playingItem !== undefined) {
+    return <Swap date={date} item={playingItem} items={items} onCancel={() => setMode('playing')}
+      onPick={(tune, picked) => {
+        const swapped = swapTune(items, log.played, current, tune, picked)
+        log.change(swapped.items, swapped.played)
+        setMode('playing')
+      }} />
   }
   if (mode === 'done') {
     return <Done date={date} items={items} log={log} onBack={() => show('playing')} onFinish={() => {
@@ -163,7 +180,14 @@ function TonightSession({ date, recommendation, items, dropped, choices, primary
           onClick={() => setChoosingLength(!choosingLength)}>
           {minutesAndSeconds(recommendation.lengthSeconds)}
         </button>
+        <button type="button" className="chip" aria-expanded={adding} onClick={() => setAdding(!adding)}>Add item</button>
       </div>
+      {adding && (
+        <AddItem date={date} items={items} onCancel={() => setAdding(false)} onAdd={(item) => {
+          log.change([...items, item], [...log.played, item.tunes.map(() => false)])
+          setAdding(false)
+        }} />
+      )}
       {choosingLength && !log.started && (
         <div className="chips" role="group" aria-label="Tonight's length">
           {LENGTHS.map((length) => (
