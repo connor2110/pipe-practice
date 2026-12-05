@@ -50,6 +50,32 @@ class ProtectedKindsFitterTest {
                 Duration.ofMinutes(lengthMinutes));
     }
 
+    private static LengthFitter.Fitting withRest(LengthFitter.Fitting fitting, int restMinutes) {
+        return new LengthFitter.Fitting(fitting.blocks(), fitting.build(), fitting.need(), fitting.length(),
+                Duration.ofMinutes(restMinutes));
+    }
+
+    @Test
+    void restsCountTowardsTheTimeSoTheyCanMeanADrop() {
+        // 3/4s 4 + MSR 4 + piobaireachd 12 = 20 minutes: it fits 24 minutes as it is, but with a
+        // 3-minute rest after each of the first two items it takes 26, so the 3/4s go.
+        var plan = fitting(24, new Spec(SET_OF_3_4S, 1, 4, 0), new Spec(MSR, 1, 4, 0), new Spec(PIOBAIREACHD, 1, 12, 0));
+
+        assertThat(fitter.shrink(plan)).containsExactly(1, 1, 1);
+        assertThat(fitter.shrink(withRest(plan, 3))).containsExactly(0, 1, 1);
+    }
+
+    @Test
+    void anAddedItemBringsItsRestWithIt() {
+        // An MSR of 4 minutes and a set of 6/8s of 2, on a 14-minute night. With no rests, a
+        // second MSR and two more sets fill it exactly (8 + 6). With 2-minute rests each item
+        // added costs 2 more: one more set (4 + 4, and 2 rests, makes 12), and nothing else fits.
+        var plan = fitting(14, new Spec(MSR, 1, 4, 0), new Spec(SET_OF_6_8S, 1, 2, 1));
+
+        assertThat(fitter.grow(plan)).containsExactly(2, 3);
+        assertThat(fitter.grow(withRest(plan, 2))).containsExactly(1, 2);
+    }
+
     @Test
     void dropsTheExtraMsrBeforeAnythingElse() {
         // 3/4s 4 + two MSRs 4 each + piobaireachd 12 = 24 minutes.

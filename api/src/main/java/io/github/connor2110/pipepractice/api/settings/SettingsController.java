@@ -33,10 +33,13 @@ class SettingsController {
      *     out, it stays as it is.
      * @param tuneKeys under Advanced: tunes have keys, and an item prefers different keys. Optional
      *     in a PUT, like {@code advanced}.
+     * @param restSeconds the rest between every two items of a session, 0 to 600 seconds in half
+     *     minutes (0 for none); it counts towards the session's time. Optional in a PUT, like
+     *     {@code advanced}.
      */
     record SettingsBody(@Min(1) @Max(600) int usualMinutes, LocalDate targetDate, String targetName,
             Map<TuneType, Integer> usualLengths, Map<PiobaireachdLength, Integer> piobaireachdLengths,
-            Boolean advanced, Boolean tuneKeys) {
+            Boolean advanced, Boolean tuneKeys, @Min(0) @Max(600) Integer restSeconds) {
     }
 
     /** The target_name column's size. */
@@ -72,6 +75,9 @@ class SettingsController {
         if (body.tuneKeys() != null) {
             row.setTuneKeys(body.tuneKeys());
         }
+        if (body.restSeconds() != null) {
+            row.setRestSeconds(body.restSeconds());
+        }
         if (body.usualLengths() != null) {
             usualLengths.replace(body.usualLengths());
         }
@@ -83,7 +89,7 @@ class SettingsController {
 
     private SettingsBody body(SettingsEntity row) {
         return new SettingsBody(row.getUsualMinutes(), row.getTargetDate(), row.getTargetName(), usualLengths.all(),
-                usualLengths.piobaireachd(), row.isAdvanced(), row.isTuneKeys());
+                usualLengths.piobaireachd(), row.isAdvanced(), row.isTuneKeys(), row.getRestSeconds());
     }
 
     /** The first migration inserts the only row. */

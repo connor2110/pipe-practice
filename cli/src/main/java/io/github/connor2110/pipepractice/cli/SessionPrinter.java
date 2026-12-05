@@ -75,6 +75,10 @@ final class SessionPrinter {
             PracticeItem item = items.get(i);
             line("%3d. %-22s %6s  %s".formatted(i + 1, label(item), Lengths.format(item.length()), tuneNames(item)));
         }
+        if (!session.rest().isZero() && items.size() > 1) {
+            String rests = "%d rests of %s".formatted(items.size() - 1, Lengths.format(session.rest()));
+            line("     %-22s %6s".formatted(rests, Lengths.format(session.rest().multipliedBy(items.size() - 1))));
+        }
         line("     %-22s %6s".formatted("Total", Lengths.format(session.total())));
         line("");
         for (String notice : session.notices()) {

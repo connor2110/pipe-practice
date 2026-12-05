@@ -59,7 +59,9 @@ class PipePracticeCliTest {
 
         assertThat(out.toString())
                 .startsWith("Plan A: 3/4s, MSRs and a piobaireachd for Friday 4 December 2026, 30:00 available")
-                .contains("3/4 marches (3)", "MSR", "piobaireachd", "Total                   18:00")
+                // 18:00 of items, and a 2-minute rest between every two of the four.
+                .contains("3/4 marches (3)", "MSR", "piobaireachd", "3 rests of 2:00          6:00",
+                        "Total                   24:00")
                 .doesNotContain("Suggested");
     }
 
@@ -153,7 +155,8 @@ class PipePracticeCliTest {
     void warnsWhenTheEditsGoOverTonightsLength() {
         assertThat(runOnSamples("recommend", "2026-12-04", "--add", "piobaireachd", "--add", "piobaireachd")).isZero();
 
-        assertThat(out.toString()).contains("That is 7:00 over tonight's 30:00.");
+        // Two piobaireachd more: 37:00 of items, and five rests of 2:00.
+        assertThat(out.toString()).contains("That is 17:00 over tonight's 30:00.");
     }
 
     @Test

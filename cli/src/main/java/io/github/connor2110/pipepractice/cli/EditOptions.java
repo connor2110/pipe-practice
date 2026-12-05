@@ -61,7 +61,7 @@ final class EditOptions {
                 .sorted(Comparator.reverseOrder())
                 .forEach(index -> items.remove((int) index));
 
-        return Optional.of(new Session(items, notes));
+        return Optional.of(new Session(items, notes, base.rest()));
     }
 
     private static int indexOf(int number, List<PracticeItem> items) {
