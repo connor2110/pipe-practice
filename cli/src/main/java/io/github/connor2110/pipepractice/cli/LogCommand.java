@@ -3,7 +3,9 @@ package io.github.connor2110.pipepractice.cli;
 import io.github.connor2110.pipepractice.cli.json.JsonFiles;
 import io.github.connor2110.pipepractice.engine.PracticeItem;
 import io.github.connor2110.pipepractice.engine.Recommendation;
+import io.github.connor2110.pipepractice.engine.Streaks;
 import io.github.connor2110.pipepractice.engine.log.LoggedSession;
+import io.github.connor2110.pipepractice.engine.log.PracticeLog;
 import io.github.connor2110.pipepractice.engine.model.Tune;
 import java.util.ArrayList;
 import java.util.List;
@@ -53,10 +55,12 @@ final class LogCommand implements Callable<Integer> {
 
         LoggedSession played = new LoggedSession(tonight.request().date(), Optional.of(recommendation.plan().id()),
                 items.stream().map(item -> item.asPlayed(tune -> !notPlayed.contains(tune.id()))).toList());
-        JsonFiles.writeLog(options.log, tonight.request().log().append(played));
+        PracticeLog logged = tonight.request().log().append(played);
+        JsonFiles.writeLog(options.log, logged);
 
-        spec.commandLine().getOut().printf("Logged %d item(s) for %s, %s.%n",
-                items.size(), tonight.request().date(), recommendation.plan().name());
+        spec.commandLine().getOut().printf("Logged %d item(s) for %s, %s. %s%n", items.size(),
+                tonight.request().date(), recommendation.plan().name(),
+                SessionPrinter.streakLine(Streaks.of(logged, tonight.request().date())));
         return 0;
     }
 }

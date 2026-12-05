@@ -21,9 +21,9 @@ public final class Recommender {
 
     private final LengthFitter lengthFitter;
 
-    /** A recommender using the current order for dropping and adding items. */
+    /** A recommender using the drop and add order Connor decided. */
     public Recommender() {
-        this(new ReduceThenDropFitter());
+        this(new ProtectedKindsFitter());
     }
 
     public Recommender(LengthFitter lengthFitter) {
@@ -39,7 +39,7 @@ public final class Recommender {
         List<Integer> planned = plan.blocks().stream().map(Block::count).toList();
         Session session = builder.build(planned);
 
-        List<Integer> suggested = suggestedCounts(request, planned, session, builder);
+        List<Integer> suggested = suggestedCounts(request, plan, planned, session, builder);
         Optional<LengthSuggestion> lengthSuggestion = suggested.equals(planned)
                 ? Optional.empty()
                 : Optional.of(new LengthSuggestion(changes(plan, suggested), builder.build(suggested)));
@@ -91,15 +91,18 @@ public final class Recommender {
      * longer than usual: otherwise the plan is what the piper designed, and spare time stays spare.
      */
     private List<Integer> suggestedCounts(
-            RecommendationRequest request, List<Integer> planned, Session session, SessionBuilder builder) {
+            RecommendationRequest request, SessionPlan plan, List<Integer> planned, Session session,
+            SessionBuilder builder) {
         Duration length = request.length();
-        if (session.total().compareTo(length) > 0) {
-            return lengthFitter.shrink(planned, builder::build, length);
+        boolean tooLong = session.total().compareTo(length) > 0;
+        boolean longerThanUsual = length.compareTo(request.settings().usualLength()) > 0;
+        if (!tooLong && !longerThanUsual) {
+            return planned;
         }
-        if (length.compareTo(request.settings().usualLength()) > 0) {
-            return lengthFitter.grow(planned, builder::build, length);
-        }
-        return planned;
+        Need need = new Need(request.repertoire(), request.log(), request.date());
+        LengthFitter.Fitting fitting = new LengthFitter.Fitting(
+                plan.blocks(), builder::buildByBlock, need::of, length);
+        return tooLong ? lengthFitter.shrink(fitting) : lengthFitter.grow(fitting);
     }
 
     private static List<LengthSuggestion.Change> changes(SessionPlan plan, List<Integer> suggested) {

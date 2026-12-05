@@ -17,7 +17,7 @@
         { "tunes": [ { "id": "m68-a", "played": true }, { "id": "m68-b", "played": true }, { "id": "m68-c", "played": true } ] },
         { "tunes": [ { "id": "hp-a", "played": true }, { "id": "jig-a", "played": true } ] },
         { "tunes": [ { "id": "m24-c", "played": true }, { "id": "str-c", "played": true }, { "id": "reel-c", "played": false } ] },
-        { "fixedSet": "medley-1", "complete": true },
+        { "fixedSet": "medley-1", "tunes": [ { "id": "air-a", "played": true }, { "id": "m68-c", "played": true }, { "id": "jig-c", "played": true }, { "id": "reel-d", "played": true } ] },
         { "tunes": [ { "id": "air-a", "played": true } ] }
       ]
     },

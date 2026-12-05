@@ -9,6 +9,7 @@ import io.github.connor2110.pipepractice.engine.log.PlayedItem;
 import io.github.connor2110.pipepractice.engine.log.PlayedTune;
 import io.github.connor2110.pipepractice.engine.model.FixedSet;
 import io.github.connor2110.pipepractice.engine.model.Tune;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import net.jqwik.api.Arbitraries;
@@ -28,22 +29,33 @@ class PlayHistoryProperties {
         return Generators.scenarios(6);
     }
 
-    // Playing a fixed set never changes the play count of a tune.
+    // Playing a fixed set counts once for each tune played in it, and as a play of the set only
+    // when every tune in it was played.
     @Property
-    void playingAFixedSetNeverChangesATunesPlayCount(
+    void playingAFixedSetCountsForEachTunePlayedInIt(
             @ForAll("scenarios") Scenario scenario, @ForAll @IntRange(min = 0, max = 10) int index,
-            @ForAll boolean inFull) {
+            @ForAll List<Boolean> playedFlags) {
         List<FixedSet> sets = scenario.repertoire().fixedSets();
         Assume.that(!sets.isEmpty());
-        PlayedItem setPlayed = new PlayedItem.FixedSetPlayed(sets.get(index % sets.size()).id(), inFull);
+        FixedSet set = sets.get(index % sets.size());
+        List<PlayedTune> tunes = new ArrayList<>();
+        for (int i = 0; i < set.tuneIds().size(); i++) {
+            tunes.add(new PlayedTune(set.tuneIds().get(i), i >= playedFlags.size() || playedFlags.get(i)));
+        }
+        var setPlayed = new PlayedItem.FixedSetPlayed(set.id(), tunes);
 
         PlayHistory before = PlayHistory.of(scenario.log(), TODAY);
         PlayHistory after = PlayHistory.of(scenario.log().append(offPlan(setPlayed)), TODAY);
 
         for (Tune tune : scenario.repertoire().tunes()) {
-            assertThat(after.tunePlays(tune.id())).isEqualTo(before.tunePlays(tune.id()));
-            assertThat(after.tuneLastPlayed(tune.id())).isEqualTo(before.tuneLastPlayed(tune.id()));
+            long timesPlayed = tunes.stream().filter(t -> t.played() && t.tuneId().equals(tune.id())).count();
+            assertThat(after.tunePlays(tune.id()) - before.tunePlays(tune.id())).isEqualTo((int) timesPlayed);
+            for (Tune other : scenario.repertoire().tunes()) {
+                assertThat(after.pairings(tune.id(), other.id())).isEqualTo(before.pairings(tune.id(), other.id()));
+            }
         }
+        assertThat(after.fixedSetPlays(set.id()) - before.fixedSetPlays(set.id()))
+                .isEqualTo(setPlayed.complete() ? 1 : 0);
     }
 
     // A partial run counts only the tunes actually played.

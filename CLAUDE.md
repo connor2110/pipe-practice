@@ -1,4 +1,6 @@
-# Pipe practice — working notes
+# Birl (pipe-practice) — working notes
+
+The app is called **Birl**; the repository and folder stay `pipe-practice`.
 
 A practice planner for a solo piper: a general "practise everything evenly" app, not a
 competition planner.
@@ -13,16 +15,18 @@ favourite over and over. A date (a competition, say) is optional: if one is set,
 everything gets played at least once in the fortnight before it.
 
 **Read [`docs/PLAN.md`](docs/PLAN.md) first.** It holds the version 1 scope, the
-scheduling rules, the data model and the release order.
+scheduling rules, the data model and the release order. [`docs/DESIGN.md`](docs/DESIGN.md)
+is the design for release 1, signed off by Connor: follow it for anything visual.
 
-**Where things stand (4 Dec 2026):** release 0 (the engine and its command line) is built,
-not yet committed. The open questions left in PLAN.md §10 don't block it. When Connor
+**Where things stand (5 Dec 2026):** release 0 (the engine and its command line) is on
+`main`. Release 1 (the API and the web app) is in pull requests that merge in order; PLAN.md
+§9 records decisions that some of those PRs carry out. The open questions left in PLAN.md §10 don't block it. When Connor
 answers one, record it in §9 (Decided) and delete the question. Items marked PROVISIONAL
 in §9 are the planning agent's calls, not yet confirmed by Connor.
 
 **Building:** `./gradlew build` runs everything (Gradle 9.9, Java 25 toolchain). JUnit
 stays on 5.x while jqwik 1.x needs JUnit Platform 1.x. The order for dropping and adding
-items lives in one class behind `LengthFitter` (`ReduceThenDropFitter`), so it is easy to
+items lives in one class behind `LengthFitter` (`ProtectedKindsFitter`), so it is easy to
 change once Connor has tried it.
 
 ## Who this is for
@@ -37,8 +41,10 @@ change once Connor has tried it.
   - So build it to a senior standard, and keep it something he can explain line by line.
 
 ## Decisions already made (don't reopen them without asking)
-- **Single person only.** No bands, pipe majors, groups or sharing. A user's own band
-  sets are just more of their own material.
+- **Single person only.** No bands, pipe majors, groups or sharing.
+- **Solo and band practice are separate.** A piper practises their own material in a block,
+  then their band's; the app never mixes the two. Version 1 is solo only. Band practice
+  comes later as its own space, never balanced or paired with solo material.
 - **A web app first,** installable on a phone as a PWA. iOS and Android apps come later,
   only once people use it.
 - **Paid, maybe, later:** a couple of pounds a month to cover running costs. Stripe on

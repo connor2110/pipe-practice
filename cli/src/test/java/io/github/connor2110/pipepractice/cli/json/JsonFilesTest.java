@@ -62,7 +62,8 @@ class JsonFilesTest {
         PracticeLog log = new PracticeLog(List.of(
                 new LoggedSession(LocalDate.of(2026, 12, 1), Optional.of("A"), List.of(
                         new PlayedItem.TunesPlayed(List.of(new PlayedTune("reel-a", true), new PlayedTune("reel-b", false))),
-                        new PlayedItem.FixedSetPlayed("medley-1", false))),
+                        new PlayedItem.FixedSetPlayed("medley-1",
+                                List.of(new PlayedTune("air-a", true), new PlayedTune("reel-a", false))))),
                 new LoggedSession(LocalDate.of(2026, 12, 2), Optional.empty(), List.of())));
         Path file = folder.resolve("log.json");
 
@@ -84,6 +85,16 @@ class JsonFilesTest {
 
         assertThatIllegalArgumentException().isThrownBy(() -> JsonFiles.readSetup(file))
                 .withMessageContaining("tunez");
+    }
+
+    @Test
+    void aLogFromBeforeSetsRecordedTheirTunesSaysHowToFixIt() throws IOException {
+        Path file = write("""
+                { "sessions": [ { "date": "2026-12-01", "items": [ { "fixedSet": "medley-1", "complete": true } ] } ] }
+                """);
+
+        assertThatIllegalArgumentException().isThrownBy(() -> JsonFiles.readLog(file))
+                .withMessageContaining("fixed set medley-1 without its tunes");
     }
 
     @Test

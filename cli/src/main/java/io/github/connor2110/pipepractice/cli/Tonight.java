@@ -4,6 +4,7 @@ import io.github.connor2110.pipepractice.cli.json.PracticeSetup;
 import io.github.connor2110.pipepractice.engine.Recommendation;
 import io.github.connor2110.pipepractice.engine.RecommendationRequest;
 import io.github.connor2110.pipepractice.engine.Session;
+import io.github.connor2110.pipepractice.engine.Streaks;
 import java.util.Optional;
 
 /**
@@ -18,6 +19,7 @@ record Tonight(PracticeSetup setup, RecommendationRequest request, Recommendatio
     }
 
     String printed() {
-        return SessionPrinter.print(recommendation, edited, setup.repertoire(), request.date(), request.length());
+        return SessionPrinter.print(recommendation, edited, Streaks.of(request.log(), request.date()),
+                setup.repertoire(), request.date(), request.length());
     }
 }
