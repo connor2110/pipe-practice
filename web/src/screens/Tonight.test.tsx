@@ -570,3 +570,29 @@ test('if a start reached the log but its answer was lost, what was ticked since 
     'PATCH /api/sessions/42/items/0/tunes/2 {"played":true}',
   ]))
 })
+
+test('opened with no signal, Tonight offers the session the phone last saw, and it can be played', async () => {
+  const first = render(<App date="2026-12-05" />)
+  await screen.findByRole('button', { name: 'Strathspey A: not played' })
+  first.unmount()
+  // The practice room has no signal.
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  vi.stubGlobal('fetch', vi.fn(async () => {
+    throw new TypeError('Failed to fetch')
+  }))
+
+  render(<App date="2026-12-05" />)
+  expect(await screen.findByRole('region', { name: 'Offline' })).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Strathspey A: not played' }))
+  // Kept on the phone until it can be sent.
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  await waitFor(() => expect(stored()).toMatchObject({ date: '2026-12-05', sessionId: null }))
+})
+
+test('opened with no signal and nothing kept, Tonight says what to do', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => {
+    throw new TypeError('Failed to fetch')
+  }))
+  render(<App date="2026-12-05" />)
+  expect(await screen.findByRole('alert')).toHaveTextContent('Open Birl once with a signal')
+})

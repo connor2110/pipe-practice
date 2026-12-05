@@ -10,6 +10,7 @@ import { SLOT_NAMES } from './slots'
 import { Swap } from './Swap'
 import { swapTune } from './swapTune'
 import { Tick } from './Tick'
+import { recommendTonight } from './keptRecommendation'
 import { clearInProgress, leftovers, readInProgress, saveInProgress, sendLeftovers } from './tonightInProgress'
 import { InstalledBlocks } from './Installed'
 import { NotSaved, OfflineNote } from './Offline'
@@ -43,7 +44,7 @@ export function Tonight({ date, onFocus }: { date: string; onFocus: (focused: bo
     window.addEventListener('online', send)
     return () => window.removeEventListener('online', send)
   }, [date, anyLeft])
-  const tonight = useLoad(() => (resumed ? Promise.resolve(resumed.recommendation) : api.recommend(date, minutes)), key)
+  const tonight = useLoad(() => (resumed ? Promise.resolve(resumed.recommendation) : recommendTonight(date, minutes)), key)
   // What else Tonight shows if it can: tonight's sessions so far, and progress. Not essential.
   const extras = useLoad(() => Promise.all([
     api.sessionsOn(date).catch(() => []),
