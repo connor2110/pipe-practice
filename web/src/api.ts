@@ -137,6 +137,12 @@ export interface FixedSet {
   lengthSeconds: number
 }
 
+export interface FixedSetChange {
+  name: string
+  tuneIds: number[]
+  inRotation: boolean
+}
+
 /** A plan to add or change: its name and blocks (the API keeps its place in the rotation). */
 export interface PlanChange {
   name: string
@@ -201,12 +207,17 @@ export const api = {
   plans: () => call<SessionPlan[]>('/session-plans'),
   formats: () => call<Format[]>('/formats'),
   fixedSets: () => call<FixedSet[]>('/fixed-sets'),
+  addFixedSet: (set: FixedSetChange) => call<FixedSet>('/fixed-sets', { method: 'POST', body: JSON.stringify(set) }),
+  changeFixedSet: (id: number, set: FixedSetChange) =>
+    call<FixedSet>(`/fixed-sets/${id}`, { method: 'PUT', body: JSON.stringify(set) }),
+  deleteFixedSet: (id: number) => call<null>(`/fixed-sets/${id}`, { method: 'DELETE' }),
   settings: () => call<Settings>('/settings'),
   saveSettings: (settings: Settings) => call<Settings>('/settings', { method: 'PUT', body: JSON.stringify(settings) }),
   addPlan: (plan: PlanChange) => call<SessionPlan>('/session-plans', { method: 'POST', body: JSON.stringify(plan) }),
   changePlan: (id: number, plan: PlanChange) =>
     call<SessionPlan>(`/session-plans/${id}`, { method: 'PUT', body: JSON.stringify(plan) }),
   deletePlan: (id: number) => call<null>(`/session-plans/${id}`, { method: 'DELETE' }),
+  tunes: () => call<Tune[]>('/tunes'),
   tune: (id: number) => call<Tune>(`/tunes/${id}`),
   addTune: (tune: TuneChange) => call<Tune>('/tunes', { method: 'POST', body: JSON.stringify(tune) }),
   changeTune: (id: number, tune: TuneChange) =>
