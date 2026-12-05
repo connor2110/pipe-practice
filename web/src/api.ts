@@ -101,6 +101,7 @@ export interface SessionPlan {
 export interface Format {
   id: string
   name: string
+  slots: TuneType[]
   builtIn: boolean
 }
 
@@ -126,6 +127,27 @@ export interface TuneChange {
 export interface TuneNameSuggestion {
   name: string
   type: TuneType
+}
+
+export interface FixedSet {
+  id: number
+  name: string
+  tuneIds: number[]
+  inRotation: boolean
+  lengthSeconds: number
+}
+
+/** A plan to add or change: its name and blocks (the API keeps its place in the rotation). */
+export interface PlanChange {
+  name: string
+  blocks: PlanBlock[]
+}
+
+export interface Settings {
+  usualMinutes: number
+  targetDate: string | null
+  targetName: string | null
+  usualLengths: Partial<Record<TuneType, number>>
 }
 
 export interface PlayedTune {
@@ -178,6 +200,12 @@ export const api = {
   tuneTypes: () => call<TuneTypeInfo[]>('/tune-types'),
   plans: () => call<SessionPlan[]>('/session-plans'),
   formats: () => call<Format[]>('/formats'),
+  fixedSets: () => call<FixedSet[]>('/fixed-sets'),
+  settings: () => call<Settings>('/settings'),
+  addPlan: (plan: PlanChange) => call<SessionPlan>('/session-plans', { method: 'POST', body: JSON.stringify(plan) }),
+  changePlan: (id: number, plan: PlanChange) =>
+    call<SessionPlan>(`/session-plans/${id}`, { method: 'PUT', body: JSON.stringify(plan) }),
+  deletePlan: (id: number) => call<null>(`/session-plans/${id}`, { method: 'DELETE' }),
   tune: (id: number) => call<Tune>(`/tunes/${id}`),
   addTune: (tune: TuneChange) => call<Tune>('/tunes', { method: 'POST', body: JSON.stringify(tune) }),
   changeTune: (id: number, tune: TuneChange) =>

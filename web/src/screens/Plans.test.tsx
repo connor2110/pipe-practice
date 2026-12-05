@@ -1,0 +1,107 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { vi } from 'vitest'
+import type { FixedSet, Format, SessionPlan, TuneTypeInfo } from '../api'
+import { Plans } from './Plans'
+
+// Made-up data.
+const planA: SessionPlan = {
+  id: 1, name: 'Plan A', rotationOrder: 1,
+  blocks: [
+    { kind: 'TYPE', format: null, type: 'MARCH_3_4', size: 3, fixedSetId: null, count: 1 },
+    { kind: 'FORMAT', format: 'msr', type: null, size: null, fixedSetId: null, count: 2 },
+  ],
+}
+const types: TuneTypeInfo[] = [
+  { type: 'MARCH_2_4', name: '2/4 march', defaultLengthSeconds: 110 },
+  { type: 'MARCH_3_4', name: '3/4 march', defaultLengthSeconds: 70 },
+  { type: 'STRATHSPEY', name: 'strathspey', defaultLengthSeconds: 65 },
+  { type: 'REEL', name: 'reel', defaultLengthSeconds: 50 },
+  {
+    type: 'PIOBAIREACHD', name: 'piobaireachd', defaultLengthSeconds: null,
+    lengthChoices: [{ size: 'SHORT', lengthSeconds: 420 }, { size: 'MEDIUM', lengthSeconds: 720 }, { size: 'LONG', lengthSeconds: 1200 }],
+  },
+]
+const formats: Format[] = [
+  { id: 'msr', name: 'MSR', slots: ['MARCH_2_4', 'STRATHSPEY', 'REEL'], builtIn: true },
+  { id: 'hornpipe-and-jig', name: 'Hornpipe & Jig', slots: ['HORNPIPE', 'JIG'], builtIn: true },
+]
+const fixedSets: FixedSet[] = []
+
+let saved: { method: string; path: string; body: unknown }[]
+
+beforeEach(() => {
+  saved = []
+  vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
+    const method = init?.method ?? 'GET'
+    if (method !== 'GET') {
+      saved.push({ method, path, body: JSON.parse(String(init?.body)) })
+      return Response.json({ ...planA, id: 2 })
+    }
+    if (path === '/api/session-plans') return Response.json([planA])
+    if (path.startsWith('/api/progress')) return Response.json({ streaks: { current: 0, longest: 0 }, nextPlan: { id: 1, name: 'Plan A' }, tunes: [], fixedSets: [] })
+    if (path === '/api/tune-types') return Response.json(types)
+    if (path === '/api/formats') return Response.json(formats)
+    if (path === '/api/fixed-sets') return Response.json(fixedSets)
+    if (path === '/api/settings') return Response.json({ usualMinutes: 30, targetDate: null, targetName: null, usualLengths: {} })
+    throw new Error(`Unexpected call to ${path}`)
+  }))
+})
+
+test('a plan shows its blocks, their rough lengths and the total against the usual length', async () => {
+  render(<Plans date="2026-12-05" />)
+
+  const plan = await screen.findByRole('region', { name: 'Plan A' })
+  expect(within(plan).getByText('3/4 marches')).toBeInTheDocument()
+  expect(within(plan).getByText('Set of 3, about 1:10 each')).toBeInTheDocument()
+  expect(within(plan).getByText('About 3:45')).toBeInTheDocument()
+  expect(within(plan).getByText('Usual length 30:00; this plan about 11:00')).toBeInTheDocument()
+  expect(screen.getByText('Next in the rotation: Plan A')).toBeInTheDocument()
+  // Nothing changed yet, so nothing to save.
+  expect(within(plan).queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
+})
+
+test('the stepper changes how many, and Save sends the plan', async () => {
+  render(<Plans date="2026-12-05" />)
+
+  await userEvent.click(await screen.findByRole('button', { name: 'One more MSR' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+  await waitFor(() => expect(saved).toHaveLength(1))
+  expect(saved[0]).toMatchObject({ method: 'PUT', path: '/api/session-plans/1' })
+  expect((saved[0]?.body as { blocks: { count: number }[] }).blocks.map((block) => block.count)).toEqual([1, 3])
+})
+
+test('a block can be moved with its grip, and taken out', async () => {
+  render(<Plans date="2026-12-05" />)
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Move 3/4 marches' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Move 3/4 marches down' }))
+  // Tapping the grip again finishes moving; the stepper comes back.
+  await userEvent.click(screen.getByRole('button', { name: 'Move 3/4 marches' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Take out 3/4 marches' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+  await waitFor(() => expect(saved).toHaveLength(1))
+  expect((saved[0]?.body as { blocks: { kind: string }[] }).blocks.map((block) => block.kind)).toEqual(['FORMAT'])
+})
+
+test('a new plan: name it, add blocks, save', async () => {
+  render(<Plans date="2026-12-05" />)
+
+  await userEvent.click(await screen.findByRole('tab', { name: 'New plan' }))
+  const plan = screen.getByRole('region', { name: 'New plan' })
+  expect(within(plan).getByRole('textbox', { name: 'Name' })).toHaveValue('Plan B')
+  await userEvent.click(within(plan).getByRole('button', { name: 'Add block' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Tunes of one type' }))
+  await userEvent.click(screen.getByRole('button', { name: 'piobaireachd' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+  expect(within(plan).getByText('Piobaireachd')).toBeInTheDocument()
+  await userEvent.click(within(plan).getByRole('button', { name: 'Save' }))
+
+  await waitFor(() => expect(saved).toHaveLength(1))
+  expect(saved[0]).toEqual({ method: 'POST', path: '/api/session-plans', body: {
+    name: 'Plan B',
+    blocks: [{ kind: 'TYPE', format: null, type: 'PIOBAIREACHD', size: 1, fixedSetId: null, count: 1 }],
+  } })
+})
