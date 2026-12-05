@@ -41,7 +41,7 @@ test('a date to be ready for needs a name, and says how far off its fortnight is
 
   await waitFor(() => expect(saved).toEqual([
     { usualMinutes: 30, targetDate: '2026-12-12', targetName: 'Winter competition', usualLengths: { REEL: 50 },
-      piobaireachdLengths: { SHORT: 420, MEDIUM: 720, LONG: 1200 } },
+      piobaireachdLengths: { SHORT: 420, MEDIUM: 720, LONG: 1200 }, advanced: false },
   ]))
   expect(screen.getByRole('status')).toHaveTextContent('Saved.')
 })
@@ -61,7 +61,7 @@ test('the usual length of a type, and of each piobaireachd size, can be changed'
 
   await waitFor(() => expect(saved).toEqual([
     { usualMinutes: 45, targetDate: null, targetName: null, usualLengths: { REEL: 55 },
-      piobaireachdLengths: { SHORT: 420, MEDIUM: 900, LONG: 1200 } },
+      piobaireachdLengths: { SHORT: 420, MEDIUM: 900, LONG: 1200 }, advanced: false },
   ]))
   expect(screen.getByText(/Version \d/)).toBeInTheDocument()
 })
@@ -107,4 +107,16 @@ test('"Saved." goes once the form is changed again', async () => {
 
   await userEvent.type(minutes, '5')
   expect(screen.queryByRole('status')).not.toBeInTheDocument()
+})
+
+test('Advanced is saved with the rest, and says what it brings', async () => {
+  render(<Settings date="2026-12-05" onClose={vi.fn()} />)
+
+  const advanced = await screen.findByRole('switch', { name: 'Advanced' })
+  expect(advanced).not.toBeChecked()
+  expect(screen.getByText(/comes up about twice as often/)).toBeInTheDocument()
+  await userEvent.click(advanced)
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+  await waitFor(() => expect(saved).toEqual([expect.objectContaining({ advanced: true })]))
 })

@@ -22,6 +22,8 @@ import java.util.function.ToIntFunction;
  * @param parts optional, and not for a piobaireachd; with no length either, the type's usual parts
  * @param notes optional
  * @param inRotation optional, default true
+ * @param focus optional: a focus tune comes up about twice as often while Advanced is on. Left out,
+ *     a new tune isn't one and a changed tune stays as it was.
  */
 public record TuneRequest(
         @NotBlank @Size(max = 200) String name,
@@ -30,7 +32,8 @@ public record TuneRequest(
         PiobaireachdLength piobaireachdLength,
         @Min(1) @Max(12) Integer parts,
         @Size(max = 2000) String notes,
-        Boolean inRotation) {
+        Boolean inRotation,
+        Boolean focus) {
 
     /**
      * The length in seconds: as given, else a piobaireachd's size ({@code sizeLength}), else the

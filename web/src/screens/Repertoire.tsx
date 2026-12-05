@@ -21,7 +21,8 @@ export function Repertoire({ date }: { date: string }) {
   // Progress and the tune types are the screen; the sets and the tunes' lengths only the fixed
   // sets need, so if those fail, just the fixed sets say so.
   const loaded = useLoad(() => Promise.all([api.progress(date), api.tuneTypes(),
-    api.fixedSets().catch(() => null), api.tunes().catch(() => null)]), `${date}-${version}`)
+    api.fixedSets().catch(() => null), api.tunes().catch(() => null),
+    api.settings().then((settings) => settings.advanced ?? false).catch(() => false)]), `${date}-${version}`)
   const [filter, setFilter] = useState<Filter>('ALL')
   const [editing, setEditing] = useState<Editing>(null)
 
@@ -36,7 +37,9 @@ export function Repertoire({ date }: { date: string }) {
       </main>
     )
   }
-  const [progress, types, fixedSets, tunes] = loaded.value
+  const [progress, types, fixedSets, tunes, advanced] = loaded.value
+  // Focus tunes, tagged while Advanced is on.
+  const focus = new Set(advanced && tunes !== null ? tunes.filter((tune) => tune.focus).map((tune) => tune.id) : [])
   const close = (changed: boolean) => {
     setEditing(null)
     if (changed) setVersion(version + 1)
@@ -46,7 +49,8 @@ export function Repertoire({ date }: { date: string }) {
     // The sets it's in, for the delete sheet; null if they didn't load.
     const inSets = fixedSets === null ? null
       : fixedSets.filter((set) => editing.id !== null && set.tuneIds.includes(editing.id)).map((set) => set.name)
-    return <EditTune tuneId={editing.id} types={types} recent={recent} inSets={inSets} date={date} onClose={close} />
+    return <EditTune tuneId={editing.id} types={types} recent={recent} inSets={inSets} date={date} advanced={advanced}
+      onClose={close} />
   }
   const setsMissing = (
     <p role="alert">Couldn't load your fixed sets just now. Your tunes are all here; try again in a moment.</p>
@@ -100,7 +104,7 @@ export function Repertoire({ date }: { date: string }) {
         )
       ) : (
         types.filter((type) => filter === 'ALL' || type.type === filter).map((type) => (
-          <TypeGroup key={type.type} type={type} date={date} onOpen={(id) => setEditing({ kind: 'tune', id })}
+          <TypeGroup key={type.type} type={type} date={date} focus={focus} onOpen={(id) => setEditing({ kind: 'tune', id })}
             tunes={progress.tunes.filter((tune) => tune.type === type.type)} />
         ))
       )}
@@ -108,10 +112,12 @@ export function Repertoire({ date }: { date: string }) {
   )
 }
 
-function TypeGroup({ type, tunes, date, onOpen }: {
+function TypeGroup({ type, tunes, date, focus, onOpen }: {
   type: TuneTypeInfo
   tunes: TuneProgress[]
   date: string
+  /** The focus tunes, by id. */
+  focus: ReadonlySet<number>
   onOpen: (id: number) => void
 }) {
   if (tunes.length === 0) {
@@ -126,6 +132,7 @@ function TypeGroup({ type, tunes, date, onOpen }: {
             <button type="button" className={`tune-row row-button${tune.inRotation ? '' : ' paused'}`}
               onClick={() => onOpen(tune.id)}>
               <span className="tune-name">{tune.name}</span>
+              {focus.has(tune.id) && <span className="tag tag-focus">Focus</span>}
               {tune.behind && <span className="tag tag-gold">Behind</span>}
               <span className="secondary figures tune-figures">
                 {tune.inRotation ? `${tune.plays}, ${sinceLastPlayed(tune.lastPlayed, date)}` : 'Paused'}

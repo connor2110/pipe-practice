@@ -28,6 +28,10 @@ public class SettingsEntity {
     @Column(name = "target_name")
     private String targetName;
 
+    /** Advanced: focus tunes, and later warm-up blocks and tune keys (Connor, 5 Dec 2026). */
+    @Column(nullable = false)
+    private boolean advanced;
+
     /** For JPA. */
     protected SettingsEntity() {
     }
@@ -40,6 +44,14 @@ public class SettingsEntity {
         this.usualMinutes = usualMinutes;
         this.targetDate = targetDate;
         this.targetName = targetName;
+    }
+
+    void setAdvanced(boolean advanced) {
+        this.advanced = advanced;
+    }
+
+    public boolean isAdvanced() {
+        return advanced;
     }
 
     public Settings toEngine() {

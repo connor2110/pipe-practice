@@ -8,10 +8,10 @@ import io.github.connor2110.pipepractice.engine.model.TuneType;
  * @param parts empty for a piobaireachd, and for a tune added before parts were stored
  */
 public record TuneResponse(long id, String name, TuneType type, int lengthSeconds, Integer parts, String notes,
-        boolean inRotation) {
+        boolean inRotation, boolean focus) {
 
     static TuneResponse of(TuneEntity tune) {
         return new TuneResponse(tune.getId(), tune.getName(), tune.getType(), tune.getLengthSeconds(), tune.getParts(),
-                tune.getNotes(), tune.isInRotation());
+                tune.getNotes(), tune.isInRotation(), tune.isFocus());
     }
 }

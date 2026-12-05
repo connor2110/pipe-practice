@@ -19,10 +19,10 @@ const recommendation: Recommendation = {
   notices: [], suggestion: null, longerThanSession: [], dateReport: null, dateReportAsPlanned: null, streaks: { current: 0, longest: 0 },
 }
 const tunes: Tune[] = [
-  { id: 3, name: 'Reel A', type: 'REEL', lengthSeconds: 50, parts: 4, notes: '', inRotation: true },
-  { id: 4, name: 'Reel B', type: 'REEL', lengthSeconds: 55, parts: 4, notes: '', inRotation: true },
-  { id: 5, name: 'Reel C', type: 'REEL', lengthSeconds: 60, parts: 4, notes: '', inRotation: true },
-  { id: 6, name: 'Reel D', type: 'REEL', lengthSeconds: 45, parts: 4, notes: '', inRotation: false },
+  { id: 3, name: 'Reel A', type: 'REEL', lengthSeconds: 50, parts: 4, notes: '', inRotation: true, focus: false },
+  { id: 4, name: 'Reel B', type: 'REEL', lengthSeconds: 55, parts: 4, notes: '', inRotation: true, focus: false },
+  { id: 5, name: 'Reel C', type: 'REEL', lengthSeconds: 60, parts: 4, notes: '', inRotation: true, focus: false },
+  { id: 6, name: 'Reel D', type: 'REEL', lengthSeconds: 45, parts: 4, notes: '', inRotation: false, focus: false },
 ]
 const progress: Progress = {
   streaks: { current: 0, longest: 0 }, nextPlan: null, fixedSets: [],

@@ -14,6 +14,6 @@ final class Tables {
                     fixed_set, format_slot, format, tune, tune_name, unlisted_tune_name, usual_length, piobaireachd_length
                 RESTART IDENTITY CASCADE
                 """);
-        jdbc.update("UPDATE settings SET usual_minutes = 30, target_date = NULL, target_name = NULL");
+        jdbc.update("UPDATE settings SET usual_minutes = 30, target_date = NULL, target_name = NULL, advanced = FALSE");
     }
 }

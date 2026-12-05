@@ -61,6 +61,22 @@ class RecommenderProperties {
         return Arbitraries.of(Format.BUILT_IN);
     }
 
+    /** Whether every night so far played at most one of these tunes. */
+    private static boolean atMostOneANight(PracticeLog log, List<Tune> tunes) {
+        Set<String> ids = tunes.stream().map(Tune::id).collect(Collectors.toSet());
+        return log.sessions().stream().allMatch(night -> night.items().stream()
+                .mapToLong(item -> item.playedTuneIds().stream().filter(ids::contains).count()).sum() <= 1);
+    }
+
+    private static int gap(List<Integer> counts) {
+        return counts.stream().max(Integer::compare).orElseThrow() - counts.stream().min(Integer::compare).orElseThrow();
+    }
+
+    /** A tune's plays as the tune balance weighs them: a focus tune's count half (PLAN.md section 9). */
+    private static int weighed(PracticeLog log, Tune tune, LocalDate date) {
+        return tune.weighedPlays(LogCounts.plays(log, tune.id(), date));
+    }
+
     // If every recommendation is followed, no tune in rotation is more than one play behind
     // another of the same type while no play has yet dropped out of the 4-week window, and never
     // more than three after that (PLAN.md section 9: Connor, 5 Dec 2026, from a survey of 20,000
@@ -68,7 +84,14 @@ class RecommenderProperties {
     // only on nights that play it (Connor, 5 Dec 2026): on a night without it, old plays can still
     // drop out unevenly, and nothing can make up for that until the type is next played. This is
     // about the plays the engine chooses: a fixed set always plays the same tunes and can put them
-    // ahead, so no fixed set is played here.
+    // ahead, so no fixed set is played here. Plays are weighed (PLAN.md section 9, focus tunes): a
+    // focus tune's share is twice the rest's, so the gap is counted in half-plays, an ordinary
+    // tune's play being two and a focus tune's one. One half-play more is allowed: a night can't
+    // always split its plays of a type 2:1. That holds while each night plays at most one tune of
+    // the type. A night that plays several can't give a focus tune its second play until every
+    // other tune of its type has had one (Connor's rules: never the same tune twice in an item
+    // while another is free, and use every tune of a type before repeating one tonight), so its
+    // share is then only as near as those nights allow, and no gap is claimed for its type.
     @Property(tries = 300)
     void followingEveryRecommendationNoTuneFallsBehind(
             @ForAll("freshScenarios") Scenario scenario, @ForAll @IntRange(min = 1, max = 70) int days) {
@@ -76,14 +99,18 @@ class RecommenderProperties {
             boolean playsHaveDroppedOut = !date.isBefore(TODAY.plusDays(PlayHistory.BALANCE_WINDOW_DAYS));
             int allowedGap = playsHaveDroppedOut ? 3 : 1;
             for (TuneType type : typesPlayedTonight(scenario, log)) {
-                List<Integer> plays = scenario.repertoire().inRotation(type).stream()
-                        .map(tune -> LogCounts.plays(log, tune.id(), date))
-                        .toList();
-                if (!plays.isEmpty()) {
-                    assertThat(plays.stream().max(Integer::compare).orElseThrow()
-                            - plays.stream().min(Integer::compare).orElseThrow())
-                            .as("plays of each %s on %s: %s", type.displayName(), date, plays)
+                List<Tune> tunes = scenario.repertoire().inRotation(type);
+                if (tunes.isEmpty()) {
+                    continue;
+                }
+                List<Integer> plays = tunes.stream().map(tune -> LogCounts.plays(log, tune.id(), date)).toList();
+                List<Integer> weighed = tunes.stream().map(tune -> weighed(log, tune, date)).toList();
+                if (tunes.stream().noneMatch(Tune::focus)) {
+                    assertThat(gap(plays)).as("plays of each %s on %s: %s", type.displayName(), date, plays)
                             .isLessThanOrEqualTo(allowedGap);
+                } else if (atMostOneANight(log, tunes)) {
+                    assertThat(gap(weighed)).as("weighed plays of each %s on %s: %s", type.displayName(), date, weighed)
+                            .isLessThanOrEqualTo(allowedGap * Tune.FOCUS_SHARE + 1);
                 }
             }
         });
@@ -121,7 +148,7 @@ class RecommenderProperties {
         Set<TuneType> typesPicked = soloTunes(recommendation.session()).stream().map(Tune::type).collect(Collectors.toSet());
         typesPicked.forEach(type -> {
             List<Tune> tonight = all.stream().filter(tune -> tune.type() == type).toList();
-            Function<Tune, Integer> plays = tune -> LogCounts.plays(scenario.log(), tune.id(), TODAY);
+            Function<Tune, Integer> plays = tune -> weighed(scenario.log(), tune, TODAY);
             List<Tune> inRotation = scenario.repertoire().inRotation(type);
             int fewest = inRotation.stream().map(plays).min(Integer::compare).orElseThrow();
             List<Tune> furthestBehind = inRotation.stream().filter(tune -> plays.apply(tune) == fewest).toList();
@@ -167,7 +194,7 @@ class RecommenderProperties {
     }
 
     // Pairing variety never overrides tune balance: it only chooses among tunes that are equally
-    // behind. Each slot of a combination gets a tune with the fewest plays of its type.
+    // behind. Each slot of a combination gets a tune with the fewest (weighed) plays of its type.
     @Property
     void pairingVarietyNeverOverridesTuneBalance(@ForAll("scenarios") Scenario scenario, @ForAll("formats") Format format) {
         Optional<PracticeItem> item = recommendFormat(scenario, format);
@@ -175,9 +202,9 @@ class RecommenderProperties {
 
         for (Tune chosen : item.get().tunes()) {
             int fewest = scenario.repertoire().inRotation(chosen.type()).stream()
-                    .mapToInt(tune -> LogCounts.plays(scenario.log(), tune.id(), TODAY))
+                    .mapToInt(tune -> weighed(scenario.log(), tune, TODAY))
                     .min().orElseThrow();
-            assertThat(LogCounts.plays(scenario.log(), chosen.id(), TODAY)).isEqualTo(fewest);
+            assertThat(weighed(scenario.log(), chosen, TODAY)).isEqualTo(fewest);
         }
     }
 
@@ -196,10 +223,10 @@ class RecommenderProperties {
             Function<Tune, Integer> pairings = tune -> earlier.stream()
                     .mapToInt(other -> LogCounts.pairings(log, tune.id(), other.id(), TODAY)).sum();
             Tune chosen = tunes.get(slot);
-            int chosenPlays = LogCounts.plays(log, chosen.id(), TODAY);
+            int chosenPlays = weighed(log, chosen, TODAY);
 
             for (Tune alternative : scenario.repertoire().inRotation(chosen.type())) {
-                if (LogCounts.plays(log, alternative.id(), TODAY) == chosenPlays) {
+                if (weighed(log, alternative, TODAY) == chosenPlays) {
                     assertThat(pairings.apply(alternative)).isGreaterThanOrEqualTo(pairings.apply(chosen));
                 }
             }
