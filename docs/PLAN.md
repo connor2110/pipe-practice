@@ -221,7 +221,7 @@ the same way. The drop and add order still count every play short.
 **Engine properties to test** (jqwik property tests, on top of example tests):
 - If every recommendation is followed, no tune in rotation is more than one play behind
   another of the same type while no play has yet dropped out of the 4-week window, and
-  never more than two after that. Lengths don't come into it. A type is checked on the
+  never more than three after that. Lengths don't come into it. A type is checked on the
   nights that play it. This covers the plays the engine chooses: a fixed set always plays
   the same tunes, so it can put them ahead.
 - A play older than 4 weeks never changes which tune is furthest behind, except as the
@@ -414,10 +414,13 @@ confirmed by Connor; the code keeps them easy to change.
   the set itself to stop it being recommended.
 - **An item longer than the whole session is never dropped silently.** The output names
   it in plain words.
-- **Property 1 allows a gap of two once plays drop out of the window.** With a 4-week
-  window, a gap of two can open briefly when old plays drop out (jqwik found one: four
-  reels, three played every third day). The furthest-behind tune is still picked first,
-  so it closes again. Within the first 4 weeks the gap never exceeds one.
+- **Property 1 allows a gap of three once plays drop out of the window** (Connor, 5 Dec
+  2026; it was two). With a 4-week window, old nights drop out unevenly, and one night can
+  only close a gap by so much, so a gap opens briefly. jqwik found gaps of three, and a
+  survey of 20,000 runs of 70 nights found three in about one run in 1,700 and never more,
+  whatever the plan (repeats in a night or not, a type played every night or not). The
+  furthest-behind tune is still picked first, so it closes again. Within the first 4 weeks
+  the gap never exceeds one.
 - **Property 1 checks a type only on the nights that play it** (Connor, 5 Dec 2026). On a
   night without that type, old plays still drop out of the window, unevenly when a tune was
   played twice in one session, and nothing can make up for it until the type is next played.

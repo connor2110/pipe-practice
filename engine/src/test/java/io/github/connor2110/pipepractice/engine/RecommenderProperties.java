@@ -63,7 +63,8 @@ class RecommenderProperties {
 
     // If every recommendation is followed, no tune in rotation is more than one play behind
     // another of the same type while no play has yet dropped out of the 4-week window, and never
-    // more than two after that (PLAN.md section 9). Lengths don't come into it. A type is checked
+    // more than three after that (PLAN.md section 9: Connor, 5 Dec 2026, from a survey of 20,000
+    // runs, where the worst was three, in about one run in 1,700). Lengths don't come into it. A type is checked
     // only on nights that play it (Connor, 5 Dec 2026): on a night without it, old plays can still
     // drop out unevenly, and nothing can make up for that until the type is next played. This is
     // about the plays the engine chooses: a fixed set always plays the same tunes and can put them
@@ -73,7 +74,7 @@ class RecommenderProperties {
             @ForAll("freshScenarios") Scenario scenario, @ForAll @IntRange(min = 1, max = 70) int days) {
         follow(scenario, scenario.settings(), TODAY, days, false, (date, log) -> {
             boolean playsHaveDroppedOut = !date.isBefore(TODAY.plusDays(PlayHistory.BALANCE_WINDOW_DAYS));
-            int allowedGap = playsHaveDroppedOut ? 2 : 1;
+            int allowedGap = playsHaveDroppedOut ? 3 : 1;
             for (TuneType type : typesPlayedTonight(scenario, log)) {
                 List<Integer> plays = scenario.repertoire().inRotation(type).stream()
                         .map(tune -> LogCounts.plays(log, tune.id(), date))
