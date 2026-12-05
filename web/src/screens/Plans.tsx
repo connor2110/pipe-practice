@@ -4,6 +4,7 @@ import {
   api, ApiError, type FixedSet, type Format, type PlanBlock, type SessionPlan, type TuneType, type TuneTypeInfo,
 } from '../api'
 import { capitalised, minutesAndSeconds, pluralOf, typeChip } from '../format'
+import { Sheet } from '../Sheet'
 import { useLoad } from '../useLoad'
 
 /** What the editor needs to describe blocks and their rough lengths. */
@@ -19,7 +20,11 @@ interface Catalogue {
  * order, each with how many; "Add block" adds one, and the footer sets the plan's rough total
  * against the usual session length.
  */
-export function Plans({ date }: { date: string }) {
+export function Plans({ date, buildOwn = false }: {
+  date: string
+  /** From the first run's "Build my own": a new, empty plan, with "Add a block" open. */
+  buildOwn?: boolean
+}) {
   const [version, setVersion] = useState(0)
   const loaded = useLoad(() => Promise.all([api.plans(), api.progress(date), api.tuneTypes(), api.formats(),
     api.fixedSets(), api.settings()]), `${date}-${version}`)
@@ -82,21 +87,23 @@ export function Plans({ date }: { date: string }) {
         <p className="secondary">A plan is the shape of a session: a few 3/4 marches, then MSRs, then a piobaireachd.</p>
       )}
       <PlanEditor key={plan?.id ?? 'new'} plan={plan} catalogue={catalogue} suggestedName={nextPlanName(plans.map((p) => p.name))}
-        onSaved={saved} />
+        onSaved={saved} startAdding={buildOwn && plan === null} />
     </main>
   )
 }
 
-function PlanEditor({ plan, catalogue, suggestedName, onSaved }: {
+function PlanEditor({ plan, catalogue, suggestedName, onSaved, startAdding = false }: {
   plan: SessionPlan | null
   catalogue: Catalogue
   suggestedName: string
   onSaved: (id?: number) => void
+  /** Whether "Add a block" is open from the start (a new plan from "Build my own"). */
+  startAdding?: boolean
 }) {
   const [name, setName] = useState(plan?.name ?? suggestedName)
   const [blocks, setBlocks] = useState<PlanBlock[]>(plan?.blocks ?? [])
   const [moving, setMoving] = useState<number | null>(null)
-  const [adding, setAdding] = useState(false)
+  const [adding, setAdding] = useState(startAdding)
   const [problem, setProblem] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
   const changed = plan === null || name !== plan.name || JSON.stringify(blocks) !== JSON.stringify(plan.blocks)
@@ -182,13 +189,12 @@ function PlanEditor({ plan, catalogue, suggestedName, onSaved }: {
         })}
       </ol>
 
-      {adding ? (
+      <button type="button" className="chip add-block" onClick={() => setAdding(true)}>Add block</button>
+      {adding && (
         <AddBlock catalogue={catalogue} onAdd={(block) => {
           setBlocks([...blocks, block])
           setAdding(false)
         }} onCancel={() => setAdding(false)} />
-      ) : (
-        <button type="button" className="chip add-block" onClick={() => setAdding(true)}>Add block</button>
       )}
 
       <p className="secondary figures">
@@ -266,77 +272,65 @@ function RotationOrder({ plans, order, onChange, onCancel, onSaved }: {
   )
 }
 
-type AddKind = 'FORMAT' | 'TYPE' | 'ANY_FIXED_SET' | 'FIXED_SET'
 
 /** Choosing a block to add: a format, a number of tunes of a type, any fixed set, or one set. */
+/**
+ * Add a block to a plan (DESIGN.md): a sheet in three groups, sets the app puts together (the
+ * formats), tunes of one type (with how many make one item), and fixed sets (any, or a named
+ * one). Tapping one adds it at the end; the plan screen then sets where it goes and how many.
+ */
 function AddBlock({ catalogue, onAdd, onCancel }: {
   catalogue: Catalogue
   onAdd: (block: PlanBlock) => void
   onCancel: () => void
 }) {
-  const [kind, setKind] = useState<AddKind>('FORMAT')
-  const [format, setFormat] = useState(catalogue.formats[0]?.id ?? 'msr')
-  const [type, setType] = useState<TuneType>(catalogue.types[0]?.type ?? 'MARCH_2_4')
   const [size, setSize] = useState(1)
-  const [setId, setSetId] = useState<number | null>(catalogue.fixedSets[0]?.id ?? null)
   const empty = { format: null, type: null, size: null, fixedSetId: null, count: 1 }
-
-  function add() {
-    if (kind === 'FORMAT') onAdd({ ...empty, kind, format })
-    else if (kind === 'TYPE') onAdd({ ...empty, kind, type, size })
-    else if (kind === 'ANY_FIXED_SET') onAdd({ ...empty, kind })
-    else if (setId !== null) onAdd({ ...empty, kind, fixedSetId: setId })
-  }
-
-  const kinds: [AddKind, string][] = [['FORMAT', 'A format'], ['TYPE', 'Tunes of one type'],
-    ['ANY_FIXED_SET', 'Any fixed set'], ...(catalogue.fixedSets.length > 0 ? [['FIXED_SET', 'One fixed set'] as [AddKind, string]] : [])]
+  const row = (key: string, words: string, block: PlanBlock, detail?: string) => (
+    <li key={key}>
+      <button type="button" className="tune-row row-button" onClick={() => onAdd(block)}>
+        <span className="block-text">
+          <span className="tune-name">{words}</span>
+          {detail && <span className="secondary block-detail">{detail}</span>}
+        </span>
+      </button>
+    </li>
+  )
   return (
-    <section className="choice" aria-label="Add a block">
-      <div className="chips" role="group" aria-label="Kind of block">
-        {kinds.map(([value, words]) => (
-          <button key={value} type="button" className="chip" aria-pressed={kind === value} onClick={() => setKind(value)}>{words}</button>
-        ))}
-      </div>
-      {kind === 'FORMAT' && (
-        <div className="chips" role="group" aria-label="Format">
-          {catalogue.formats.map((f) => (
-            <button key={f.id} type="button" className="chip" aria-pressed={format === f.id} onClick={() => setFormat(f.id)}>{f.name}</button>
-          ))}
+    <Sheet title="Add a block" onClose={onCancel}>
+      <section aria-label="Sets the app puts together">
+        <h3 className="block-label group-heading">Sets the app puts together</h3>
+        <ul className="hairline-list">
+          {catalogue.formats.map((f) => row(`format-${f.id}`, f.name, { ...empty, kind: 'FORMAT', format: f.id }))}
+        </ul>
+      </section>
+      <section aria-label="Tunes of one type">
+        <h3 className="block-label group-heading">Tunes of one type</h3>
+        <div className="stepper-row">
+          <span id="set-size">Tunes in each</span>
+          <span className="stepper" role="group" aria-labelledby="set-size">
+            <button type="button" className="chip" aria-label="One tune fewer" disabled={size <= 1} onClick={() => setSize(size - 1)}>
+              <Minus size={18} aria-hidden="true" />
+            </button>
+            <span className="figures stepper-value">{size}</span>
+            <button type="button" className="chip" aria-label="One tune more" disabled={size >= 20} onClick={() => setSize(size + 1)}>
+              <Plus size={18} aria-hidden="true" />
+            </button>
+          </span>
         </div>
-      )}
-      {kind === 'TYPE' && (
-        <>
-          <div className="chips" role="group" aria-label="Tune type">
-            {catalogue.types.map((t) => (
-              <button key={t.type} type="button" className="chip" aria-pressed={type === t.type} onClick={() => setType(t.type)}>{typeChip(t)}</button>
-            ))}
-          </div>
-          <div className="stepper-row">
-            <span id="set-size">Tunes in the set</span>
-            <span className="stepper" role="group" aria-labelledby="set-size">
-              <button type="button" className="chip" aria-label="One tune fewer" disabled={size <= 1} onClick={() => setSize(size - 1)}>
-                <Minus size={18} aria-hidden="true" />
-              </button>
-              <span className="figures stepper-value">{size}</span>
-              <button type="button" className="chip" aria-label="One tune more" disabled={size >= 20} onClick={() => setSize(size + 1)}>
-                <Plus size={18} aria-hidden="true" />
-              </button>
-            </span>
-          </div>
-        </>
-      )}
-      {kind === 'FIXED_SET' && (
-        <div className="chips" role="group" aria-label="Fixed set">
-          {catalogue.fixedSets.map((s) => (
-            <button key={s.id} type="button" className="chip" aria-pressed={setId === s.id} onClick={() => setSetId(s.id)}>{s.name}</button>
-          ))}
-        </div>
-      )}
-      <div className="outlined-pair">
-        <button type="button" className="chip" onClick={add}>Add</button>
-        <button type="button" className="chip" onClick={onCancel}>Cancel</button>
-      </div>
-    </section>
+        <ul className="hairline-list">
+          {catalogue.types.map((t) => row(`type-${t.type}`, typeChip(t), { ...empty, kind: 'TYPE', type: t.type, size }))}
+        </ul>
+      </section>
+      <section aria-label="Fixed sets">
+        <h3 className="block-label group-heading">Fixed sets</h3>
+        <ul className="hairline-list">
+          {row('any-set', 'Any fixed set', { ...empty, kind: 'ANY_FIXED_SET' }, 'The set most behind, each time')}
+          {catalogue.fixedSets.map((set) => row(`set-${set.id}`, set.name, { ...empty, kind: 'FIXED_SET', fixedSetId: set.id }))}
+        </ul>
+      </section>
+      <button type="button" className="chip wide-chip" onClick={onCancel}>Cancel</button>
+    </Sheet>
   )
 }
 
