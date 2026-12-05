@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, type Item } from '../api'
+import { api, newStartKey, startSession, type Item } from '../api'
 import { useOnline } from '../useOnline'
 
 /** Which tunes of tonight's items are played: one row per item, one flag per tune. */
@@ -21,6 +21,8 @@ export interface Resume {
   unsent: Tick[]
   /** Whether a change of items hadn't reached the log yet: sent again straight away. */
   itemsUnsent?: boolean
+  /** The key the session is started with, so a start repeated after a reload finds it. */
+  startKey?: string
 }
 
 export interface SessionLog {
@@ -29,6 +31,8 @@ export interface SessionLog {
   played: Played
   /** Tonight's session in the log, once it's there. */
   sessionId: number | null
+  /** The key tonight's session is started with, kept with it on the phone. */
+  startKey: string
   /** Ticks shown on screen that the log doesn't have yet, in the order they were made. */
   unsent: Tick[]
   /** Whether a change of items (a swap, an added item) hasn't reached the log yet. */
@@ -77,6 +81,8 @@ export function useSessionLog(date: string, planId: number, lengthSeconds: numbe
   const [loggedId, setLoggedId] = useState<number | null>(resume?.sessionId ?? null)
   const [started, setStarted] = useState(resume !== undefined)
   const sessionId = useRef<number | null>(resume?.sessionId ?? null)
+  // One key for tonight's start, however many times it's tried (docs/PLAN.md, release 2).
+  const [startKey] = useState(() => resume?.startKey ?? newStartKey())
   const queue = useRef<Promise<void>>(Promise.resolve())
   // What the log should hold, for writes queued before a render catches up.
   const current = useRef({ items: initial, played: startPlayed })
@@ -118,12 +124,12 @@ export function useSessionLog(date: string, planId: number, lengthSeconds: numbe
   async function ensureStarted(): Promise<number> {
     if (sessionId.current === null) {
       const now = current.current
-      const session = await api.startSession({
+      const session = await startSession({
         date,
         lengthMinutes: Math.round(lengthSeconds / 60),
         sessionPlanId: planId,
         items: asLogged(now.items, now.played),
-      })
+      }, startKey)
       sessionId.current = session.id
       setLoggedId(session.id)
       // The ticks still go one by one after it; repeating what the start carried is harmless.
@@ -180,6 +186,7 @@ export function useSessionLog(date: string, planId: number, lengthSeconds: numbe
     items,
     played,
     sessionId: loggedId,
+    startKey,
     unsent: waiting,
     itemsUnsent: itemsWaiting,
     // Offline isn't an error: the ticks are kept and go when the phone is back (DESIGN.md).

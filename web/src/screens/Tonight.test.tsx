@@ -60,7 +60,11 @@ beforeEach(() => {
       failingStarts--
       return Response.json({ detail: 'The server is busy' }, { status: 503 })
     }
-    if (path === '/api/sessions') return Response.json({ id: 42, date: '2026-12-05', items: [] }, { status: 201 })
+    if (path === '/api/sessions') {
+      // The log echoes what it was given, as the API does.
+      const body = JSON.parse(String(init?.body)) as { date: string; items: unknown[] }
+      return Response.json({ id: 42, date: body.date, items: body.items }, { status: 201 })
+    }
     if (path.startsWith('/api/sessions/42/') && failingTicks) {
       return Response.json({ detail: 'The server is busy' }, { status: 503 })
     }
@@ -492,4 +496,56 @@ test("an earlier night is sent once, even if the connection returns while it's b
 
   await waitFor(() => expect(localStorage.getItem('birl.unsent')).toBeNull())
   expect(writes()).toEqual(['POST /api/sessions'])
+})
+
+/** The Idempotency-Key of each start the app sent. */
+function startKeys(): (string | undefined)[] {
+  return (fetch as unknown as { mock: { calls: [string, RequestInit | undefined][] } }).mock.calls
+    .filter(([path, init]) => path === '/api/sessions' && init?.method === 'POST')
+    .map(([, init]) => (init?.headers as Record<string, string> | undefined)?.['Idempotency-Key'])
+}
+
+test('every try at starting tonight, even after a reload, sends the same key', async () => {
+  failingStarts = 2
+  const first = render(<App date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Strathspey A: not played' }))
+  await waitFor(() => expect(writes()).toHaveLength(1))
+  first.unmount()
+
+  render(<App date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Reel A: not played' }))
+  await waitFor(() => expect(stored()).toMatchObject({ sessionId: 42 }))
+  const keys = startKeys()
+  expect(keys.length).toBeGreaterThanOrEqual(3)
+  expect(new Set(keys).size).toBe(1)
+  expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/)
+})
+
+test('if a start reached the log but its answer was lost, what was ticked since is sent with the items', async () => {
+  // The first start lands, but the answer never comes back; the repeat gets the session as logged then.
+  const realFetch = fetch as (path: string, init?: RequestInit) => Promise<Response>
+  let logged: unknown = null
+  vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
+    if (path === '/api/sessions' && init?.method === 'POST') {
+      calls.push(`POST ${path}`)
+      if (logged === null) {
+        logged = (JSON.parse(String(init.body)) as { items: unknown }).items
+        return Response.json({ detail: 'Gateway timeout' }, { status: 504 })
+      }
+      return Response.json({ id: 42, date: '2026-12-05', items: logged })
+    }
+    return realFetch(path, init)
+  }))
+  render(<App date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Strathspey A: not played' }))
+  await waitFor(() => expect(writes()).toEqual(['POST /api/sessions']))
+  await userEvent.click(screen.getByRole('button', { name: 'Reel A: not played' }))
+
+  await waitFor(() => expect(writes()).toEqual([
+    'POST /api/sessions',
+    'POST /api/sessions',
+    'PUT /api/sessions/42/items',
+    'PATCH /api/sessions/42/items/0/tunes/1 {"played":true}',
+    'PATCH /api/sessions/42/items/0/tunes/2 {"played":true}',
+  ]))
 })

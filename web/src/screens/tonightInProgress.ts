@@ -1,4 +1,4 @@
-import { api, type Recommendation } from '../api'
+import { api, newStartKey, startSession, type Recommendation } from '../api'
 import type { Played, Tick } from './useSessionLog'
 
 /**
@@ -14,6 +14,8 @@ export interface InProgress {
   recommendation: Recommendation
   /** Null until the session has reached the log (it was started offline, say). */
   sessionId: number | null
+  /** The key the session is started with, so a repeated start can't log it twice. */
+  startKey?: string
   played: Played
   unsent: Tick[]
   /** Whether a change of items (a swap, an added item) hadn't reached the log yet. */
@@ -123,12 +125,12 @@ async function sendEach(today: string): Promise<InProgress[]> {
     }))
     try {
       if (session.sessionId === null) {
-        await api.startSession({
+        await startSession({
           date: session.date,
           lengthMinutes: Math.round(session.recommendation.lengthSeconds / 60),
           sessionPlanId: session.recommendation.plan.id,
           items,
-        })
+        }, session.startKey ?? newStartKey())
       } else {
         await api.replaceSessionItems(session.sessionId, items)
       }

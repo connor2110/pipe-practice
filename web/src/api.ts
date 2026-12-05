@@ -242,8 +242,14 @@ export const api = {
   deleteTune: (id: number) => call<null>(`/tunes/${id}`, { method: 'DELETE' }),
   tuneNames: (search: string) => call<TuneNameSuggestion[]>(`/tune-names?search=${encodeURIComponent(search)}&limit=8`),
   sessionsOn: (date: string) => call<LoggedSession[]>(`/sessions?from=${date}&to=${date}`),
-  startSession: (session: Omit<LoggedSession, 'id'>) =>
-    call<LoggedSession>('/sessions', { method: 'POST', body: JSON.stringify(session) }),
+  /**
+   * Starts a session in the log. The key makes a repeat of the same start (a retry after the
+   * connection dropped before the answer came) get the session already started, not a second.
+   */
+  startSession: (session: Omit<LoggedSession, 'id'>, key?: string) =>
+    call<LoggedSession>('/sessions', {
+      method: 'POST', body: JSON.stringify(session), headers: key === undefined ? {} : { 'Idempotency-Key': key },
+    }),
   replaceSessionItems: (sessionId: number, items: PlayedItem[]) =>
     call<LoggedSession>(`/sessions/${sessionId}/items`, { method: 'PUT', body: JSON.stringify(items) }),
   fill: (date: string, items: Item[], kind: FillKind) =>
@@ -251,4 +257,28 @@ export const api = {
   markPlayed: (sessionId: number, item: number, tune: number, played: boolean) =>
     call<LoggedSession>(`/sessions/${sessionId}/items/${item}/tunes/${tune}`,
       { method: 'PATCH', body: JSON.stringify({ played }) }),
+}
+
+/** Whether two sessions' items hold the same tunes, played the same. */
+function sameItems(a: PlayedItem[], b: PlayedItem[]): boolean {
+  return a.length === b.length && a.every((item, i) => {
+    const other = b[i]
+    return other !== undefined && item.fixedSetId === other.fixedSetId && item.tunes.length === other.tunes.length
+      && item.tunes.every((tune, t) => tune.tuneId === other.tunes[t]?.tuneId && tune.played === other.tunes[t]?.played)
+  })
+}
+
+/**
+ * Starts a session in the log with the app's key for it. If the start had already reached the log
+ * (only its answer was lost), the log has the session as it was then: anything ticked since is
+ * sent with the items, so the log ends up with the session as the phone has it now.
+ */
+export async function startSession(session: Omit<LoggedSession, 'id'>, key: string): Promise<LoggedSession> {
+  const logged = await api.startSession(session, key)
+  return sameItems(logged.items, session.items) ? logged : api.replaceSessionItems(logged.id, session.items)
+}
+
+/** A new key for starting a session. */
+export function newStartKey(): string {
+  return crypto.randomUUID()
 }

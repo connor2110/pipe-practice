@@ -24,6 +24,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -77,12 +78,29 @@ class SessionController {
         this.fixedSets = fixedSets;
     }
 
-    /** Starts a session in the log. */
+    /** The longest {@code Idempotency-Key} kept: the app sends a UUID. */
+    static final int MAX_KEY_LENGTH = 64;
+
+    /**
+     * Starts a session in the log. With an {@code Idempotency-Key}, a repeat of the same start
+     * (the app retrying after its connection dropped before the answer came) gets the session
+     * already started, {@code 200} rather than {@code 201}, instead of logging a second one.
+     */
     @PostMapping
     @Transactional
-    ResponseEntity<SessionBody> start(@Valid @RequestBody SessionRequest request) {
+    ResponseEntity<SessionBody> start(@Valid @RequestBody SessionRequest request,
+            @RequestHeader(name = "Idempotency-Key", required = false) String key) {
+        if (key != null && (key.isBlank() || key.length() > MAX_KEY_LENGTH)) {
+            throw new IllegalArgumentException("An Idempotency-Key is 1 to " + MAX_KEY_LENGTH + " characters");
+        }
+        if (key != null) {
+            var already = sessions.findByStartKey(key);
+            if (already.isPresent()) {
+                return ResponseEntity.ok(SessionBody.of(already.get()));
+            }
+        }
         PracticeSessionEntity session = new PracticeSessionEntity(request.date(), request.lengthMinutes(),
-                request.sessionPlanId());
+                request.sessionPlanId(), key);
         session.replaceItems(items(request.items(), Set.of(), Set.of()));
         PracticeSessionEntity saved = sessions.save(session);
         return ResponseEntity.created(URI.create("/sessions/" + saved.getId())).body(SessionBody.of(saved));

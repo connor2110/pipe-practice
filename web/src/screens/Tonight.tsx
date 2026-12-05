@@ -74,7 +74,7 @@ export function Tonight({ date, onFocus }: { date: string; onFocus: (focused: bo
   return <Answers key={key} date={date} recommendation={tonight.value} onMinutes={setMinutes} onFocus={onFocus}
     context={{ progress, lastPlayed: lastPlayed(progress), leftUnsavedSince: left[0]?.unsavedSince ?? null, anyLeft }}
     resume={resumed ? { sessionId: resumed.sessionId, played: resumed.played, unsent: resumed.unsent ?? [],
-      itemsUnsent: resumed.itemsUnsent ?? false } : undefined} />
+      itemsUnsent: resumed.itemsUnsent ?? false, startKey: resumed.startKey } : undefined} />
 }
 
 /** What Tonight knows besides the recommendation: for "Last played", and why a tune repeats. */
@@ -224,13 +224,14 @@ function TonightSession({ date, recommendation, items: planned, dropped, choices
         date,
         recommendation: { ...recommendation, items, suggestion: null, dateReport: null },
         sessionId: log.sessionId,
+        startKey: log.startKey,
         played: log.played,
         unsent: log.unsent,
         itemsUnsent: log.itemsUnsent,
         unsavedSince: log.pending ? since ?? new Date().toISOString() : null,
       })
     }
-  }, [date, recommendation, items, log.started, log.sessionId, log.played, log.unsent, log.itemsUnsent, log.pending])
+  }, [date, recommendation, items, log.started, log.sessionId, log.startKey, log.played, log.unsent, log.itemsUnsent, log.pending])
   const [mode, setMode] = useState<Mode>('overview')
   const [current, setCurrent] = useState(0)
   const [choosingLength, setChoosingLength] = useState(false)
