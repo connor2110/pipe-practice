@@ -1,0 +1,16 @@
+# The database for running the API locally: docker compose up -d
+# The password comes from .env (copy .env.example), which git ignores.
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: pipe_practice
+      POSTGRES_USER: pipe_practice
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql
+
+volumes:
+  db-data:
