@@ -332,6 +332,10 @@ Document it with OpenAPI.
      added. Once there are accounts (release 3) this is other people's data: keep only the
      name, the type and a count, never who typed it, group spellings of the same tune
      before anyone reviews them, and say so in the privacy notice.
+     Started on 5 Dec 2026: each name and type added (or a tune renamed or retyped) that
+     the catalogue doesn't have is counted, however it's cased or spaced, and
+     `GET /tune-names/unlisted` lists them most added first. Grouping different spellings
+     of one tune, and a screen to review them, come later.
    - **Focus tunes:** flag tunes being polished so they come up more often than the
      rest of their type, e.g. double the share.
    - **Warm-up and technique:** a timed block in a session plan ("Warm-up, 5 minutes")
