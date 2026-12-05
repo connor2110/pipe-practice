@@ -4,7 +4,7 @@
 # The app is then on http://localhost:3000, and the API on http://localhost:8080 (its docs at /docs).
 services:
   db:
-    image: postgres:18
+    image: postgres:19
     environment:
       POSTGRES_DB: pipe_practice
       POSTGRES_USER: pipe_practice
