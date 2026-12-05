@@ -300,6 +300,17 @@
   margin: 10px 0;
 }
 
+/* Blocks one after another share a hairline, rather than drawing two. */
+.choice + .choice {
+  border-top: none;
+  margin-top: 0;
+  padding-top: 4px;
+}
+
+.choice.offline + .choice {
+  margin-top: 12px;
+}
+
 .choice .link-button {
   display: block;
   margin: 8px auto 0;
