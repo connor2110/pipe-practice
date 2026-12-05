@@ -52,6 +52,19 @@ Or run only the database in Docker (`docker compose up -d db`) and the API from 
 The OpenAPI docs are at http://localhost:8080/docs. The database tests use Testcontainers, so they
 need Docker; without it they are skipped.
 
+## The web app (in progress)
+
+`web/` is the app the piper uses: React and TypeScript on Vite, following
+[`docs/DESIGN.md`](docs/DESIGN.md). It follows the phone's light or dark setting. So far it shows
+Tonight's running order, the repertoire, the session plans and progress; logging comes next.
+
+```
+cd web
+npm ci
+npm run dev        # http://localhost:5173, with the API on :8080 behind /api
+npm test
+```
+
 ## Build and test
 
 Needs a JDK 21 or later to run Gradle; the build itself uses Java 25 and downloads it if needed.

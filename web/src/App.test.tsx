@@ -1,0 +1,106 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { vi } from 'vitest'
+import { App } from './App'
+import type { Progress, Recommendation, TuneTypeInfo } from './api'
+
+// Made-up answers from the API.
+const recommendation: Recommendation = {
+  plan: { id: 1, name: 'Plan A' },
+  lengthSeconds: 1800,
+  totalSeconds: 645,
+  items: [
+    {
+      kind: 'FORMAT', format: 'msr', type: null, fixedSetId: null, name: 'MSR', lengthSeconds: 225,
+      tunes: [
+        { id: 1, name: '2/4 March A', type: 'MARCH_2_4', lengthSeconds: 110 },
+        { id: 3, name: 'Strathspey A', type: 'STRATHSPEY', lengthSeconds: 65 },
+        { id: 5, name: 'Reel A', type: 'REEL', lengthSeconds: 50 },
+      ],
+    },
+    {
+      kind: 'TYPE', format: null, type: 'PIOBAIREACHD', fixedSetId: null, name: 'piobaireachd', lengthSeconds: 420,
+      tunes: [{ id: 7, name: 'Piobaireachd A', type: 'PIOBAIREACHD', lengthSeconds: 420 }],
+    },
+  ],
+  notices: ['No jigs in rotation, so the Hornpipe & Jig was left out.'],
+  suggestion: null,
+  longerThanSession: [],
+  dateReport: null,
+  streaks: { current: 3, longest: 5 },
+}
+
+const progress: Progress = {
+  streaks: { current: 3, longest: 5 },
+  nextPlan: { id: 2, name: 'Plan B' },
+  tunes: [
+    { id: 5, name: 'Reel A', type: 'REEL', inRotation: true, plays: 4, lastPlayed: '2026-12-03', behind: false },
+    { id: 6, name: 'Reel B', type: 'REEL', inRotation: true, plays: 2, lastPlayed: '2026-11-30', behind: true },
+    { id: 8, name: 'Reel C', type: 'REEL', inRotation: false, plays: 0, lastPlayed: null, behind: false },
+  ],
+  fixedSets: [],
+}
+
+const tuneTypes: TuneTypeInfo[] = [{ type: 'REEL', name: 'reel', defaultLengthSeconds: 50 }]
+
+function answer(path: string): unknown {
+  if (path.startsWith('/api/sessions/recommend')) return recommendation
+  if (path.startsWith('/api/progress')) return progress
+  if (path.startsWith('/api/tune-types')) return tuneTypes
+  throw new Error(`Unexpected call to ${path}`)
+}
+
+beforeEach(() => {
+  vi.stubGlobal('fetch', vi.fn(async (path: string) => new Response(JSON.stringify(answer(path)), { status: 200 })))
+})
+
+test('Tonight shows the date, the streak and the running order', async () => {
+  render(<App date="2026-12-05" />)
+
+  expect(await screen.findByRole('heading', { name: 'Tonight' })).toBeInTheDocument()
+  expect(screen.getByText('Saturday 5 December')).toBeInTheDocument()
+  expect(screen.getByText('3 nights in a row')).toBeInTheDocument()
+  expect(screen.getByText('Reel A')).toBeInTheDocument()
+  expect(screen.getByText('Up next')).toBeInTheDocument()
+  expect(screen.getByText('10:45 of 30:00 planned')).toBeInTheDocument()
+  expect(screen.getByText('No jigs in rotation, so the Hornpipe & Jig was left out.')).toBeInTheDocument()
+})
+
+test('Tonight asks for today in the piper\'s own date', async () => {
+  render(<App date="2026-12-05" />)
+  await screen.findByRole('heading', { name: 'Tonight' })
+
+  const init = vi.mocked(fetch).mock.calls[0]?.[1]
+  expect(JSON.parse(String(init?.body))).toEqual({ date: '2026-12-05' })
+})
+
+test('Repertoire marks a tune behind in words as well as gold, and a paused one as paused', async () => {
+  render(<App date="2026-12-05" />)
+  await userEvent.click(screen.getByRole('button', { name: 'Repertoire' }))
+
+  const reels = await screen.findByRole('region', { name: 'reel' })
+  const rows = within(reels).getAllByRole('listitem')
+  expect(rows[0]).toHaveTextContent('Reel A4, 2 days ago')
+  expect(rows[1]).toHaveTextContent('Behind')
+  expect(rows[2]).toHaveTextContent('Paused')
+  expect(screen.getByRole('button', { name: 'Repertoire' })).toHaveAttribute('aria-current', 'page')
+})
+
+test('Progress shows the streak and a bar per tune in rotation', async () => {
+  render(<App date="2026-12-05" />)
+  await userEvent.click(screen.getByRole('button', { name: 'Progress' }))
+
+  expect(await screen.findByText('nights in a row')).toBeInTheDocument()
+  expect(screen.getByText('longest run')).toBeInTheDocument()
+  const reels = screen.getByRole('region', { name: 'reel' })
+  expect(within(reels).getAllByRole('listitem')).toHaveLength(2)
+})
+
+test('A refusal from the API is shown in plain words', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () =>
+    new Response(JSON.stringify({ detail: 'A request needs at least one session plan' }), { status: 400 })))
+
+  render(<App date="2026-12-05" />)
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('A request needs at least one session plan')
+})

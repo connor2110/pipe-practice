@@ -1,0 +1,38 @@
+import { useState } from 'react'
+import { ChartBar, List, Moon, Music } from 'lucide-react'
+import { today } from './format'
+import { Plans } from './screens/Plans'
+import { Progress } from './screens/Progress'
+import { Repertoire } from './screens/Repertoire'
+import { Tonight } from './screens/Tonight'
+
+const TABS = [
+  { name: 'Tonight', Icon: Moon },
+  { name: 'Repertoire', Icon: Music },
+  { name: 'Plans', Icon: List },
+  { name: 'Progress', Icon: ChartBar },
+] as const
+
+type TabName = (typeof TABS)[number]['name']
+
+/** The four tabs along the bottom, each a line icon above its word. */
+export function App({ date = today() }: { date?: string }) {
+  const [tab, setTab] = useState<TabName>('Tonight')
+  return (
+    <>
+      {tab === 'Tonight' && <Tonight date={date} />}
+      {tab === 'Repertoire' && <Repertoire date={date} />}
+      {tab === 'Plans' && <Plans date={date} />}
+      {tab === 'Progress' && <Progress date={date} />}
+      <nav className="tabs" aria-label="Screens">
+        {TABS.map(({ name, Icon }) => (
+          <button key={name} type="button" className="tab" aria-current={tab === name ? 'page' : undefined}
+            onClick={() => setTab(name)}>
+            <Icon size={24} strokeWidth={1.75} aria-hidden="true" />
+            {name}
+          </button>
+        ))}
+      </nav>
+    </>
+  )
+}
