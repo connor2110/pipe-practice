@@ -85,7 +85,7 @@ test('a new piper adds tunes, picks a plan and a length, and gets tonight\'s ses
   expect(screen.getByRole('button', { name: 'Tonight' })).toHaveAttribute('aria-current', 'page')
 })
 
-test('"Build my own" goes to the Plans screen', async () => {
+test('"Build my own" goes to the Plans screen, with an empty plan and "Add a block" open', async () => {
   render(<App date="2026-12-05" />)
 
   await screen.findByRole('heading', { name: 'Add your tunes' })
@@ -95,4 +95,6 @@ test('"Build my own" goes to the Plans screen', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Next' }))
 
   expect(await screen.findByRole('button', { name: 'Plans' })).toHaveAttribute('aria-current', 'page')
+  // It starts from an empty plan, with "Add a block" open.
+  expect(await screen.findByRole('dialog', { name: 'Add a block' })).toBeInTheDocument()
 })
