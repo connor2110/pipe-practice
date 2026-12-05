@@ -304,10 +304,11 @@ function TonightSession({ date, recommendation, items: planned, dropped, choices
       ))}
 
       <ol className="running-order hairline-list">
+        {/* Only the plan's items can be dropped: an added item or a date's extra the piper chose. */}
         {items.map((item, index) => (
           <ItemBlock key={index} item={item} index={index} log={log} upNext={index === upNext && !dropped.has(index)}
             dropped={dropped.has(index)} repeats={repeatNotes(items, index, context.progress)}
-            onToggleDrop={onToggleDrop && (() => onToggleDrop(index))} />
+            onToggleDrop={onToggleDrop && index < recommendation.items.length ? () => onToggleDrop(index) : undefined} />
         ))}
       </ol>
 

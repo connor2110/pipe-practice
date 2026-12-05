@@ -73,6 +73,7 @@ export function ShorterNight({ recommendation, dropped, choosing, onDrop, onKeep
         <p>
           Tap Drop on the items to leave out tonight: that makes it {minutesAndSeconds(kept)} of{' '}
           {minutesAndSeconds(recommendation.lengthSeconds)}.
+          {stays.length === 0 && ' Keep at least one item to play.'}
         </p>
       ) : (
         <p>
@@ -80,7 +81,8 @@ export function ShorterNight({ recommendation, dropped, choosing, onDrop, onKeep
           {minutesAndSeconds(recommendation.lengthSeconds)}.{stays.length > 0 && ` ${listNames(stays)} stay.`}
         </p>
       )}
-      <button type="button" className="primary-button" disabled={choosing && names.length === 0} onClick={onDrop}>
+      <button type="button" className="primary-button" disabled={choosing && (names.length === 0 || stays.length === 0)}
+        onClick={onDrop}>
         {choosing ? (names.length === 0 ? 'Drop these' : `Drop ${those}`) : `Drop ${those}`}
       </button>
       {!choosing && <button type="button" className="link-button" onClick={onChoose}>Drop something else</button>}
