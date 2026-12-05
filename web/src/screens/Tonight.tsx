@@ -204,25 +204,31 @@ function Answers({ date, recommendation, onMinutes, onFocus, context, resume }: 
 
 type Mode = 'overview' | 'playing' | 'swap' | 'done'
 
-/** A swap made before the session starts: the tune swapped out (by id) and the one in its place. */
+/**
+ * A swap made before the session starts: the tune swapped out, by id and which copy of it (a tune
+ * can be tonight twice: 0 for the first outside a fixed set), and the one in its place.
+ */
 interface Swapped {
   out: number
+  copy: number
   picked: ItemTune
 }
 
+/** Where tonight's copies of a tune are, outside fixed sets, from the top: [item, tune] each. */
+function copiesOf(items: Item[], id: number): [number, number][] {
+  return items.flatMap((item, i) => (item.kind === 'FIXED_SET' ? []
+    : item.tunes.flatMap((tune, t): [number, number][] => (tune.id === id ? [[i, t]] : []))))
+}
+
 /**
- * Tonight's items with the swaps made before the start applied, in order. Each finds the tune it
- * swapped out wherever it now is (outside a fixed set); one whose tune has gone, with an item
- * dropped, is left out.
+ * Tonight's items with the swaps made before the start applied, in order. Each finds the copy of
+ * the tune it swapped out wherever it now is; one whose copy has gone, with an item dropped, is
+ * left out.
  */
 function withSwaps(items: Item[], swaps: Swapped[]): Item[] {
   return swaps.reduce((current, swap) => {
-    for (const [i, item] of current.entries()) {
-      if (item.kind === 'FIXED_SET') continue
-      const t = item.tunes.findIndex((tune) => tune.id === swap.out)
-      if (t >= 0) return swapTune(current, blankPlayed(current), i, t, swap.picked).items
-    }
-    return current
+    const place = copiesOf(current, swap.out)[swap.copy]
+    return place === undefined ? current : swapTune(current, blankPlayed(current), place[0], place[1], swap.picked).items
   }, items)
 }
 
@@ -319,7 +325,8 @@ function TonightSession({ date, recommendation, items: planned, dropped, choices
           log.change(swapped.items, swapped.played)
         } else {
           // Kept with the answers, as an added item is, so answering a suggestion keeps it.
-          onSwapBeforeStart({ out: out.id, picked })
+          const copy = copiesOf(items, out.id).findIndex(([i, t]) => i === swapping.item && t === tune)
+          onSwapBeforeStart({ out: out.id, copy: Math.max(0, copy), picked })
         }
         setSwapping(null)
       }} />

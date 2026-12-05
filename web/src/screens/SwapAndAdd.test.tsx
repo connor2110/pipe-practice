@@ -251,6 +251,24 @@ test('"One tune of my choosing": a tune already tonight can be picked again, for
   expect(screen.getAllByText('Reel A')).toHaveLength(2)
 })
 
+test('swapping the second copy of a repeated tune before the start swaps that copy', async () => {
+  render(<App date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Add item' }))
+  const sheet = await screen.findByRole('dialog', { name: 'Add to tonight' })
+  await userEvent.click(await within(sheet).findByRole('button', { name: 'One tune of my choosing' }))
+  await userEvent.click(within(screen.getByRole('dialog', { name: 'A tune of your choosing' })).getByRole('button', { name: /^Reel A/ }))
+
+  const swaps = screen.getAllByRole('button', { name: 'Swap Reel A' })
+  expect(swaps).toHaveLength(2)
+  await userEvent.click(swaps[1] as HTMLElement)
+  await userEvent.click(await screen.findByRole('button', { name: /Reel C/ }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Start playing' }))
+
+  await waitFor(() => expect(writes.map((w) => `${w.method} ${w.path}`)).toEqual(['POST /api/sessions']))
+  const started = writes[0]?.body as { items: { tunes: { tuneId: number }[] }[] }
+  expect(started.items.map((item) => item.tunes.map((tune) => tune.tuneId))).toEqual([[1, 2, 3], [4], [5]])
+})
+
 test('a tune can be swapped from the overview before the session starts, and the start carries it', async () => {
   render(<App date="2026-12-05" />)
   await userEvent.click(await screen.findByRole('button', { name: 'Swap Reel A' }))
