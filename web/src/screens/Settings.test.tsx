@@ -1,0 +1,62 @@
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { vi } from 'vitest'
+import type { TuneTypeInfo } from '../api'
+import { Settings } from './Settings'
+
+const types: TuneTypeInfo[] = [
+  { type: 'REEL', name: 'reel', defaultLengthSeconds: 50 },
+  { type: 'PIOBAIREACHD', name: 'piobaireachd', defaultLengthSeconds: null },
+]
+
+let saved: unknown[]
+
+beforeEach(() => {
+  saved = []
+  vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
+    if (path === '/api/settings' && init?.method === 'PUT') {
+      saved.push(JSON.parse(String(init.body)))
+      return Response.json(JSON.parse(String(init.body)))
+    }
+    if (path === '/api/settings') {
+      return Response.json({ usualMinutes: 30, targetDate: null, targetName: null, usualLengths: { REEL: 50 } })
+    }
+    if (path === '/api/tune-types') return Response.json(types)
+    throw new Error(`Unexpected call to ${path}`)
+  }))
+})
+
+test('a date to be ready for needs a name, and says how far off its fortnight is', async () => {
+  render(<Settings date="2026-12-05" onClose={vi.fn()} />)
+
+  const dateField = await screen.findByLabelText('Date')
+  await userEvent.type(dateField, '2026-12-12')
+  expect(screen.getByText('Give the date a name.')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+  expect(screen.getByText(/7 days away\. Its fortnight began on Sunday 29 November\./)).toBeInTheDocument()
+
+  await userEvent.type(screen.getByLabelText('Name'), 'Winter competition')
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+  await waitFor(() => expect(saved).toEqual([
+    { usualMinutes: 30, targetDate: '2026-12-12', targetName: 'Winter competition', usualLengths: { REEL: 50 } },
+  ]))
+  expect(screen.getByRole('status')).toHaveTextContent('Saved.')
+})
+
+test('the usual length of a type can be changed; a piobaireachd keeps its three sizes', async () => {
+  render(<Settings date="2026-12-05" onClose={vi.fn()} />)
+
+  const reel = await screen.findByLabelText('Usual length of a reel')
+  await userEvent.clear(reel)
+  await userEvent.type(reel, '0:55')
+  await userEvent.clear(screen.getByLabelText('Usual session length, in minutes'))
+  await userEvent.type(screen.getByLabelText('Usual session length, in minutes'), '45')
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+  await waitFor(() => expect(saved).toEqual([
+    { usualMinutes: 45, targetDate: null, targetName: null, usualLengths: { REEL: 55 } },
+  ]))
+  expect(screen.queryByLabelText('Usual length of a piobaireachd')).not.toBeInTheDocument()
+  expect(screen.getByText(/Version \d/)).toBeInTheDocument()
+})

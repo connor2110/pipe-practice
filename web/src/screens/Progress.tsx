@@ -1,12 +1,18 @@
+import { useState } from 'react'
 import { api, type TuneProgress } from '../api'
 import { useLoad } from '../useLoad'
+import { Settings } from './Settings'
 
 /**
  * Progress: the streak as two large figures, then plays in the last 4 weeks, one bar per tune,
  * grouped by type. Bars of tunes that are behind are gold.
  */
 export function Progress({ date }: { date: string }) {
+  const [settings, setSettings] = useState(false)
   const loaded = useLoad(() => Promise.all([api.progress(date), api.tuneTypes()]), date)
+  if (settings) {
+    return <Settings date={date} onClose={() => setSettings(false)} />
+  }
 
   if (loaded.state === 'loading') {
     return <main className="screen" aria-busy="true" />
@@ -23,7 +29,10 @@ export function Progress({ date }: { date: string }) {
   const most = Math.max(1, ...progress.tunes.map((tune) => tune.plays))
   return (
     <main className="screen">
-      <h1 className="title">Progress</h1>
+      <div className="title-row">
+        <h1 className="title">Progress</h1>
+        <button type="button" className="link-button" onClick={() => setSettings(true)}>Settings</button>
+      </div>
       <div className="streak-figures">
         <div>
           <span className={`big-figure figures${progress.streaks.current === 0 ? ' secondary' : ''}`}>
