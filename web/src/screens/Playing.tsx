@@ -4,7 +4,6 @@ import { minutesAndSeconds } from '../format'
 import { SLOT_NAMES } from './slots'
 import { Tick } from './Tick'
 import type { SessionLog } from './useSessionLog'
-import { OfflineNote } from './Offline'
 
 /** Seconds of the tunes marked played. */
 export function secondsPlayed(items: Item[], played: boolean[][]): number {
@@ -92,7 +91,6 @@ export function Playing({ items, log, current, onMove, onWhole, onDone, onSwap }
       </section>
 
       {log.error && <p role="alert">Couldn't save that: {log.error}</p>}
-      <OfflineNote pending={log.pending} />
 
       <div className="playing-actions">
         {partly ? (

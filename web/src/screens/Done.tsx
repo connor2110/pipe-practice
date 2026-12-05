@@ -6,7 +6,6 @@ import { secondsPlayed } from './Playing'
 import { Sheet } from '../Sheet'
 import { ItemTick, Tick } from './Tick'
 import type { SessionLog } from './useSessionLog'
-import { OfflineNote } from './Offline'
 
 /**
  * "Done for tonight": the streak including tonight, the time played and the tunes played, then
@@ -73,7 +72,6 @@ export function Done({ date, items, log, onBack, onFinish }: {
       )}
 
       {log.error && <p role="alert">Couldn't save that: {log.error}</p>}
-      <OfflineNote pending={log.pending} />
       {progress.state === 'ready' && progress.value.nextPlan && (
         <p className="secondary">Next time: {progress.value.nextPlan.name}</p>
       )}

@@ -345,7 +345,19 @@ afterEach(() => vi.restoreAllMocks())
 const stored = () => JSON.parse(localStorage.getItem('birl.tonight') ?? 'null') as
   { date: string; sessionId: number | null; unsavedSince: string | null } | null
 
-test('offline: a grey block, no error, the ticks kept on the phone and sent when back online', async () => {
+test('offline: a grey block at the top of Tonight, then briefly "Back online" when it comes back', async () => {
+  render(<App date="2026-12-05" />)
+  await screen.findByRole('button', { name: 'Strathspey A: not played' })
+  act(() => goOnline(false))
+  expect(screen.getByRole('region', { name: 'Offline' })).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+  act(() => goOnline(true))
+  expect(screen.queryByRole('region', { name: 'Offline' })).not.toBeInTheDocument()
+  expect(screen.getByRole('status')).toHaveTextContent('Back online. Everything is saved.')
+})
+
+test('offline mid-session: no block and no error, the ticks kept on the phone and sent when back online', async () => {
   render(<App date="2026-12-05" />)
   await screen.findByRole('button', { name: 'Strathspey A: not played' })
   act(() => goOnline(false))
@@ -355,6 +367,8 @@ test('offline: a grey block, no error, the ticks kept on the phone and sent when
   await userEvent.click(screen.getByRole('button', { name: 'Strathspey A: not played' }))
   await waitFor(() => expect(writes()).toEqual(['POST /api/sessions']))
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  // Nothing at the top mid-session (DESIGN.md): the piper carries on.
+  expect(screen.queryByRole('region', { name: 'Offline' })).not.toBeInTheDocument()
   // Kept on the phone, though the log hasn't got the session yet.
   await waitFor(() => expect(stored()).toMatchObject({ date: '2026-12-05', sessionId: null }))
   expect(stored()?.unsavedSince).not.toBeNull()
@@ -365,8 +379,6 @@ test('offline: a grey block, no error, the ticks kept on the phone and sent when
     'POST /api/sessions',
     'PATCH /api/sessions/42/items/0/tunes/1 {"played":true}',
   ]))
-  expect(await screen.findByRole('status')).toHaveTextContent('Back online. Everything is saved.')
-  expect(screen.queryByRole('region', { name: 'Offline' })).not.toBeInTheDocument()
   await waitFor(() => expect(stored()).toMatchObject({ sessionId: 42, unsavedSince: null }))
 })
 
