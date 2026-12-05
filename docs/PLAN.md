@@ -439,8 +439,8 @@ anything above that disagrees):
 - **Property 1 covers the plays the engine chooses** (Connor, build session). Now that a
   fixed set's plays count for its tunes, a set played often puts its tunes ahead; the
   engine catches the others up wherever the plan gives it a slot.
-- **The name:** Birl. The repository and folder stay `pipe-practice`. The intended
-  domain is `birlpractice.com`, which Connor registers himself. Connor is content with the
+- **The name:** Birl. The repository and folder stay `pipe-practice`. The
+  domain is `birlpractice.com`, registered by Connor on 5 Dec 2026. Connor is content with the
   name as it stands (5 Dec 2026).
 - **Design:** [`DESIGN.md`](DESIGN.md), signed off by Connor, for release 1. The app
   follows the phone's light or dark setting, with no switch of its own; its colours are
