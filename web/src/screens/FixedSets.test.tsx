@@ -6,9 +6,9 @@ import { Repertoire } from './Repertoire'
 
 // Made-up repertoire: two reels and a jig, and one set.
 const tunes: Tune[] = [
-  { id: 1, name: 'Reel A', type: 'REEL', lengthSeconds: 50, notes: '', inRotation: true },
-  { id: 2, name: 'Reel B', type: 'REEL', lengthSeconds: 55, notes: '', inRotation: true },
-  { id: 3, name: 'Jig A', type: 'JIG', lengthSeconds: 65, notes: '', inRotation: false },
+  { id: 1, name: 'Reel A', type: 'REEL', lengthSeconds: 50, parts: 4, notes: '', inRotation: true },
+  { id: 2, name: 'Reel B', type: 'REEL', lengthSeconds: 55, parts: 4, notes: '', inRotation: true },
+  { id: 3, name: 'Jig A', type: 'JIG', lengthSeconds: 65, parts: 4, notes: '', inRotation: false },
 ]
 const medley: FixedSet = { id: 9, name: 'Practice Medley', tuneIds: [3, 1], inRotation: true, lengthSeconds: 115 }
 const progress: Progress = {
