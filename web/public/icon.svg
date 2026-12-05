@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Birl">
+  <!-- Birl's icon (DESIGN.md, option D): three drones on navy, coloured as the playing screen's
+       three states. The bass, played, is pale blue; the first tenor, now playing, gold; the second
+       tenor, still to come, an outline. Thin navy cut-outs make each read as a drone. Everything
+       sits inside the central circle that a maskable icon keeps. -->
+  <rect width="512" height="512" fill="#0E1626"/>
+  <g transform="translate(256 258) scale(1.12) translate(-253 -258)">
+
+  <!-- The bass: tallest. -->
+  <rect x="150" y="112" width="64" height="40" rx="12" fill="#8DB4F0"/>
+  <rect x="162" y="146" width="40" height="258" rx="10" fill="#8DB4F0"/>
+  <rect x="156" y="236" width="52" height="9" fill="#0E1626"/>
+  <rect x="156" y="318" width="52" height="9" fill="#0E1626"/>
+
+  <!-- The first tenor: now playing. -->
+  <rect x="226" y="176" width="60" height="36" rx="11" fill="#F2B84B"/>
+  <rect x="237" y="206" width="38" height="198" rx="10" fill="#F2B84B"/>
+  <rect x="231" y="300" width="50" height="9" fill="#0E1626"/>
+
+  <!-- The second tenor: still to come. -->
+  <rect x="302" y="180" width="54" height="30" rx="10" fill="none" stroke="#9AA7B8" stroke-width="7"/>
+  <rect x="312" y="212" width="34" height="188" rx="9" fill="none" stroke="#9AA7B8" stroke-width="7"/>
+  <rect x="304" y="300" width="50" height="9" fill="#0E1626"/>
+  </g>
+</svg>
