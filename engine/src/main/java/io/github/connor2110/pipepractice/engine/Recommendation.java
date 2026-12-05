@@ -14,14 +14,19 @@ import java.util.Optional;
  *     (tonight is longer than usual); empty when nothing needs to change
  * @param longerThanSession items that are longer on their own than the whole session, named so
  *     they are never dropped silently
- * @param dateReport present only in the 14 days up to a target date
+ * @param dateReport present only in the 14 days up to a target date; worked out for the session
+ *     with the length suggestion taken, if there is one
+ * @param dateReportAsPlanned the same for the plan as planned, for a piper who declines the length
+ *     suggestion: it offers the tunes that only the declined items held. The same as
+ *     {@code dateReport} when there is no length suggestion
  */
 public record Recommendation(
         SessionPlan plan,
         Session session,
         Optional<LengthSuggestion> lengthSuggestion,
         List<PracticeItem> longerThanSession,
-        Optional<DateReport> dateReport) {
+        Optional<DateReport> dateReport,
+        Optional<DateReport> dateReportAsPlanned) {
 
     public Recommendation {
         longerThanSession = List.copyOf(longerThanSession);

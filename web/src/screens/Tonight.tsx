@@ -148,7 +148,10 @@ function Answers({ date, recommendation, onMinutes, onFocus, context, resume }: 
   const lengthItems = chosen !== null ? recommendation.items.filter((_, i) => !chosen.has(i)) : suggestion?.items ?? []
   const planned = lengthTaken && suggestion ? lengthItems : recommendation.items
   const base = [...planned, ...added]
-  const items = dateTaken ? [...base, ...extrasNotIn(base, recommendation.dateReport?.offeredAdditions ?? [])] : base
+  // The date's report for the night the piper chose: the plan as planned once the length
+  // suggestion is declined, so the tunes only the declined items held are offered.
+  const report = lengthTaken === false ? recommendation.dateReportAsPlanned : recommendation.dateReport
+  const items = dateTaken ? [...base, ...extrasNotIn(base, report?.offeredAdditions ?? [])] : base
   const dropped = !shorter || lengthAnswered ? new Set<number>() : chosen ?? suggested
   const lengthPending = suggestion !== null && !lengthAnswered
   const toggleDrop = (index: number) => {
@@ -174,8 +177,8 @@ function Answers({ date, recommendation, onMinutes, onFocus, context, resume }: 
           onAdd={() => setLengthTaken(true)}
           onDecline={() => setLengthTaken(false)} />
       )}
-      {!dateAnswered && recommendation.dateReport && (
-        <DateComing recommendation={recommendation} items={base}
+      {!dateAnswered && report && (
+        <DateComing recommendation={{ ...recommendation, dateReport: report }} items={base}
           onAdd={() => setDateTaken(true)}
           onDecline={() => setDateTaken(false)} />
       )}
@@ -229,7 +232,7 @@ function TonightSession({ date, recommendation, items: planned, dropped, choices
       const since = readInProgress(date)?.unsavedSince ?? null
       saveInProgress({
         date,
-        recommendation: { ...recommendation, items, suggestion: null, dateReport: null },
+        recommendation: { ...recommendation, items, suggestion: null, dateReport: null, dateReportAsPlanned: null },
         sessionId: log.sessionId,
         startKey: log.startKey,
         played: log.played,

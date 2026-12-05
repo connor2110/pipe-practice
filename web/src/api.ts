@@ -35,16 +35,21 @@ export interface Recommendation {
   notices: string[]
   suggestion: { changes: { blockIndex: number; from: number; to: number }[]; items: Item[]; totalSeconds: number } | null
   longerThanSession: Item[]
-  dateReport: {
-    targetDate: string
-    targetName: string | null
-    daysLeft: number
-    offeredAdditions: Item[]
-    tunesStillToPlay: number[]
-    fixedSetsStillToPlay: number[]
-    fitsInTimeLeft: boolean
-  } | null
+  /** Only in the 14 days up to a date: for the session with the length suggestion taken, if any. */
+  dateReport: DateReport | null
+  /** The same for the plan as planned, for a piper who declines the length suggestion. */
+  dateReportAsPlanned: DateReport | null
   streaks: Streaks
+}
+
+export interface DateReport {
+  targetDate: string
+  targetName: string | null
+  daysLeft: number
+  offeredAdditions: Item[]
+  tunesStillToPlay: number[]
+  fixedSetsStillToPlay: number[]
+  fitsInTimeLeft: boolean
 }
 
 export interface TuneProgress {

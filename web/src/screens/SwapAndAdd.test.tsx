@@ -16,7 +16,7 @@ const reel = (tune: Item['tunes'][number]): Item =>
 const recommendation: Recommendation = {
   plan: { id: 1, name: 'Plan A' }, lengthSeconds: 1800, totalSeconds: 330,
   items: [msr, reel(t(4, 'Reel B', 'REEL', 55))],
-  notices: [], suggestion: null, longerThanSession: [], dateReport: null, streaks: { current: 0, longest: 0 },
+  notices: [], suggestion: null, longerThanSession: [], dateReport: null, dateReportAsPlanned: null, streaks: { current: 0, longest: 0 },
 }
 const tunes: Tune[] = [
   { id: 3, name: 'Reel A', type: 'REEL', lengthSeconds: 50, parts: 4, notes: '', inRotation: true },

@@ -496,15 +496,15 @@ Decided by Connor on 5 Dec 2026, going through the builder's questions:
   PR of its own: the test database and Compose together, with a note on carrying existing
   data across (pg_upgrade, or a dump and restore). Dependabot holds back the majors.
 
-**Follow-ups noted for later** (Connor, 5 Dec 2026):
-- **Release 2: an idempotency key on starting a session.** The app sends a key with
-  `POST /sessions`, and the server returns the existing session for a repeated key. Then a
-  reload in the moment between starting tonight's session and the server's reply can't log
-  a second one. It matters more once the app works offline and retries requests.
-- **The date report for the plan as planned.** The engine works out a date's extra items as
-  if the length suggestion were taken. When the piper declines a longer night, the tunes
-  only the declined items held aren't offered. The engine should report for the plan as
-  planned too, and the app use whichever the piper chose.
+**Follow-ups noted on 5 Dec 2026, both done in release 2:**
+- **An idempotency key on starting a session** (#42). The app sends a key with
+  `POST /sessions` (one per night's session, kept on the phone with it), and the server
+  returns the existing session for a repeated key. A reload, a retry offline, or two tabs
+  starting the same night can't log a second one.
+- **The date report for the plan as planned.** The engine works out a date's report both
+  for the session with the length suggestion taken and for the plan as planned
+  (`dateReportAsPlanned`), and the app uses the one for the night the piper chose. A piper
+  who declines a longer night is offered the tunes only the declined items held.
 
 ## 10. Open questions
 

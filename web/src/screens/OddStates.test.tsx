@@ -15,7 +15,7 @@ const reels: Item = {
 }
 const recommendation: Recommendation = {
   plan: { id: 1, name: 'Plan A' }, lengthSeconds: 1800, totalSeconds: 150, items: [reels],
-  notices: [], suggestion: null, longerThanSession: [], dateReport: null, streaks: { current: 0, longest: 4 },
+  notices: [], suggestion: null, longerThanSession: [], dateReport: null, dateReportAsPlanned: null, streaks: { current: 0, longest: 4 },
 }
 const progress: Progress = {
   streaks: { current: 0, longest: 4 }, nextPlan: { id: 2, name: 'Plan B' }, fixedSets: [],
