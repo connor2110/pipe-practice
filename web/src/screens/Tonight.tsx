@@ -115,6 +115,8 @@ function Answers({ date, recommendation, onMinutes, onFocus, context, resume }: 
   // never undoes the other: the length answer picks the items, the date answer adds its extras.
   const [lengthTaken, setLengthTaken] = useState<boolean | null>(null)
   const [dateTaken, setDateTaken] = useState<boolean | null>(null)
+  // "Drop something else": the items the piper chose to drop, while choosing (and once taken).
+  const [chosen, setChosen] = useState<Set<number> | null>(null)
   // Items added before the session starts: kept here, beside the answers, so that answering a
   // suggestion afterwards keeps them. (Once it starts, the session log keeps tonight's items.)
   const [added, setAdded] = useState<Item[]>([])
@@ -122,18 +124,30 @@ function Answers({ date, recommendation, onMinutes, onFocus, context, resume }: 
   const shorter = suggestion !== null && suggestion.totalSeconds < recommendation.totalSeconds
   const lengthAnswered = lengthTaken !== null
   const dateAnswered = dateTaken !== null
-  const planned = lengthTaken && suggestion ? suggestion.items : recommendation.items
+  const suggested = shorter ? itemsNotIn(recommendation.items, suggestion.items) : new Set<number>()
+  const lengthItems = chosen !== null ? recommendation.items.filter((_, i) => !chosen.has(i)) : suggestion?.items ?? []
+  const planned = lengthTaken && suggestion ? lengthItems : recommendation.items
   const base = [...planned, ...added]
   const items = dateTaken ? [...base, ...extrasNotIn(base, recommendation.dateReport?.offeredAdditions ?? [])] : base
-  const dropped = shorter && !lengthAnswered ? itemsNotIn(recommendation.items, suggestion.items) : new Set<number>()
+  const dropped = !shorter || lengthAnswered ? new Set<number>() : chosen ?? suggested
   const lengthPending = suggestion !== null && !lengthAnswered
+  const toggleDrop = (index: number) => {
+    const next = new Set(chosen ?? suggested)
+    if (next.has(index)) next.delete(index)
+    else next.add(index)
+    setChosen(next)
+  }
 
   const choices = (
     <>
       {lengthPending && shorter && (
-        <ShorterNight recommendation={recommendation} dropped={dropped}
+        <ShorterNight recommendation={recommendation} dropped={dropped} choosing={chosen !== null}
           onDrop={() => setLengthTaken(true)}
-          onKeep={() => setLengthTaken(false)} />
+          onKeep={() => {
+            setChosen(null)
+            setLengthTaken(false)
+          }}
+          onChoose={() => setChosen(new Set(suggested))} />
       )}
       {lengthPending && !shorter && (
         <LongerNight recommendation={recommendation}
@@ -153,14 +167,15 @@ function Answers({ date, recommendation, onMinutes, onFocus, context, resume }: 
     <TonightSession key={items.map((item) => item.tunes.map((tune) => tune.id).join('.')).join('|')}
       date={date} recommendation={recommendation} items={items} dropped={dropped} choices={choices}
       primaryTaken={lengthPending} onMinutes={onMinutes} onFocus={onFocus} context={context} resume={resume}
-      onAddBeforeStart={(item) => setAdded([...added, item])} />
+      onAddBeforeStart={(item) => setAdded([...added, item])}
+      onToggleDrop={lengthPending && shorter && chosen !== null ? toggleDrop : undefined} />
   )
 }
 
 type Mode = 'overview' | 'playing' | 'swap' | 'done'
 
 function TonightSession({ date, recommendation, items: planned, dropped, choices, primaryTaken, onMinutes, onFocus, context,
-  resume, onAddBeforeStart }: {
+  resume, onAddBeforeStart, onToggleDrop }: {
   date: string
   recommendation: Recommendation
   items: Item[]
@@ -173,6 +188,8 @@ function TonightSession({ date, recommendation, items: planned, dropped, choices
   resume?: Resume
   /** An item added before the session starts, for the answers to keep. */
   onAddBeforeStart: (item: Item) => void
+  /** While the piper chooses what to drop: toggles an item. */
+  onToggleDrop?: (index: number) => void
 }) {
   const log = useSessionLog(date, recommendation.plan.id, recommendation.lengthSeconds, planned, resume)
   // Tonight's items as they are now: the plan's, then any swap or added item.
@@ -289,7 +306,8 @@ function TonightSession({ date, recommendation, items: planned, dropped, choices
       <ol className="running-order hairline-list">
         {items.map((item, index) => (
           <ItemBlock key={index} item={item} index={index} log={log} upNext={index === upNext && !dropped.has(index)}
-            dropped={dropped.has(index)} repeats={repeatNotes(items, index, context.progress)} />
+            dropped={dropped.has(index)} repeats={repeatNotes(items, index, context.progress)}
+            onToggleDrop={onToggleDrop && (() => onToggleDrop(index))} />
         ))}
       </ol>
 
@@ -323,13 +341,14 @@ function repeatNotes(items: Item[], index: number, progress: Progress | null): (
   })
 }
 
-function ItemBlock({ item, index, log, upNext, dropped, repeats }: {
+function ItemBlock({ item, index, log, upNext, dropped, repeats, onToggleDrop }: {
   item: Item
   index: number
   log: SessionLog
   upNext: boolean
   dropped: boolean
   repeats: (string | null)[]
+  onToggleDrop?: () => void
 }) {
   return (
     <li className={`item-block${dropped ? ' dropped' : ''}`}>
@@ -338,6 +357,10 @@ function ItemBlock({ item, index, log, upNext, dropped, repeats }: {
         {upNext && <span className="tag tag-gold">Up next</span>}
         {dropped && <span className="visually-hidden">(suggested for dropping)</span>}
         <span className="secondary figures item-time">{minutesAndSeconds(item.lengthSeconds)}</span>
+        {onToggleDrop && (
+          <button type="button" className="chip" aria-pressed={dropped} onClick={onToggleDrop}
+            aria-label={`${dropped ? 'Keep' : 'Drop'} ${item.name}`}>{dropped ? 'Keep' : 'Drop'}</button>
+        )}
       </div>
       <ul className="hairline-list">
         {item.tunes.map((tune, t) => {
