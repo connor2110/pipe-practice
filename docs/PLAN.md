@@ -134,7 +134,8 @@ The engine fills the chosen length by picking items, keeping these even in this 
 1. **Tune balance.** Prefer the tunes most behind: fewest plays in the last 4 weeks.
    A focus tune's plays count half (with Advanced on, §9), so it comes up about twice as
    often. Tunes with the same number of plays, so weighed, are **equally behind**; among them, pairing
-   variety (rule 2) decides first, then the longest since last played (looking back over
+   variety (rule 2) decides first, then (with Tune keys on, §9) a different key from the
+   item's tunes of the same type, then the longest since last played (looking back over
    the whole log). Break any remaining tie by a stable order, never at random, so the
    same inputs always give the same recommendation and it can be tested.
    - Balance is **within a type only**, by number of plays: marches against the other
@@ -382,9 +383,10 @@ Document it with OpenAPI.
   A, D, B minor or G, or none. Those four cover nearly all light music (Tim Cummings'
   survey of over 1,000 tunes for Piping Today: A in its forms about 63%, D 28%, B minor
   5-6%, G 1%); a tune in another key, or one that changes key, is left without one. Among
-  tunes equally behind, an item prefers one in a key it hasn't got yet, so two 6/8s come
-  in A and D where the balance allows; the balance still comes first, and a tune with no
-  key never clashes. No list of tunes and keys exists to load (The Session matched about
+  tunes equally behind and equally paired (after rules 1 and 2 of §5), an item prefers one
+  in a key its tunes of the same type haven't got, so two 6/8s come in A and D where the
+  balance and pairing variety allow. Tunes of different types (an MSR's march and reel)
+  never clash, and a tune with no key never does. No list of tunes and keys exists to load (The Session matched about
   5% of the catalogue, with errors), so Birl learns them: each tune saved in a key is a
   vote for that name and type, and a catalogue name whose votes agree (two in three) is
   suggested in that key. Only counts are kept, never who.

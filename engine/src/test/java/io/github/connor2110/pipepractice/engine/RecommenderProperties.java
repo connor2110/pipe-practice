@@ -68,13 +68,18 @@ class RecommenderProperties {
                 .mapToLong(item -> item.playedTuneIds().stream().filter(ids::contains).count()).sum() <= 1);
     }
 
-    /** Whether a tune shares its key with one already in the item; a tune with no key never does. */
+    /**
+     * Whether a tune shares its key with a tune of its type already in the item; a tune with no
+     * key never does.
+     */
     private static boolean clashes(Tune tune, List<Tune> earlier) {
-        return tune.key() != null && earlier.stream().anyMatch(other -> other.key() == tune.key());
+        return tune.key() != null
+                && earlier.stream().anyMatch(other -> other.type() == tune.type() && other.key() == tune.key());
     }
 
-    // Tune keys (PLAN.md section 9): an item never takes a tune in a key it already has while a
-    // tune of the type that's just as far behind, in another key or none, was free.
+    // Tune keys (PLAN.md section 9): an item never takes a tune in a key its tunes of that type
+    // already have while a tune just as far behind and as little paired, in another key or none,
+    // was free. Keys come after balance and pairing variety (section 5's order).
     @Property
     void anItemPrefersADifferentKeyAmongTunesEquallyBehind(
             @ForAll("scenarios") Scenario scenario, @ForAll("formats") Format format) {
@@ -88,9 +93,13 @@ class RecommenderProperties {
                 continue;
             }
             int chosenPlays = weighed(scenario.log(), chosen, TODAY);
+            Function<Tune, Integer> pairings = tune -> earlier.stream()
+                    .mapToInt(other -> LogCounts.pairings(scenario.log(), tune.id(), other.id(), TODAY)).sum();
+            int chosenPairings = pairings.apply(chosen);
             assertThat(scenario.repertoire().inRotation(chosen.type()).stream()
                     .filter(other -> !earlier.contains(other))
                     .filter(other -> weighed(scenario.log(), other, TODAY) == chosenPlays)
+                    .filter(other -> pairings.apply(other) == chosenPairings)
                     .noneMatch(other -> !clashes(other, earlier)))
                     .as("%s clashes with %s while an equally-behind tune in another key was free", chosen, earlier)
                     .isTrue();
@@ -254,10 +263,8 @@ class RecommenderProperties {
             Tune chosen = tunes.get(slot);
             int chosenPlays = weighed(log, chosen, TODAY);
 
-            boolean chosenClashes = clashes(chosen, earlier);
             for (Tune alternative : scenario.repertoire().inRotation(chosen.type())) {
-                // Among tunes equally behind, a different key comes before pairing variety.
-                if (weighed(log, alternative, TODAY) == chosenPlays && clashes(alternative, earlier) == chosenClashes) {
+                if (weighed(log, alternative, TODAY) == chosenPlays) {
                     assertThat(pairings.apply(alternative)).isGreaterThanOrEqualTo(pairings.apply(chosen));
                 }
             }

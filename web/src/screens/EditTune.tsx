@@ -126,7 +126,7 @@ function TuneForm({ tune, types, recent, inSets, date, advanced, tuneKeys, onClo
     const change: TuneChange = { name: name.trim(), type, inRotation, notes: tune?.notes ?? '' }
     // Only with Advanced on: otherwise it isn't shown, and a tune stays as it was.
     if (advanced) change.focus = focus
-    if (keys) change.key = key
+    if (keys) change.key = key ?? 'NONE'
     if (byHand === null && piobaireachd) {
       change.piobaireachdLength = size
     } else {

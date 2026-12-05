@@ -146,8 +146,8 @@ export interface TuneChange {
   inRotation?: boolean
   /** Left out, a new tune isn't a focus tune and a changed one stays as it was. */
   focus?: boolean
-  /** Left out, a new tune has none and a changed one keeps its own; null takes it off. */
-  key?: TuneKey | null
+  /** Left out, a new tune has none and a changed one keeps its own; NONE takes it off. */
+  key?: TuneKey | 'NONE'
 }
 
 export interface TuneNameSuggestion {

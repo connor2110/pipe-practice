@@ -5,6 +5,7 @@ import io.github.connor2110.pipepractice.engine.model.TuneKey;
 import io.github.connor2110.pipepractice.engine.model.TuneType;
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.IntStream;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,8 +45,13 @@ public class TuneNames {
         }
         String literal = escapeLike(typed);
         int size = Math.clamp(limit, 1, MAX_RESULTS);
-        return names.search("%" + literal + "%", literal + "%", PageRequest.of(0, size)).stream()
-                .map(name -> new Suggestion(name.getName(), name.getType(), keys.suggested(name.getName(), name.getType())))
+        List<Suggestion> found = names.search("%" + literal + "%", literal + "%", PageRequest.of(0, size)).stream()
+                .map(name -> new Suggestion(name.getName(), name.getType()))
+                .toList();
+        // Their keys, where pipers agree, in one query.
+        List<TuneKey> agreed = keys.suggested(found);
+        return IntStream.range(0, found.size())
+                .mapToObj(i -> new Suggestion(found.get(i).name(), found.get(i).type(), agreed.get(i)))
                 .toList();
     }
 

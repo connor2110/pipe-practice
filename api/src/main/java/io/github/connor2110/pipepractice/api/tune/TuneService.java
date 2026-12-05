@@ -49,9 +49,9 @@ public class TuneService {
                 request.resolvedLengthSeconds(usualLengths::of, usualLengths::ofSize), request.resolvedParts(),
                 request.resolvedNotes(), request.resolvedInRotation());
         tune.setFocus(Boolean.TRUE.equals(request.focus()));
-        if (request.key() != null) {
-            request.key().ifPresent(key -> keys.noteKey(tune.getName(), tune.getType(), key));
-            tune.setKey(request.key().orElse(null));
+        if (request.key() != null && request.resolvedKey() != null) {
+            keys.noteKey(tune.getName(), tune.getType(), request.resolvedKey());
+            tune.setKey(request.resolvedKey());
         }
         unlisted.noteAdded(tune.getName(), tune.getType());
         return TuneResponse.of(tunes.save(tune));
@@ -61,9 +61,11 @@ public class TuneService {
     public TuneResponse change(long id, TuneRequest request) {
         TuneEntity tune = find(id);
         // A new name or type counts as adding it; a change of length, notes or rotation doesn't.
-        if (!tune.getName().equals(request.name().strip()) || tune.getType() != request.type()) {
+        boolean renamed = !tune.getName().equals(request.name().strip()) || tune.getType() != request.type();
+        if (renamed) {
             unlisted.noteAdded(request.name(), request.type());
         }
+        TuneKey keyBefore = tune.getKey();
         tune.update(request.name().strip(), request.type(),
                 request.resolvedLengthSeconds(usualLengths::of, usualLengths::ofSize), request.resolvedParts(),
                 request.resolvedNotes(), request.resolvedInRotation());
@@ -72,9 +74,8 @@ public class TuneService {
         }
         // A key given anew (a new key, or the same tune renamed or retyped) is a vote for it.
         if (request.key() != null) {
-            TuneKey key = request.key().orElse(null);
-            boolean renamed = !tune.getName().equals(request.name().strip()) || tune.getType() != request.type();
-            if (key != null && (key != tune.getKey() || renamed)) {
+            TuneKey key = request.resolvedKey();
+            if (key != null && (key != keyBefore || renamed)) {
                 keys.noteKey(request.name(), request.type(), key);
             }
             tune.setKey(key);

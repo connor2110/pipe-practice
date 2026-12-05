@@ -14,8 +14,8 @@ import java.util.Objects;
  * @param inRotation false while the tune is paused; a paused tune is never recommended
  * @param focus a focus tune, being polished: it comes up about twice as often as the rest of its
  *     type (PLAN.md, "Focus tunes"; Connor, 5 Dec 2026)
- * @param key its key, if the piper has said; null otherwise. Among tunes equally behind, an item
- *     prefers one in a key it hasn't got yet (PLAN.md, "Tune keys")
+ * @param key its key, if the piper has said; null otherwise. Among tunes equally behind and equally
+ *     paired, an item prefers one in a key its tunes of the same type haven't got (PLAN.md, "Tune keys")
  */
 public record Tune(String id, String name, TuneType type, Duration length, String notes, boolean inRotation,
         boolean focus, TuneKey key) {

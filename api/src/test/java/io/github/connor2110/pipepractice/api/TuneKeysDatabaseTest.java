@@ -37,14 +37,26 @@ class TuneKeysDatabaseTest {
     }
 
     @Test
-    void aKeyIsKeptWhenLeftOutAndTakenOffWithNull() {
+    void aKeyIsKeptWhenLeftOutAndTakenOffWithNone() {
         long reel = tune("Made-up Reel", "REEL", "D");
         assertThat(mvc.get().uri("/tunes/" + reel).exchange()).bodyJson().extractingPath("$.key").isEqualTo("D");
 
         assertThat(send("PUT", "/tunes/" + reel, "{\"name\": \"Made-up Reel\", \"type\": \"REEL\", \"notes\": \"x\"}"))
                 .bodyJson().extractingPath("$.key").isEqualTo("D");
-        assertThat(send("PUT", "/tunes/" + reel, "{\"name\": \"Made-up Reel\", \"type\": \"REEL\", \"key\": null}"))
+        assertThat(send("PUT", "/tunes/" + reel, "{\"name\": \"Made-up Reel\", \"type\": \"REEL\", \"key\": \"NONE\"}"))
                 .bodyJson().extractingPath("$.key").isNull();
+        assertThat(send("PUT", "/tunes/" + reel, "{\"name\": \"Made-up Reel\", \"type\": \"REEL\", \"key\": \"E\"}"))
+                .hasStatus(org.springframework.http.HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void renamingATuneKeptInItsKeyVotesForTheNewName() {
+        jdbc.update("INSERT INTO tune_name (name, type) VALUES ('Made-up Right Name', 'REEL')");
+        long reel = tune("Made-up Wrong Name", "REEL", "G");
+        send("PUT", "/tunes/" + reel, "{\"name\": \"Made-up Right Name\", \"type\": \"REEL\", \"key\": \"G\"}");
+
+        assertThat(mvc.get().uri("/tune-names").param("search", "right name").exchange()).bodyJson()
+                .extractingPath("$[0].key").isEqualTo("G");
     }
 
     @Test

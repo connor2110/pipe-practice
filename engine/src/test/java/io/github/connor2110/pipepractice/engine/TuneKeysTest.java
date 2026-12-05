@@ -3,13 +3,17 @@ package io.github.connor2110.pipepractice.engine;
 import static io.github.connor2110.pipepractice.engine.Fixtures.TODAY;
 import static io.github.connor2110.pipepractice.engine.Fixtures.group;
 import static io.github.connor2110.pipepractice.engine.Fixtures.ids;
+import static io.github.connor2110.pipepractice.engine.Fixtures.msrs;
 import static io.github.connor2110.pipepractice.engine.Fixtures.plan;
 import static io.github.connor2110.pipepractice.engine.Fixtures.played;
 import static io.github.connor2110.pipepractice.engine.Fixtures.repertoire;
 import static io.github.connor2110.pipepractice.engine.Fixtures.session;
 import static io.github.connor2110.pipepractice.engine.Fixtures.tunes;
 import static io.github.connor2110.pipepractice.engine.Fixtures.usual;
+import static io.github.connor2110.pipepractice.engine.model.TuneType.MARCH_2_4;
 import static io.github.connor2110.pipepractice.engine.model.TuneType.MARCH_6_8;
+import static io.github.connor2110.pipepractice.engine.model.TuneType.REEL;
+import static io.github.connor2110.pipepractice.engine.model.TuneType.STRATHSPEY;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.connor2110.pipepractice.engine.log.PracticeLog;
@@ -58,5 +62,18 @@ class TuneKeysTest {
                 marches.get(2).inKey(TuneKey.D)));
 
         assertThat(twoSixEights(keyed, PracticeLog.EMPTY)).containsExactly("march-6-8-1", "march-6-8-2");
+    }
+
+    @Test
+    void onlyTunesOfTheSameTypeCountAsClashing() {
+        // An MSR: the march is in A, and so is the first reel. Different types never clash, so
+        // the first reel still comes, as it would without keys.
+        Repertoire msr = repertoire(
+                List.of(tunes(MARCH_2_4, 1).get(0).inKey(TuneKey.A)), tunes(STRATHSPEY, 1),
+                List.of(tunes(REEL, 2).get(0).inKey(TuneKey.A), tunes(REEL, 2).get(1).inKey(TuneKey.D)));
+
+        assertThat(ids(recommender.recommend(RecommendationRequest.usual(
+                msr, List.of(plan("A", 1, msrs(1))), usual(60), PracticeLog.EMPTY, TODAY)).session()))
+                .containsExactly("march-2-4-1", "strathspey-1", "reel-1");
     }
 }

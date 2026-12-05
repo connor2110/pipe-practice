@@ -8,6 +8,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.util.Objects;
@@ -25,8 +26,8 @@ import java.util.function.ToIntFunction;
  * @param inRotation optional, default true
  * @param focus optional: a focus tune comes up about twice as often while Advanced is on. Left out,
  *     a new tune isn't one and a changed tune stays as it was.
- * @param key optional: the tune's key (A, D, B_MINOR or G), used while Advanced and Tune keys are on.
- *     Left out, a new tune has none and a changed tune keeps its own; {@code null} takes it off.
+ * @param key optional: the tune's key (A, D, B_MINOR or G), used while Advanced and Tune keys are on,
+ *     or NONE to take it off. Left out, a new tune has none and a changed tune keeps its own.
  */
 public record TuneRequest(
         @NotBlank @Size(max = 200) String name,
@@ -37,7 +38,7 @@ public record TuneRequest(
         @Size(max = 2000) String notes,
         Boolean inRotation,
         Boolean focus,
-        Optional<TuneKey> key) {
+        @Pattern(regexp = "A|D|B_MINOR|G|NONE", message = "A key is A, D, B_MINOR, G or NONE") String key) {
 
     /**
      * The length in seconds: as given, else a piobaireachd's size ({@code sizeLength}), else the
@@ -77,6 +78,11 @@ public record TuneRequest(
 
     String resolvedNotes() {
         return Objects.requireNonNullElse(notes, "").strip();
+    }
+
+    /** The key given: null for NONE (or none given). */
+    TuneKey resolvedKey() {
+        return key == null || "NONE".equals(key) ? null : TuneKey.valueOf(key);
     }
 
     boolean resolvedInRotation() {

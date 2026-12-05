@@ -201,12 +201,12 @@ final class SessionBuilder {
                     // Rule 1, tune balance: fewest plays in the last 4 weeks, tonight's included. A
                     // focus tune's count for half, so it comes up about twice as often.
                     .thenComparingInt(tune -> tune.weighedPlays(history.tunePlays(tune.id())))
-                    // Tune keys (with them on): among tunes equally behind, one in a key the item
-                    // hasn't got yet. A tune with no key never clashes.
-                    .thenComparingInt(tune -> keyClashes(tune, chosenForThisItem) ? 1 : 0)
                     // Rule 2, pairing variety: among tunes equally behind, the one paired least
                     // often with the tunes already chosen for this item.
                     .thenComparingInt(tune -> pairingsWith(tune, chosenForThisItem))
+                    // Tune keys (with them on): then one in a key the item hasn't got yet among
+                    // its tunes of the same type. A tune with no key never clashes.
+                    .thenComparingInt(tune -> keyClashes(tune, chosenForThisItem) ? 1 : 0)
                     // Then the longest since last played. Never played comes first.
                     .thenComparing(tune -> history.tuneLastPlayed(tune.id()).orElse(LocalDate.MIN))
                     // Finally a stable order, the repertoire's own, so the result is repeatable.
@@ -218,7 +218,8 @@ final class SessionBuilder {
         }
 
         private static boolean keyClashes(Tune tune, List<Tune> chosen) {
-            return tune.key() != null && chosen.stream().anyMatch(other -> other.key() == tune.key());
+            return tune.key() != null
+                    && chosen.stream().anyMatch(other -> other.type() == tune.type() && other.key() == tune.key());
         }
 
         private int pairingsWith(Tune tune, List<Tune> chosen) {

@@ -2,7 +2,11 @@ package io.github.connor2110.pipepractice.api.name;
 
 import io.github.connor2110.pipepractice.engine.model.TuneKey;
 import io.github.connor2110.pipepractice.engine.model.TuneType;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,13 +44,37 @@ public class TuneKeys {
     /** The key pipers agree a name is in, or null while they haven't said or don't agree. */
     @Transactional(readOnly = true)
     public TuneKey suggested(String name, TuneType type) {
-        record Votes(TuneKey key, int votes) {
+        return suggested(List.of(new TuneNames.Suggestion(name, type))).get(0);
+    }
+
+    /**
+     * For each name, in order, the key pipers agree it's in, or null: in one query, for the
+     * suggestions while a name is typed.
+     */
+    @Transactional(readOnly = true)
+    public List<TuneKey> suggested(List<TuneNames.Suggestion> names) {
+        if (names.isEmpty()) {
+            return List.of();
         }
+        record Votes(String nameKey, TuneType type, TuneKey key, int votes) {
+        }
+        List<String> keys = names.stream().map(name -> UnlistedTuneNames.key(name.name())).distinct().toList();
         List<Votes> votes = jdbc.query(
-                "SELECT key, votes FROM tune_name_key WHERE name_key = ? AND type = ? ORDER BY votes DESC, key",
-                (row, i) -> new Votes(TuneKey.valueOf(row.getString("key")), row.getInt("votes")),
-                UnlistedTuneNames.key(name), type.name());
-        int total = votes.stream().mapToInt(Votes::votes).sum();
-        return votes.isEmpty() || votes.getFirst().votes() < total * AGREEMENT ? null : votes.getFirst().key();
+                "SELECT name_key, type, key, votes FROM tune_name_key WHERE name_key IN ("
+                        + String.join(", ", Collections.nCopies(keys.size(), "?")) + ")",
+                (row, i) -> new Votes(row.getString("name_key"), TuneType.valueOf(row.getString("type")),
+                        TuneKey.valueOf(row.getString("key")), row.getInt("votes")),
+                keys.toArray());
+        Map<String, List<Votes>> byName = new HashMap<>();
+        votes.forEach(vote -> byName.computeIfAbsent(vote.nameKey() + "/" + vote.type(), k -> new ArrayList<>()).add(vote));
+        List<TuneKey> agreed = new ArrayList<>();
+        for (TuneNames.Suggestion name : names) {
+            List<Votes> forName = byName.getOrDefault(UnlistedTuneNames.key(name.name()) + "/" + name.type(), List.of());
+            int total = forName.stream().mapToInt(Votes::votes).sum();
+            Votes top = forName.stream().max((a, b) -> a.votes() != b.votes()
+                    ? Integer.compare(a.votes(), b.votes()) : b.key().compareTo(a.key())).orElse(null);
+            agreed.add(top == null || top.votes() < total * AGREEMENT ? null : top.key());
+        }
+        return agreed;
     }
 }
