@@ -1,6 +1,6 @@
 import { vi } from 'vitest'
 import type { Recommendation } from '../api'
-import { keepNextNight, NothingKept, recommendTonight } from './keptRecommendation'
+import { keepNextNight, NothingKept, recommendTonight, usedUpTo } from './keptRecommendation'
 
 // A made-up recommendation, with a date coming.
 const recommendation: Recommendation = {
@@ -43,6 +43,8 @@ test('kept from another date, it loses its date report, which would be out of da
   const tonight = await recommendTonight('2026-12-07')
   expect(tonight.items).toEqual(recommendation.items)
   expect(tonight.dateReport).toBeNull()
+  // The streak may have broken since: it isn't claimed.
+  expect(tonight.streaks).toEqual({ current: 0, longest: 1 })
 })
 
 test('offline with nothing kept, or another length asked for, says so', async () => {
@@ -51,7 +53,7 @@ test('offline with nothing kept, or another length asked for, says so', async ()
   online()
   await recommendTonight('2026-12-05')
   offline()
-  await expect(recommendTonight('2026-12-05', 45)).rejects.toThrow("hasn't seen a session")
+  await expect(recommendTonight('2026-12-05', 45)).rejects.toThrow('no session kept for tonight')
 })
 
 test('a server error is not being offline: it is passed on, not covered up', async () => {
@@ -70,4 +72,43 @@ test('after a session, the next night is fetched and kept for opening offline', 
   expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toMatchObject({ date: '2027-01-01' })
   offline()
   expect((await recommendTonight('2027-01-01')).dateReport).toEqual(recommendation.dateReport)
+})
+
+/** The server's answer for each night: plan A tonight, plan B once tonight is logged. */
+function rotating() {
+  vi.stubGlobal('fetch', vi.fn(async (_path: string, init?: RequestInit) => {
+    const { date } = JSON.parse(String(init?.body)) as { date: string }
+    return Response.json({ ...recommendation, plan: date === '2026-12-05' ? { id: 1, name: 'Plan A' } : { id: 2, name: 'Plan B' } })
+  }))
+}
+
+test("once tonight's session is started, its plan is never offered again offline", async () => {
+  rotating()
+  await recommendTonight('2026-12-05')
+  usedUpTo('2026-12-05')
+  // The next night's fetch never happened (or failed): nothing to offer, rather than plan A again.
+  offline()
+
+  await expect(recommendTonight('2026-12-06')).rejects.toBeInstanceOf(NothingKept)
+  await expect(recommendTonight('2026-12-05')).rejects.toBeInstanceOf(NothingKept)
+})
+
+test("the next night's is offered on that night or later, never tonight", async () => {
+  rotating()
+  await recommendTonight('2026-12-05')
+  usedUpTo('2026-12-05')
+  keepNextNight('2026-12-05')
+  await vi.waitFor(() => expect(localStorage.getItem('birl.recommendation')).toContain('2026-12-06'))
+  offline()
+
+  await expect(recommendTonight('2026-12-05')).rejects.toBeInstanceOf(NothingKept)
+  const nextNight = await recommendTonight('2026-12-06')
+  expect(nextNight.plan.name).toBe('Plan B')
+  expect(nextNight.streaks.current).toBe(1)
+  const daysLater = await recommendTonight('2026-12-09')
+  expect(daysLater.plan.name).toBe('Plan B')
+  expect(daysLater.streaks.current).toBe(0)
+  // Played offline that night: used up too.
+  usedUpTo('2026-12-09')
+  await expect(recommendTonight('2026-12-10')).rejects.toBeInstanceOf(NothingKept)
 })

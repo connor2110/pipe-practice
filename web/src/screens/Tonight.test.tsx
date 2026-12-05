@@ -198,8 +198,12 @@ test('after a reload, tonight carries on with the same session', async () => {
     'PATCH /api/sessions/42/items/0/tunes/1 {"played":true}',
     'PATCH /api/sessions/42/items/0/tunes/2 {"played":true}',
   ]))
-  // The recommendation isn't asked for again: tonight's plan has moved on in the rotation.
-  expect(calls.filter((call) => call.includes('/recommend'))).toHaveLength(1)
+  // Tonight's recommendation isn't asked for again: tonight's plan has moved on in the rotation.
+  // (The next night's is asked for too, kept for opening offline.)
+  const asked = (fetch as unknown as { mock: { calls: [string, RequestInit | undefined][] } }).mock.calls
+    .filter(([path]) => path === '/api/sessions/recommend')
+    .map(([, init]) => (JSON.parse(String(init?.body)) as { date: string }).date)
+  expect(asked.filter((date) => date === '2026-12-05')).toHaveLength(1)
 })
 
 test("if the session can't be started, the next tick tries again", async () => {
@@ -594,5 +598,14 @@ test('opened with no signal and nothing kept, Tonight says what to do', async ()
     throw new TypeError('Failed to fetch')
   }))
   render(<App date="2026-12-05" />)
-  expect(await screen.findByRole('alert')).toHaveTextContent('Open Birl once with a signal')
+  expect(await screen.findByRole('alert')).toHaveTextContent('Open Birl with a signal')
+})
+
+test("a session played without reaching Done still uses up tonight's kept plan, and keeps the next night's", async () => {
+  render(<App date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Strathspey A: not played' }))
+  await waitFor(() => expect(localStorage.getItem('birl.recommendation')).toContain('2026-12-06'))
+
+  const kept = JSON.parse(localStorage.getItem('birl.recommendation') ?? '[]') as { date: string; used?: boolean }[]
+  expect(kept.map(({ date, used }) => [date, used ?? false])).toEqual([['2026-12-05', true], ['2026-12-06', false]])
 })
