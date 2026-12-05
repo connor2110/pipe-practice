@@ -342,7 +342,10 @@ Document it with OpenAPI.
      `GET /tune-names/unlisted` lists them most added first. "Tune names to review", at
      the foot of Settings (an admin's alone from release 3), adds one to the catalogue,
      spelt and typed right, or dismisses it, and downloads the names added there for the
-     private catalogue file. Grouping different spellings of one tune comes later.
+     private catalogue file. Spellings of one tune are grouped into one row, counted
+     together ("The 79th's Farewell" and "79th Farewell, The": no possessive 's,
+     punctuation or "The" at either end, and no spaces), and adding or dismissing the row
+     covers them all.
    - **Focus tunes:** flag tunes being polished so they come up more often than the
      rest of their type, e.g. double the share. Built (5 Dec 2026): see §9, "Advanced".
    - **Warm-up and technique:** a timed block in a session plan ("Warm-up, 5 minutes")

@@ -84,6 +84,9 @@ function ReviewRow({ row, types, onAct }: {
       <p className="secondary figures">
         Added {row.times} {row.times === 1 ? 'time' : 'times'}, last on {longDate(row.lastAdded)}
       </p>
+      {row.alsoTyped && row.alsoTyped.length > 0 && (
+        <p className="secondary">Also typed as {row.alsoTyped.join('; ')}. Adding or dismissing covers them all.</p>
+      )}
       <div className="outlined-pair">
         <button type="button" className="chip" disabled={name.trim() === ''}
           onClick={() => onAct({ name: name.trim(), type })}>Add to catalogue</button>
