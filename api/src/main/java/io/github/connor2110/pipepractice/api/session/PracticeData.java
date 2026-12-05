@@ -54,8 +54,9 @@ public class PracticeData {
     public Snapshot asOf(LocalDate date) {
         SettingsEntity settingsRow = settings.findAll().getFirst();
         boolean advanced = settingsRow.isAdvanced();
+        boolean tuneKeys = settingsRow.isTuneKeys();
         Repertoire repertoire = new Repertoire(
-                tunes.findAllByOrderById().stream().map(tune -> tune.toEngine(advanced)).toList(),
+                tunes.findAllByOrderById().stream().map(tune -> tune.toEngine(advanced, tuneKeys)).toList(),
                 formats.findAllByOrderById().stream().map(FormatEntity::toEngine).toList(),
                 fixedSets.findAllByOrderById().stream().map(FixedSetEntity::toEngine).toList());
         PracticeLog log = new PracticeLog(sessions.findAllByDateLessThanEqualOrderByDateAscIdAsc(date).stream()

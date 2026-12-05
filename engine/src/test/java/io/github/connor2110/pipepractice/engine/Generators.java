@@ -13,6 +13,7 @@ import io.github.connor2110.pipepractice.engine.model.Repertoire;
 import io.github.connor2110.pipepractice.engine.model.SessionPlan;
 import io.github.connor2110.pipepractice.engine.model.Settings;
 import io.github.connor2110.pipepractice.engine.model.Tune;
+import io.github.connor2110.pipepractice.engine.model.TuneKey;
 import io.github.connor2110.pipepractice.engine.model.TuneType;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -52,10 +53,12 @@ final class Generators {
         // About one tune in five is a focus tune (PLAN.md section 9), so the properties run
         // against the weighed tune balance too.
         Arbitrary<Boolean> focus = Arbitraries.integers().between(1, 5).map(n -> n == 1);
-        return Combinators.combine(length, mostlyTrue(), focus).as(Tuple::of).list().ofMaxSize(max)
+        // Keys too (PLAN.md section 9, tune keys), some left without one.
+        Arbitrary<TuneKey> key = Arbitraries.of(TuneKey.values()).injectNull(0.3);
+        return Combinators.combine(length, mostlyTrue(), focus, key).as(Tuple::of).list().ofMaxSize(max)
                 .map(specs -> IntStream.range(0, specs.size())
                         .mapToObj(i -> new Tune(type.name() + "-" + (i + 1), type.displayName() + " " + (i + 1), type,
-                                specs.get(i).get1(), "", specs.get(i).get2(), specs.get(i).get3()))
+                                specs.get(i).get1(), "", specs.get(i).get2(), specs.get(i).get3(), specs.get(i).get4()))
                         .toList());
     }
 

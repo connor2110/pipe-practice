@@ -4,7 +4,10 @@ import io.github.connor2110.pipepractice.api.ConflictException;
 import io.github.connor2110.pipepractice.api.NotFoundException;
 import io.github.connor2110.pipepractice.api.fixedset.FixedSetEntity;
 import io.github.connor2110.pipepractice.api.fixedset.FixedSetRepository;
+import io.github.connor2110.pipepractice.api.name.TuneKeys;
 import io.github.connor2110.pipepractice.api.name.UnlistedTuneNames;
+import io.github.connor2110.pipepractice.engine.model.TuneKey;
+import io.github.connor2110.pipepractice.engine.model.TuneType;
 import io.github.connor2110.pipepractice.api.session.PracticeSessionRepository;
 import io.github.connor2110.pipepractice.api.settings.UsualLengths;
 import java.util.List;
@@ -19,9 +22,11 @@ public class TuneService {
     private final UsualLengths usualLengths;
     private final PracticeSessionRepository sessions;
     private final UnlistedTuneNames unlisted;
+    private final TuneKeys keys;
 
     TuneService(TuneRepository tunes, FixedSetRepository fixedSets, UsualLengths usualLengths,
-            PracticeSessionRepository sessions, UnlistedTuneNames unlisted) {
+            PracticeSessionRepository sessions, UnlistedTuneNames unlisted, TuneKeys keys) {
+        this.keys = keys;
         this.tunes = tunes;
         this.fixedSets = fixedSets;
         this.usualLengths = usualLengths;
@@ -45,6 +50,10 @@ public class TuneService {
                 request.resolvedLengthSeconds(usualLengths::of, usualLengths::ofSize), request.resolvedParts(),
                 request.resolvedNotes(), request.resolvedInRotation());
         tune.setFocus(Boolean.TRUE.equals(request.focus()));
+        if (request.key() != null && request.resolvedKey() != null) {
+            keys.noteKey(tune.getName(), tune.getType(), request.resolvedKey());
+            tune.setKey(request.resolvedKey());
+        }
         unlisted.noteAdded(tune.getName(), tune.getType());
         return TuneResponse.of(tunes.save(tune));
     }
@@ -53,15 +62,33 @@ public class TuneService {
     public TuneResponse change(long id, TuneRequest request) {
         TuneEntity tune = find(id);
         // A new name or type counts as adding it; a change of length, notes or rotation doesn't.
-        if (!tune.getName().equals(request.name().strip()) || tune.getType() != request.type()) {
+        boolean renamed = !tune.getName().equals(request.name().strip()) || tune.getType() != request.type();
+        if (renamed) {
             unlisted.noteAdded(request.name(), request.type());
         }
+        TuneKey keyBefore = tune.getKey();
+        String nameBefore = tune.getName();
+        TuneType typeBefore = tune.getType();
         tune.update(request.name().strip(), request.type(),
                 request.resolvedLengthSeconds(usualLengths::of, usualLengths::ofSize), request.resolvedParts(),
                 request.resolvedNotes(), request.resolvedInRotation());
         if (request.focus() != null) {
             tune.setFocus(request.focus());
         }
+        // A key given anew (a new key, or the same tune renamed or retyped) is a vote for it.
+        // The tune's key after this change: as given, or (left out) the one it had.
+        TuneKey key = request.key() == null ? keyBefore : request.resolvedKey();
+        if (key != keyBefore || renamed) {
+            // Its vote moves with it: the old one goes, and the new one counts, so a correction or
+            // a rename leaves one vote, under the name and type the tune has now.
+            if (keyBefore != null) {
+                keys.takeBack(nameBefore, typeBefore, keyBefore);
+            }
+            if (key != null) {
+                keys.noteKey(request.name(), request.type(), key);
+            }
+        }
+        tune.setKey(key);
         return TuneResponse.of(tune);
     }
 
@@ -84,6 +111,9 @@ public class TuneService {
                     + ": delete the set first, or pause the tune instead");
         }
         sets.forEach(set -> set.removeTune(id));
+        if (tune.getKey() != null) {
+            keys.takeBack(tune.getName(), tune.getType(), tune.getKey());
+        }
         if (sessions.hasPlayedTune(id)) {
             tune.markDeleted();
         } else {

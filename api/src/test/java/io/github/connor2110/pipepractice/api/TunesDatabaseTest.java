@@ -99,7 +99,7 @@ class TunesDatabaseTest {
                          "usualLengths": {"MARCH_2_4": 110, "MARCH_3_4": 70, "MARCH_4_4": 95, "MARCH_6_8": 95,
                                           "MARCH_9_8": 70, "MARCH_12_8": 95,
                                           "STRATHSPEY": 65, "REEL": 50, "HORNPIPE": 95, "JIG": 65, "SLOW_AIR": 105},
-                         "piobaireachdLengths": {"SHORT": 420, "MEDIUM": 720, "LONG": 1200}, "advanced": false}
+                         "piobaireachdLengths": {"SHORT": 420, "MEDIUM": 720, "LONG": 1200}, "advanced": false, "tuneKeys": false}
                         """);
 
         var replaced = mvc.put().uri("/settings").contentType(MediaType.APPLICATION_JSON)
@@ -115,7 +115,7 @@ class TunesDatabaseTest {
                          "usualLengths": {"MARCH_2_4": 110, "MARCH_3_4": 70, "MARCH_4_4": 95, "MARCH_6_8": 95,
                                           "MARCH_9_8": 70, "MARCH_12_8": 95,
                                           "STRATHSPEY": 65, "REEL": 50, "HORNPIPE": 95, "JIG": 65, "SLOW_AIR": 105},
-                         "piobaireachdLengths": {"SHORT": 420, "MEDIUM": 720, "LONG": 1200}, "advanced": false}
+                         "piobaireachdLengths": {"SHORT": 420, "MEDIUM": 720, "LONG": 1200}, "advanced": false, "tuneKeys": false}
                         """);
         assertThat(mvc.put().uri("/settings").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"usualMinutes\": 0}").exchange()).hasStatus(HttpStatus.BAD_REQUEST);

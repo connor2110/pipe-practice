@@ -134,7 +134,8 @@ The engine fills the chosen length by picking items, keeping these even in this 
 1. **Tune balance.** Prefer the tunes most behind: fewest plays in the last 4 weeks.
    A focus tune's plays count half (with Advanced on, §9), so it comes up about twice as
    often. Tunes with the same number of plays, so weighed, are **equally behind**; among them, pairing
-   variety (rule 2) decides first, then the longest since last played (looking back over
+   variety (rule 2) decides first (in a set of tunes of one type with Tune keys on, a
+   different key comes before it: §9), then the longest since last played (looking back over
    the whole log). Break any remaining tie by a stable order, never at random, so the
    same inputs always give the same recommendation and it can be tested.
    - Balance is **within a type only**, by number of plays: marches against the other
@@ -378,6 +379,20 @@ Document it with OpenAPI.
   is marked done and moves on; "Done" moves on early and "Skip" leaves it not done. On a
   short night it may be dropped: after the other items, before the last MSR, piobaireachd
   or fixed set. A longer night never adds another.
+- **Tune keys, a setting under Advanced** (Connor, 5 Dec 2026). A tune can have a key:
+  A, D, B minor or G, or none. Those four cover nearly all light music (Tim Cummings'
+  survey of over 1,000 tunes for Piping Today: A in its forms about 63%, D 28%, B minor
+  5-6%, G 1%); a tune in another key, or one that changes key, is left without one. Keys
+  count only in a set of tunes of one type, such as two 6/8 marches, never in a format's
+  combination such as an MSR or a hornpipe and jig. In such a set, among tunes equally
+  behind, one in a key the set hasn't got yet comes first, ahead of pairing variety
+  (Connor, 5 Dec 2026: most pipers won't enter keys, so where they have, keys win). So two
+  6/8s come in A and D where the balance allows; the balance still comes first, and a tune
+  with no key never clashes. No list of tunes and keys exists to load (The Session matched about
+  5% of the catalogue, with errors), so Birl learns them: each tune saved in a key is a
+  vote for that name and type, and a catalogue name whose votes agree (two in three) is
+  suggested in that key. Changing a tune's key, renaming it or deleting it takes its old
+  vote back, so a correction leaves one vote. Only counts are kept, never who.
 - **Tune lengths default by type,** and the piper can change any tune's length.
 - **Parts per type:** 4 for a 2/4 march, 6/8 march, strathspey, reel, hornpipe and jig;
   2 for a 3/4 march, 4/4 march, 9/8 march, 12/8 march and slow air.

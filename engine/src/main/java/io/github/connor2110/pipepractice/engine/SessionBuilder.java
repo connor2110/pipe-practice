@@ -153,10 +153,10 @@ final class SessionBuilder {
             return switch (kind) {
                 case ItemKind.OfFormat(String formatId) -> {
                     Format format = repertoire.format(formatId).orElseThrow();
-                    yield pickTunes(format.slots()).map(tunes -> new PracticeItem.Combination(format, tunes));
+                    yield pickTunes(format.slots(), false).map(tunes -> new PracticeItem.Combination(format, tunes));
                 }
                 case ItemKind.OfType(TuneType type, int size) ->
-                        pickTunes(Collections.nCopies(size, type)).map(tunes -> new PracticeItem.Group(type, tunes));
+                        pickTunes(Collections.nCopies(size, type), true).map(tunes -> new PracticeItem.Group(type, tunes));
                 case ItemKind.AnyFixedSet() ->
                         pickFixedSet(repertoire.fixedSets().stream().filter(FixedSet::inRotation).toList());
                 case ItemKind.NamedFixedSet(String id) ->
@@ -166,14 +166,18 @@ final class SessionBuilder {
             };
         }
 
-        /** Fills the slots one after another, so each choice can avoid pairings with the earlier ones. */
-        private Optional<List<Tune>> pickTunes(List<TuneType> slots) {
+        /**
+         * Fills the slots one after another, so each choice can avoid pairings with the earlier ones.
+         * {@code byKey}: a set of tunes of one type, where keys count (Connor, 5 Dec 2026); never a
+         * format's combination, such as an MSR or a hornpipe and jig.
+         */
+        private Optional<List<Tune>> pickTunes(List<TuneType> slots, boolean byKey) {
             if (slots.stream().anyMatch(type -> repertoire.inRotation(type).isEmpty())) {
                 return Optional.empty();
             }
             List<Tune> chosen = new ArrayList<>();
             for (TuneType type : slots) {
-                Tune tune = repertoire.inRotation(type).stream().min(tuneOrder(chosen)).orElseThrow();
+                Tune tune = repertoire.inRotation(type).stream().min(tuneOrder(chosen, byKey)).orElseThrow();
                 chosen.add(tune);
                 // From now on it counts as played, for the rest of this item and of the session.
                 countTune(tune);
@@ -186,7 +190,7 @@ final class SessionBuilder {
          * The order in which tunes of one type are preferred, best first. Each step only breaks
          * ties left by the steps before it.
          */
-        private Comparator<Tune> tuneOrder(List<Tune> chosenForThisItem) {
+        private Comparator<Tune> tuneOrder(List<Tune> chosenForThisItem, boolean byKey) {
             return Comparator
                     // Never the same tune twice in one item while another of the type is free. Once
                     // every tune is in the item, the counts tonight decide which repeats (below).
@@ -201,6 +205,10 @@ final class SessionBuilder {
                     // Rule 1, tune balance: fewest plays in the last 4 weeks, tonight's included. A
                     // focus tune's count for half, so it comes up about twice as often.
                     .thenComparingInt(tune -> tune.weighedPlays(history.tunePlays(tune.id())))
+                    // Tune keys (with them on), only in a set of tunes of one type: among tunes
+                    // equally behind, one in a key the set hasn't got yet comes first, ahead of
+                    // pairing variety (Connor, 5 Dec 2026). A tune with no key never clashes.
+                    .thenComparingInt(tune -> byKey && keyClashes(tune, chosenForThisItem) ? 1 : 0)
                     // Rule 2, pairing variety: among tunes equally behind, the one paired least
                     // often with the tunes already chosen for this item.
                     .thenComparingInt(tune -> pairingsWith(tune, chosenForThisItem))
@@ -212,6 +220,11 @@ final class SessionBuilder {
 
         private boolean needsPlayBeforeDate(Tune tune) {
             return finalDaysStart.isPresent() && !history.tunePlayedSince(tune.id(), finalDaysStart.get());
+        }
+
+        private static boolean keyClashes(Tune tune, List<Tune> chosen) {
+            return tune.key() != null
+                    && chosen.stream().anyMatch(other -> other.type() == tune.type() && other.key() == tune.key());
         }
 
         private int pairingsWith(Tune tune, List<Tune> chosen) {

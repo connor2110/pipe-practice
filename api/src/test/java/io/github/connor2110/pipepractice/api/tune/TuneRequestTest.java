@@ -19,61 +19,61 @@ class TuneRequestTest {
 
     @Test
     void thePipersOwnUsualLengthIsUsed() {
-        assertThat(new TuneRequest("Reel", TuneType.REEL, null, null, null, null, null, null)
+        assertThat(new TuneRequest("Reel", TuneType.REEL, null, null, null, null, null, null, null)
                 .resolvedLengthSeconds(type -> Optional.of(48), SIZES)).isEqualTo(48);
     }
 
     @Test
     void aGivenLengthWins() {
-        assertThat(new TuneRequest("Reel", TuneType.REEL, 55, null, null, null, null, null).resolvedLengthSeconds(USUAL, SIZES)).isEqualTo(55);
+        assertThat(new TuneRequest("Reel", TuneType.REEL, 55, null, null, null, null, null, null).resolvedLengthSeconds(USUAL, SIZES)).isEqualTo(55);
     }
 
     @Test
     void otherwiseTheTypesDefault() {
-        assertThat(new TuneRequest("March", TuneType.MARCH_3_4, null, null, null, null, null, null).resolvedLengthSeconds(USUAL, SIZES))
+        assertThat(new TuneRequest("March", TuneType.MARCH_3_4, null, null, null, null, null, null, null).resolvedLengthSeconds(USUAL, SIZES))
                 .isEqualTo(70);
     }
 
     @Test
     void aPiobaireachdIsShortMediumOrLong() {
-        assertThat(new TuneRequest("P", TuneType.PIOBAIREACHD, null, PiobaireachdLength.LONG, null, null, null, null)
+        assertThat(new TuneRequest("P", TuneType.PIOBAIREACHD, null, PiobaireachdLength.LONG, null, null, null, null, null)
                 .resolvedLengthSeconds(USUAL, SIZES)).isEqualTo(1200);
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> new TuneRequest("P", TuneType.PIOBAIREACHD, null, null, null, null, null, null).resolvedLengthSeconds(USUAL, SIZES))
+                .isThrownBy(() -> new TuneRequest("P", TuneType.PIOBAIREACHD, null, null, null, null, null, null, null).resolvedLengthSeconds(USUAL, SIZES))
                 .withMessageContaining("piobaireachdLength");
     }
 
     @Test
     void thePipersOwnPiobaireachdSizeIsUsed() {
-        assertThat(new TuneRequest("P", TuneType.PIOBAIREACHD, null, PiobaireachdLength.MEDIUM, null, null, null, null)
+        assertThat(new TuneRequest("P", TuneType.PIOBAIREACHD, null, PiobaireachdLength.MEDIUM, null, null, null, null, null)
                 .resolvedLengthSeconds(USUAL, size -> 900)).isEqualTo(900);
     }
 
     @Test
     void aTuneGivenNoLengthHasItsTypesUsualParts() {
-        assertThat(new TuneRequest("March", TuneType.MARCH_6_8, null, null, null, null, null, null).resolvedParts()).isEqualTo(4);
-        assertThat(new TuneRequest("March", TuneType.MARCH_3_4, null, null, null, null, null, null).resolvedParts()).isEqualTo(2);
+        assertThat(new TuneRequest("March", TuneType.MARCH_6_8, null, null, null, null, null, null, null).resolvedParts()).isEqualTo(4);
+        assertThat(new TuneRequest("March", TuneType.MARCH_3_4, null, null, null, null, null, null, null).resolvedParts()).isEqualTo(2);
     }
 
     @Test
     void givenPartsAreKeptAndALengthAloneHasNone() {
-        assertThat(new TuneRequest("Reel", TuneType.REEL, 70, null, 6, null, null, null).resolvedParts()).isEqualTo(6);
-        assertThat(new TuneRequest("Reel", TuneType.REEL, 70, null, null, null, null, null).resolvedParts()).isNull();
+        assertThat(new TuneRequest("Reel", TuneType.REEL, 70, null, 6, null, null, null, null).resolvedParts()).isEqualTo(6);
+        assertThat(new TuneRequest("Reel", TuneType.REEL, 70, null, null, null, null, null, null).resolvedParts()).isNull();
     }
 
     @Test
     void aPiobaireachdHasNoParts() {
-        assertThat(new TuneRequest("P", TuneType.PIOBAIREACHD, null, PiobaireachdLength.SHORT, null, null, null, null)
+        assertThat(new TuneRequest("P", TuneType.PIOBAIREACHD, null, PiobaireachdLength.SHORT, null, null, null, null, null)
                 .resolvedParts()).isNull();
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> new TuneRequest("P", TuneType.PIOBAIREACHD, null, PiobaireachdLength.SHORT, 3, null, null, null)
+                .isThrownBy(() -> new TuneRequest("P", TuneType.PIOBAIREACHD, null, PiobaireachdLength.SHORT, 3, null, null, null, null)
                         .resolvedParts())
                 .withMessageContaining("no parts");
     }
 
     @Test
     void notesAndRotationHaveDefaults() {
-        TuneRequest request = new TuneRequest("Jig", TuneType.JIG, null, null, null, null, null, null);
+        TuneRequest request = new TuneRequest("Jig", TuneType.JIG, null, null, null, null, null, null, null);
 
         assertThat(request.resolvedNotes()).isEmpty();
         assertThat(request.resolvedInRotation()).isTrue();

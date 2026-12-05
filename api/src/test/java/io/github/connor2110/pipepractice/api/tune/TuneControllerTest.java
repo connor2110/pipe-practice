@@ -50,7 +50,7 @@ class TuneControllerTest {
 
     @Test
     void addingATuneAnswers201WithItsAddress() {
-        given(tunes.add(any())).willReturn(new TuneResponse(7, "Reel A", TuneType.REEL, 50, 4, "", true, false));
+        given(tunes.add(any())).willReturn(new TuneResponse(7, "Reel A", TuneType.REEL, 50, 4, "", true, false, null));
 
         var result = mvc.post().uri("/tunes").contentType(MediaType.APPLICATION_JSON)
                 .content("""

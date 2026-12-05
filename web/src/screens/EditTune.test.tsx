@@ -26,7 +26,7 @@ beforeEach(() => {
     if (path.startsWith('/api/tune-names')) {
       return Response.json([
         { name: 'The Glen Example', type: 'REEL' },
-        { name: 'Glenside Made-up March', type: 'MARCH_2_4' },
+        { name: 'Glenside Made-up March', type: 'MARCH_2_4', key: 'D' },
       ])
     }
     if (path === '/api/tunes/7' && method === 'DELETE') {
@@ -221,4 +221,30 @@ test('with Advanced on, a tune can be made a focus tune; with it off, the switch
   // Left out, so the tune stays as it was.
   await waitFor(() => expect(saves()).toHaveLength(1))
   expect(saves()[0]?.body).not.toHaveProperty('focus')
+})
+
+test('with Tune keys on, a tune gets a key, and a suggestion brings the key pipers agree on', async () => {
+  const onClose = vi.fn()
+  render(<EditTune tuneId={null} types={types} date="2026-12-05" advanced tuneKeys onClose={onClose} />)
+
+  await userEvent.type(screen.getByRole('combobox', { name: 'Name' }), 'Glens')
+  await userEvent.click(await screen.findByRole('option', { name: /Glenside Made-up March/ }))
+  const keys = screen.getByRole('group', { name: 'Key' })
+  expect(within(keys).getByRole('button', { name: 'D' })).toHaveAttribute('aria-pressed', 'true')
+  await userEvent.click(within(keys).getByRole('button', { name: 'A' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+  await waitFor(() => expect(onClose).toHaveBeenCalledWith(true))
+  expect(saves()[0]?.body).toMatchObject({ name: 'Glenside Made-up March', type: 'MARCH_2_4', key: 'A' })
+})
+
+test('with Tune keys off, there are no key chips and no key is sent', async () => {
+  const onClose = vi.fn()
+  render(<EditTune tuneId={10} types={types} date="2026-12-05" advanced onClose={onClose} />)
+
+  await screen.findByRole('switch', { name: 'Focus tune' })
+  expect(screen.queryByRole('group', { name: 'Key' })).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(saves()).toHaveLength(1))
+  expect(saves()[0]?.body).not.toHaveProperty('key')
 })

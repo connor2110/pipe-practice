@@ -22,7 +22,7 @@ export function Repertoire({ date }: { date: string }) {
   // sets need, so if those fail, just the fixed sets say so.
   const loaded = useLoad(() => Promise.all([api.progress(date), api.tuneTypes(),
     api.fixedSets().catch(() => null), api.tunes().catch(() => null),
-    api.settings().then((settings) => settings.advanced ?? false).catch(() => false)]), `${date}-${version}`)
+    api.settings().catch(() => null)]), `${date}-${version}`)
   const [filter, setFilter] = useState<Filter>('ALL')
   const [editing, setEditing] = useState<Editing>(null)
 
@@ -37,7 +37,9 @@ export function Repertoire({ date }: { date: string }) {
       </main>
     )
   }
-  const [progress, types, fixedSets, tunes, advanced] = loaded.value
+  const [progress, types, fixedSets, tunes, settings] = loaded.value
+  const advanced = settings?.advanced ?? false
+  const tuneKeys = advanced && (settings?.tuneKeys ?? false)
   // Focus tunes, tagged while Advanced is on.
   const focus = new Set(advanced && tunes !== null ? tunes.filter((tune) => tune.focus).map((tune) => tune.id) : [])
   const close = (changed: boolean) => {
@@ -50,6 +52,7 @@ export function Repertoire({ date }: { date: string }) {
     const inSets = fixedSets === null ? null
       : fixedSets.filter((set) => editing.id !== null && set.tuneIds.includes(editing.id)).map((set) => set.name)
     return <EditTune tuneId={editing.id} types={types} recent={recent} inSets={inSets} date={date} advanced={advanced}
+      tuneKeys={tuneKeys}
       onClose={close} />
   }
   const setsMissing = (

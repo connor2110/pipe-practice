@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Minus, Plus } from 'lucide-react'
-import { api, ApiError, type Tune, type TuneChange, type TuneType, type TuneTypeInfo } from '../api'
+import { api, ApiError, TUNE_KEYS, type Tune, type TuneChange, type TuneKey, type TuneType, type TuneTypeInfo } from '../api'
 import { minutesAndSeconds, sinceLastPlayed, typeChip } from '../format'
 import { Sheet } from '../Sheet'
 import { useLoad } from '../useLoad'
@@ -14,7 +14,7 @@ const SIZE_NAMES: Record<Size, string> = { SHORT: 'Short', MEDIUM: 'Medium', LON
  * a length set by hand), whether it's in rotation, and deleting it. The tune remembers its parts
  * (Connor, 5 Dec 2026); one added before that has them worked out from its length.
  */
-export function EditTune({ tuneId, types, recent, inSets = [], date, advanced = false, onClose }: {
+export function EditTune({ tuneId, types, recent, inSets = [], date, advanced = false, tuneKeys = false, onClose }: {
   tuneId: number | null
   types: TuneTypeInfo[]
   recent?: { plays: number; lastPlayed: string | null }
@@ -23,23 +23,27 @@ export function EditTune({ tuneId, types, recent, inSets = [], date, advanced = 
   date: string
   /** Advanced is on in Settings: the focus tune switch shows. */
   advanced?: boolean
+  /** Tune keys is on as well: the key chips show. */
+  tuneKeys?: boolean
   onClose: (changed: boolean) => void
 }) {
   if (tuneId === null) {
-    return <TuneForm tune={null} types={types} inSets={[]} date={date} advanced={advanced} onClose={onClose} />
+    return <TuneForm tune={null} types={types} inSets={[]} date={date} advanced={advanced} tuneKeys={tuneKeys}
+      onClose={onClose} />
   }
   return <LoadedTune tuneId={tuneId} types={types} recent={recent} inSets={inSets} date={date} advanced={advanced}
-    onClose={onClose} />
+    tuneKeys={tuneKeys} onClose={onClose} />
 }
 
 /** An existing tune: loaded, then its form. */
-function LoadedTune({ tuneId, types, recent, inSets, date, advanced, onClose }: {
+function LoadedTune({ tuneId, types, recent, inSets, date, advanced, tuneKeys, onClose }: {
   tuneId: number
   types: TuneTypeInfo[]
   recent?: { plays: number; lastPlayed: string | null }
   inSets: string[] | null
   date: string
   advanced: boolean
+  tuneKeys: boolean
   onClose: (changed: boolean) => void
 }) {
   const existing = useLoad(() => api.tune(tuneId), String(tuneId))
@@ -55,16 +59,17 @@ function LoadedTune({ tuneId, types, recent, inSets, date, advanced, onClose }: 
     )
   }
   return <TuneForm tune={existing.value} types={types} recent={recent} inSets={inSets} date={date} advanced={advanced}
-    onClose={onClose} />
+    tuneKeys={tuneKeys} onClose={onClose} />
 }
 
-function TuneForm({ tune, types, recent, inSets, date, advanced, onClose }: {
+function TuneForm({ tune, types, recent, inSets, date, advanced, tuneKeys, onClose }: {
   tune: Tune | null
   types: TuneTypeInfo[]
   recent?: { plays: number; lastPlayed: string | null }
   inSets: string[] | null
   date: string
   advanced: boolean
+  tuneKeys: boolean
   onClose: (changed: boolean) => void
 }) {
   const [name, setName] = useState(tune?.name ?? '')
@@ -97,6 +102,8 @@ function TuneForm({ tune, types, recent, inSets, date, advanced, onClose }: {
     (info?.lengthChoices?.find((c) => c.lengthSeconds === tune?.lengthSeconds)?.size as Size | undefined) ?? 'MEDIUM')
   const [inRotation, setInRotation] = useState(tune?.inRotation ?? true)
   const [focus, setFocus] = useState(tune?.focus ?? false)
+  const [key, setKey] = useState<TuneKey | null>(tune?.key ?? null)
+  const keys = advanced && tuneKeys
   const [problem, setProblem] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
   // While a save is on its way, a second tap doesn't add the tune twice.
@@ -119,6 +126,7 @@ function TuneForm({ tune, types, recent, inSets, date, advanced, onClose }: {
     const change: TuneChange = { name: name.trim(), type, inRotation, notes: tune?.notes ?? '' }
     // Only with Advanced on: otherwise it isn't shown, and a tune stays as it was.
     if (advanced) change.focus = focus
+    if (keys) change.key = key ?? 'NONE'
     if (byHand === null && piobaireachd) {
       change.piobaireachdLength = size
     } else {
@@ -172,6 +180,8 @@ function TuneForm({ tune, types, recent, inSets, date, advanced, onClose }: {
       <NameField value={name} types={types} onChange={setName} onPick={(picked) => {
         setName(picked.name)
         chooseType(picked.type)
+        // The key pipers agree it's in, as a start: the piper can change it.
+        if (picked.key) setKey(picked.key)
       }} />
 
       <fieldset className="field">
@@ -235,6 +245,19 @@ function TuneForm({ tune, types, recent, inSets, date, advanced, onClose }: {
         <input type="checkbox" role="switch" checked={inRotation} onChange={(event) => setInRotation(event.target.checked)} />
       </label>
       {!inRotation && <p className="secondary">Paused: it won't be recommended, and its history is kept.</p>}
+      {keys && (
+        <div className="field">
+          <span className="field-label" id="tune-key">Key</span>
+          <div className="chips" role="group" aria-labelledby="tune-key">
+            {TUNE_KEYS.map((choice) => (
+              <button key={choice.key} type="button" className="chip" aria-pressed={key === choice.key}
+                onClick={() => setKey(choice.key)}>{choice.name}</button>
+            ))}
+            <button type="button" className="chip" aria-pressed={key === null} onClick={() => setKey(null)}>None</button>
+          </div>
+          <p className="secondary">A set of one type, such as two 6/8 marches, comes in different keys where it can.</p>
+        </div>
+      )}
       {advanced && (
         <>
           <label className="field switch-row">

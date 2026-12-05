@@ -72,6 +72,7 @@ function SettingsForm({ settings, types, date, backTo, onClose, onReview }: {
   // The settings as last saved: "Saved." shows only while the form still says the same.
   const [savedAs, setSavedAs] = useState<string | null>(null)
   const [advanced, setAdvanced] = useState(settings.advanced ?? false)
+  const [tuneKeys, setTuneKeys] = useState(settings.tuneKeys ?? false)
   // Length fields whose text isn't m:ss yet: Save waits for them.
   const [unreadable, setUnreadable] = useState<ReadonlySet<string>>(new Set())
 
@@ -85,6 +86,7 @@ function SettingsForm({ settings, types, date, backTo, onClose, onReview }: {
     usualLengths: lengths,
     piobaireachdLengths: sizes,
     advanced,
+    tuneKeys,
   }
   const saved = savedAs === JSON.stringify(asSaved)
 
@@ -174,7 +176,20 @@ function SettingsForm({ settings, types, date, backTo, onClose, onReview }: {
         </label>
         <p className="secondary">
           Focus tunes: mark a tune you're polishing and it comes up about twice as often as the rest of its type.
+          Timed blocks: a warm-up or technique in a plan, with a countdown.
         </p>
+        {advanced && (
+          <>
+            <label className="field switch-row">
+              <span>Tune keys</span>
+              <input type="checkbox" role="switch" checked={tuneKeys} onChange={(event) => setTuneKeys(event.target.checked)} />
+            </label>
+            <p className="secondary">
+              Give each tune its key (A, D, B minor or G). A set of one type, such as two 6/8 marches, then comes in
+              different keys where it can. MSRs and hornpipe and jigs are left as they are.
+            </p>
+          </>
+        )}
       </section>
 
       <HomeScreen />

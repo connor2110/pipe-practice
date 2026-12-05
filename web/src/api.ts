@@ -131,6 +131,8 @@ export interface Tune {
   inRotation: boolean
   /** A focus tune: about twice as often as the rest of its type, while Advanced is on. */
   focus: boolean
+  /** Its key, if the piper has said (Tune keys, under Advanced). */
+  key?: TuneKey | null
 }
 
 /** A tune to add or change: leave the length out for the type's usual length. */
@@ -144,12 +146,23 @@ export interface TuneChange {
   inRotation?: boolean
   /** Left out, a new tune isn't a focus tune and a changed one stays as it was. */
   focus?: boolean
+  /** Left out, a new tune has none and a changed one keeps its own; NONE takes it off. */
+  key?: TuneKey | 'NONE'
 }
 
 export interface TuneNameSuggestion {
   name: string
   type: TuneType
+  /** The key pipers agree it's in, if they do. */
+  key?: TuneKey
 }
+
+/** A tune's key as pipers name it (Tune keys, under Advanced). */
+export type TuneKey = 'A' | 'D' | 'B_MINOR' | 'G'
+
+export const TUNE_KEYS: { key: TuneKey; name: string }[] = [
+  { key: 'A', name: 'A' }, { key: 'D', name: 'D' }, { key: 'B_MINOR', name: 'B minor' }, { key: 'G', name: 'G' },
+]
 
 /** A name pipers added that the catalogue doesn't have: as first typed, how often and when last. */
 export interface UnlistedName {
@@ -186,8 +199,10 @@ export interface Settings {
   usualLengths: Partial<Record<TuneType, number>>
   /** A short, medium and long piobaireachd's length in seconds: what a new one starts with. */
   piobaireachdLengths: Partial<Record<PiobaireachdSize, number>>
-  /** Focus tunes, and later warm-up blocks and tune keys. Left out of a save, it stays as it is. */
+  /** Focus tunes, timed blocks, and the Tune keys setting. Left out of a save, it stays as it is. */
   advanced?: boolean
+  /** Under Advanced: tunes have keys, and an item prefers different keys. */
+  tuneKeys?: boolean
 }
 
 export type PiobaireachdSize = 'SHORT' | 'MEDIUM' | 'LONG'

@@ -12,6 +12,7 @@ import io.github.connor2110.pipepractice.engine.model.Block;
 import io.github.connor2110.pipepractice.engine.model.FixedSet;
 import io.github.connor2110.pipepractice.engine.model.Format;
 import io.github.connor2110.pipepractice.engine.model.ItemKind;
+import io.github.connor2110.pipepractice.engine.model.Repertoire;
 import io.github.connor2110.pipepractice.engine.model.SessionPlan;
 import io.github.connor2110.pipepractice.engine.model.Settings;
 import io.github.connor2110.pipepractice.engine.model.Tune;
@@ -34,6 +35,7 @@ import net.jqwik.api.ForAll;
 import net.jqwik.api.Property;
 import net.jqwik.api.Provide;
 import net.jqwik.api.constraints.IntRange;
+import net.jqwik.api.statistics.Statistics;
 
 /** The engine properties listed in PLAN.md section 5, checked against random inputs. */
 class RecommenderProperties {
@@ -66,6 +68,63 @@ class RecommenderProperties {
         Set<String> ids = tunes.stream().map(Tune::id).collect(Collectors.toSet());
         return log.sessions().stream().allMatch(night -> night.items().stream()
                 .mapToLong(item -> item.playedTuneIds().stream().filter(ids::contains).count()).sum() <= 1);
+    }
+
+    /**
+     * Whether a tune shares its key with a tune of its type already in the item; a tune with no
+     * key never does.
+     */
+    private static boolean clashes(Tune tune, List<Tune> earlier) {
+        return tune.key() != null
+                && earlier.stream().anyMatch(other -> other.type() == tune.type() && other.key() == tune.key());
+    }
+
+    // Tune keys (PLAN.md section 9), only in a set of tunes of one type: the set never takes a
+    // tune in a key it already has while a free tune of the type just as far behind, in another
+    // key or none, was there. Keys come before pairing variety (Connor, 5 Dec 2026). No date is
+    // set, so the date rule can't decide first.
+    @Property
+    void aSetOfOneTypePrefersADifferentKeyAmongTunesEquallyBehind(@ForAll("scenarios") Scenario scenario,
+            @ForAll("types") TuneType type, @ForAll @IntRange(min = 2, max = 4) int size) {
+        SessionPlan plan = new SessionPlan("set", "Set", 1, List.of(new Block(new ItemKind.OfType(type, size), 1)));
+        List<Tune> tunes = recommender.recommend(RecommendationRequest.usual(scenario.repertoire(), List.of(plan),
+                        Settings.usualLength(Duration.ofHours(10)), scenario.log(), TODAY))
+                .session().items().stream().findFirst().map(PracticeItem::tunes).orElse(List.of());
+        boolean couldClash = false;
+        for (int slot = 1; slot < tunes.size(); slot++) {
+            List<Tune> earlier = tunes.subList(0, slot);
+            Tune chosen = tunes.get(slot);
+            int chosenPlays = weighed(scenario.log(), chosen, TODAY);
+            List<Tune> rivals = scenario.repertoire().inRotation(type).stream()
+                    .filter(other -> !earlier.contains(other))
+                    .filter(other -> weighed(scenario.log(), other, TODAY) == chosenPlays)
+                    .toList();
+            couldClash |= rivals.stream().anyMatch(other -> clashes(other, earlier));
+            if (clashes(chosen, earlier)) {
+                assertThat(rivals).as("%s clashes with %s while an equally-behind tune in another key was free",
+                        chosen, earlier).allMatch(other -> clashes(other, earlier));
+            }
+        }
+        // Runs where a clash was possible at all, so a run that never reaches one shows.
+        Statistics.label("a clash was possible").collect(couldClash);
+        Statistics.label("a clash was possible").coverage(coverage -> coverage.check(true).count(n -> n > 0));
+    }
+
+    // Keys never count in a format's combination, such as an MSR (Connor, 5 Dec 2026): with keys
+    // taken away, the same item comes.
+    @Property
+    void keysNeverChangeAFormatsCombination(@ForAll("scenarios") Scenario scenario, @ForAll("formats") Format format) {
+        Repertoire keyless = new Repertoire(
+                scenario.repertoire().tunes().stream().map(tune -> tune.inKey(null)).toList(),
+                scenario.repertoire().formats(), scenario.repertoire().fixedSets());
+        Scenario withoutKeys = new Scenario(keyless, scenario.plans(), scenario.settings(), scenario.log());
+
+        assertThat(recommendFormat(scenario, format).map(PracticeItem::tunes).map(RecommenderProperties::ids))
+                .isEqualTo(recommendFormat(withoutKeys, format).map(PracticeItem::tunes).map(RecommenderProperties::ids));
+    }
+
+    private static List<String> ids(List<Tune> tunes) {
+        return tunes.stream().map(Tune::id).toList();
     }
 
     private static int gap(List<Integer> counts) {
