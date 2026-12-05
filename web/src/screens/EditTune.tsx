@@ -19,7 +19,7 @@ export function EditTune({ tuneId, types, recent, inSets = [], date, onClose }: 
   types: TuneTypeInfo[]
   recent?: { plays: number; lastPlayed: string | null }
   /** The names of the fixed sets the tune is in, which deleting it takes it out of. */
-  inSets?: string[]
+  inSets?: string[] | null
   date: string
   onClose: (changed: boolean) => void
 }) {
@@ -34,7 +34,7 @@ function LoadedTune({ tuneId, types, recent, inSets, date, onClose }: {
   tuneId: number
   types: TuneTypeInfo[]
   recent?: { plays: number; lastPlayed: string | null }
-  inSets: string[]
+  inSets: string[] | null
   date: string
   onClose: (changed: boolean) => void
 }) {
@@ -57,7 +57,7 @@ function TuneForm({ tune, types, recent, inSets, date, onClose }: {
   tune: Tune | null
   types: TuneTypeInfo[]
   recent?: { plays: number; lastPlayed: string | null }
-  inSets: string[]
+  inSets: string[] | null
   date: string
   onClose: (changed: boolean) => void
 }) {
@@ -247,7 +247,8 @@ function TuneForm({ tune, types, recent, inSets, date, onClose }: {
       )}
       {tune && confirming && (
         <Sheet title={`Delete ${tune.name}?`} onClose={() => setConfirming(false)}>
-          <p>It leaves your repertoire{inSets.length > 0 && <> and {joinNames(inSets)}</>}. The nights you've
+          <p>It leaves your repertoire{inSets === null ? " and any fixed set it's in"
+            : inSets.length > 0 && <> and {joinNames(inSets)}</>}. The nights you've
             already played it on still count towards your streak.</p>
           {tune.inRotation && <button type="button" className="primary-button" onClick={pause}>Pause it instead</button>}
           <div className="outlined-pair">

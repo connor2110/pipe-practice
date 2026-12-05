@@ -43,7 +43,9 @@ export function Repertoire({ date }: { date: string }) {
   }
   if (editing?.kind === 'tune') {
     const recent = progress.tunes.find((tune) => tune.id === editing.id)
-    const inSets = fixedSets.filter((set) => editing.id !== null && set.tuneIds.includes(editing.id)).map((set) => set.name)
+    // The sets it's in, for the delete sheet; null if they didn't load.
+    const inSets = fixedSets === null ? null
+      : fixedSets.filter((set) => editing.id !== null && set.tuneIds.includes(editing.id)).map((set) => set.name)
     return <EditTune tuneId={editing.id} types={types} recent={recent} inSets={inSets} date={date} onClose={close} />
   }
   const setsMissing = (

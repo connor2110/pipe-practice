@@ -121,3 +121,15 @@ test('a tune\'s delete sheet names the sets it leaves', async () => {
 
   expect(screen.getByRole('dialog', { name: 'Delete Reel A?' })).toHaveTextContent('It leaves your repertoire and Practice Medley.')
 })
+
+test("if the fixed sets didn't load, a tune's delete sheet still says it leaves any set it's in", async () => {
+  const served = fetch
+  vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) =>
+    path === '/api/fixed-sets' ? Response.json({ detail: 'The server is busy' }, { status: 503 }) : served(path, init)))
+  render(<Repertoire date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: /Reel A/ }))
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Delete this tune' }))
+
+  expect(screen.getByRole('dialog', { name: 'Delete Reel A?' })).toHaveTextContent("It leaves your repertoire and any fixed set it's in.")
+})
