@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, newStartKey, startSession, type Item } from '../api'
+import { api, ApiError, friendlyError, newStartKey, startSession, type Item } from '../api'
 import { useOnline } from '../useOnline'
 import { blankPlayed, isTimed, loggedIndex } from './timed'
 
@@ -53,11 +53,19 @@ export interface SessionLog {
   saved: () => Promise<void>
   /** Why the log is behind the screen, while it is. */
   error: string | null
+  /** Whether the writes behind `error` are being tried again (a refusal isn't: it says why). */
+  retrying: boolean
   /** Whether anything tonight hasn't reached the log yet: a tick, a change of items, the session. */
   pending: boolean
   /** Whether tonight's session is in the log yet: once it is, the plan's suggestions are settled. */
   started: boolean
 }
+
+/** How long before a write that failed is tried again by itself. */
+const RETRY_MS = 10_000
+
+/** What the screen says while writes that couldn't reach Birl wait to be tried again. */
+export const NOT_SAVED_YET = 'Not saved yet. Trying again.'
 
 /**
  * Logs tonight as the piper goes (docs/PLAN.md, "log as you go"). The session goes into the log
@@ -74,15 +82,15 @@ export interface SessionLog {
  * reaches the log it waits too (`itemsUnsent`), and goes first. Starting the session sends what's
  * played already, so a start after a change carries the ticks made before that change.
  */
-/** How long before a write that failed is tried again by itself. */
-const RETRY_MS = 10_000
-
 export function useSessionLog(date: string, planId: number, lengthSeconds: number, initial: Item[],
   resume?: Resume): SessionLog {
   const startPlayed = resume?.played ?? blankPlayed(initial)
   const [items, setItems] = useState<Item[]>(initial)
   const [played, setPlayed] = useState<Played>(startPlayed)
   const [error, setError] = useState<string | null>(null)
+  const [retrying, setRetrying] = useState(false)
+  // Each failure counts anew, so the retry below is set again after one that fails too.
+  const [failures, setFailures] = useState(0)
   const { online } = useOnline()
   const [loggedId, setLoggedId] = useState<number | null>(resume?.sessionId ?? null)
   const [started, setStarted] = useState(resume !== undefined)
@@ -170,8 +178,18 @@ export function useSessionLog(date: string, planId: number, lengthSeconds: numbe
   function flush() {
     queue.current = queue.current
       .then(send)
-      .then(() => setError(null))
-      .catch((thrown: unknown) => setError(thrown instanceof Error ? thrown.message : String(thrown)))
+      .then(() => {
+        setError(null)
+        setRetrying(false)
+      })
+      .catch((thrown: unknown) => {
+        // The API refusing a write (4xx) won't change by trying again: say its sentence. Anything
+        // else (no connection, the server down) is tried again by itself.
+        const refused = thrown instanceof ApiError && thrown.status >= 400 && thrown.status < 500
+        setError(refused ? friendlyError(thrown) : NOT_SAVED_YET)
+        setRetrying(!refused)
+        setFailures((n) => n + 1)
+      })
   }
 
   // When the connection comes back, whatever is waiting goes (DESIGN.md, "Offline").
@@ -188,14 +206,14 @@ export function useSessionLog(date: string, planId: number, lengthSeconds: numbe
   // A write that failed while online is tried again on its own, every so often, as the screen
   // says ("Not saved yet. Trying again.": DESIGN.md, "Loading and waiting").
   useEffect(() => {
-    if (error === null || !online) return
+    if (!retrying || !online) return
     const timer = setTimeout(() => {
       if (unsent.current.size > 0 || itemsChanged.current || (wanted.current && sessionId.current === null)) flush()
     }, RETRY_MS)
     return () => clearTimeout(timer)
     // flush only reads refs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [error, online])
+  }, [failures, retrying, online])
 
   // Writes carried over from before a reload go to the log straight away.
   useEffect(() => {
@@ -213,6 +231,7 @@ export function useSessionLog(date: string, planId: number, lengthSeconds: numbe
     itemsUnsent: itemsWaiting,
     // Offline isn't an error: the ticks are kept and go when the phone is back (DESIGN.md).
     error: online ? error : null,
+    retrying,
     pending: waiting.length > 0 || itemsWaiting || (started && loggedId === null),
     started,
     start: () => {

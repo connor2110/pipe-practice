@@ -375,7 +375,9 @@ function TonightSession({ date, recommendation, items: planned, dropped, choices
         <p className="secondary figures total">
           {minutesAndSeconds(total)} of {minutesAndSeconds(recommendation.lengthSeconds)} planned
         </p>
-        {log.error && <p className="secondary" role="status">Not saved yet. Trying again.</p>}
+        {log.error && (
+        <p className={log.retrying ? 'secondary' : undefined} role={log.retrying ? 'status' : 'alert'}>{log.error}</p>
+      )}
         {items.length > 0 && upNext >= 0 && (
           <button type="button" className={primaryTaken ? 'chip wide-chip' : 'primary-button'} onClick={startPlaying}>
             Start playing

@@ -41,6 +41,8 @@ let sessionsAnswer: Promise<void> | null
 let failingStarts: number
 /** Whether writes of ticks fail. */
 let failingTicks: boolean
+/** If set, writes of ticks are refused with this status and sentence instead. */
+let refusingTicks: { status: number; detail: string } | null
 
 beforeEach(() => {
   calls = []
@@ -48,6 +50,7 @@ beforeEach(() => {
   sessionsAnswer = null
   failingStarts = 0
   failingTicks = false
+  refusingTicks = null
   localStorage.clear()
   vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
     calls.push(`${init?.method ?? 'GET'} ${path}${init?.body && init.method === 'PATCH' ? ` ${String(init.body)}` : ''}`)
@@ -64,6 +67,9 @@ beforeEach(() => {
       // The log echoes what it was given, as the API does.
       const body = JSON.parse(String(init?.body)) as { date: string; items: unknown[] }
       return Response.json({ id: 42, date: body.date, items: body.items }, { status: 201 })
+    }
+    if (path.startsWith('/api/sessions/42/') && refusingTicks !== null) {
+      return Response.json({ detail: refusingTicks.detail }, { status: refusingTicks.status })
     }
     if (path.startsWith('/api/sessions/42/') && failingTicks) {
       return Response.json({ detail: 'The server is busy' }, { status: 503 })
@@ -627,4 +633,47 @@ test('a tick that failed is tried again by itself after a while', async () => {
   vi.useRealTimers()
   await waitFor(() => expect(screen.queryByText('Not saved yet. Trying again.')).not.toBeInTheDocument())
   expect(writes().filter((write) => write.includes('tunes/1'))).toHaveLength(2)
+})
+
+test('a retry that fails too is tried again, until the write goes through', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  render(<App date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: '2/4 March A: not played' }))
+  await waitFor(() => expect(writes()).toHaveLength(2))
+  failingTicks = true
+  await userEvent.click(screen.getByRole('button', { name: 'Strathspey A: not played' }))
+  expect(await screen.findByText('Not saved yet. Trying again.')).toBeInTheDocument()
+
+  // The first retry fails as well: the server is still down.
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(10_000)
+  })
+  await waitFor(() => expect(writes().filter((write) => write.includes('tunes/1'))).toHaveLength(2))
+  expect(screen.getByText('Not saved yet. Trying again.')).toBeInTheDocument()
+
+  // The second goes through.
+  failingTicks = false
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(10_000)
+  })
+  vi.useRealTimers()
+  await waitFor(() => expect(screen.queryByText('Not saved yet. Trying again.')).not.toBeInTheDocument())
+  expect(writes().filter((write) => write.includes('tunes/1'))).toHaveLength(3)
+})
+
+test("a write the API refuses says why, and isn't tried again by itself", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  render(<App date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: '2/4 March A: not played' }))
+  await waitFor(() => expect(writes()).toHaveLength(2))
+  refusingTicks = { status: 409, detail: 'This session was deleted' }
+  await userEvent.click(screen.getByRole('button', { name: 'Strathspey A: not played' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('This session was deleted')
+  expect(screen.queryByText('Not saved yet. Trying again.')).not.toBeInTheDocument()
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(30_000)
+  })
+  vi.useRealTimers()
+  expect(writes().filter((write) => write.includes('tunes/1'))).toHaveLength(1)
 })
