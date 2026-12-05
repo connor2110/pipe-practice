@@ -1,10 +1,14 @@
 import { useState } from 'react'
 import { ChartBar, List, Moon, Music } from 'lucide-react'
+import { api } from './api'
 import { today } from './format'
+import { FirstRun } from './screens/FirstRun'
 import { Plans } from './screens/Plans'
 import { Progress } from './screens/Progress'
 import { Repertoire } from './screens/Repertoire'
 import { Tonight } from './screens/Tonight'
+import { readInProgress } from './screens/tonightInProgress'
+import { useLoad } from './useLoad'
 
 const TABS = [
   { name: 'Tonight', Icon: Moon },
@@ -15,25 +19,52 @@ const TABS = [
 
 type TabName = (typeof TABS)[number]['name']
 
-/** The four tabs along the bottom, each a line icon above its word. */
+/**
+ * The app. A piper with no tunes and no plans yet gets the first run; everyone else the four tabs.
+ */
 export function App({ date: given }: { date?: string }) {
   // The night is fixed when the app opens, so a session played past midnight stays on the night it
   // began; the next night starts with the next visit.
   const [date] = useState(() => given ?? today())
-  const [tab, setTab] = useState<TabName>('Tonight')
+  const setup = useLoad(() => Promise.all([api.plans(), api.progress(date)]), 'setup')
+  const [firstRun, setFirstRun] = useState<'tonight' | 'plans' | null>(null)
+
+  if (setup.state === 'loading') {
+    return <main className="screen" aria-busy="true" />
+  }
+  const fresh = setup.state === 'ready' && setup.value[0].length === 0 && setup.value[1].tunes.length === 0
+  if (fresh && firstRun === null) {
+    return <FirstRun onDone={setFirstRun} />
+  }
+  return <Tabs date={date} first={firstRun === 'plans' ? 'Plans' : 'Tonight'} />
+}
+
+/** The four tabs along the bottom, each a line icon above its word. */
+function Tabs({ date, first }: { date: string; first: TabName }) {
+  const [tab, setTab] = useState<TabName>(first)
   // While playing, and at the end of a session, the tabs stay out of the way.
   const [focused, setFocused] = useState(false)
+  // Tonight stays mounted while another tab is open, so a session under way isn't lost. With none
+  // under way, coming back to it loads it afresh, with any tunes or plans changed meanwhile.
+  const [visit, setVisit] = useState(0)
+
+  function open(name: TabName) {
+    if (name === 'Tonight' && tab !== 'Tonight' && readInProgress(date) === null) {
+      setVisit(visit + 1)
+    }
+    setTab(name)
+  }
+
   return (
     <>
-      {/* Tonight stays mounted while another tab is open, so a session under way isn't lost. */}
-      <div hidden={tab !== 'Tonight'}><Tonight date={date} onFocus={setFocused} /></div>
+      <div hidden={tab !== 'Tonight'}><Tonight key={visit} date={date} onFocus={setFocused} /></div>
       {tab === 'Repertoire' && <Repertoire date={date} />}
       {tab === 'Plans' && <Plans date={date} />}
       {tab === 'Progress' && <Progress date={date} />}
       <nav className="tabs" aria-label="Screens" hidden={focused}>
         {TABS.map(({ name, Icon }) => (
           <button key={name} type="button" className="tab" aria-current={tab === name ? 'page' : undefined}
-            onClick={() => setTab(name)}>
+            onClick={() => open(name)}>
             <Icon size={24} strokeWidth={1.75} aria-hidden="true" />
             {name}
           </button>

@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 import type { FixedSet, Format, SessionPlan, TuneTypeInfo } from '../api'
-import { Plans } from './Plans'
+import { nextPlanName, Plans } from './Plans'
 
 // Made-up data.
 const planA: SessionPlan = {
@@ -72,18 +72,35 @@ test('the stepper changes how many, and Save sends the plan', async () => {
   expect((saved[0]?.body as { blocks: { count: number }[] }).blocks.map((block) => block.count)).toEqual([1, 3])
 })
 
-test('a block can be moved with its grip, and taken out', async () => {
+test('a block can be moved with its grip', async () => {
   render(<Plans date="2026-12-05" />)
 
   await userEvent.click(await screen.findByRole('button', { name: 'Move 3/4 marches' }))
   await userEvent.click(screen.getByRole('button', { name: 'Move 3/4 marches down' }))
   // Tapping the grip again finishes moving; the stepper comes back.
   await userEvent.click(screen.getByRole('button', { name: 'Move 3/4 marches' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Take out 3/4 marches' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+  await waitFor(() => expect(saved).toHaveLength(1))
+  expect((saved[0]?.body as { blocks: { kind: string }[] }).blocks.map((block) => block.kind)).toEqual(['FORMAT', 'TYPE'])
+})
+
+test('a block can be taken out', async () => {
+  render(<Plans date="2026-12-05" />)
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Take out 3/4 marches' }))
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
   await waitFor(() => expect(saved).toHaveLength(1))
   expect((saved[0]?.body as { blocks: { kind: string }[] }).blocks.map((block) => block.kind)).toEqual(['FORMAT'])
+})
+
+test('a new plan is offered a name no plan has yet', () => {
+  expect(nextPlanName(['Plan A', 'Plan C'])).toBe('Plan B')
+  expect(nextPlanName(['Plan A', 'Plan B'])).toBe('Plan C')
+  const allLetters = Array.from({ length: 26 }, (_, i) => `Plan ${String.fromCharCode(65 + i)}`)
+  expect(nextPlanName(allLetters)).toBe('Plan 27')
+  expect(nextPlanName([...allLetters, 'Plan 27'])).toBe('Plan 28')
 })
 
 test('a new plan: name it, add blocks, save', async () => {

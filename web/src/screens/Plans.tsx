@@ -63,7 +63,7 @@ export function Plans({ date }: { date: string }) {
       {plans.length === 0 && chosen !== 'new' && (
         <p className="secondary">A plan is the shape of a session: a few 3/4 marches, then MSRs, then a piobaireachd.</p>
       )}
-      <PlanEditor key={plan?.id ?? 'new'} plan={plan} catalogue={catalogue} suggestedName={`Plan ${String.fromCharCode(65 + plans.length)}`}
+      <PlanEditor key={plan?.id ?? 'new'} plan={plan} catalogue={catalogue} suggestedName={nextPlanName(plans.map((p) => p.name))}
         onSaved={saved} />
     </main>
   )
@@ -328,4 +328,16 @@ function roughLength(block: PlanBlock, catalogue: Catalogue): number {
     case 'FIXED_SET':
       return catalogue.fixedSets.find((set) => set.id === block.fixedSetId)?.lengthSeconds ?? 0
   }
+}
+
+/** A name for a new plan no plan has yet: "Plan A" to "Plan Z", then "Plan 27" and on. */
+export function nextPlanName(taken: string[]): string {
+  const used = new Set(taken)
+  for (let letter = 0; letter < 26; letter++) {
+    const name = `Plan ${String.fromCharCode(65 + letter)}`
+    if (!used.has(name)) return name
+  }
+  let n = 27
+  while (used.has(`Plan ${n}`)) n++
+  return `Plan ${n}`
 }

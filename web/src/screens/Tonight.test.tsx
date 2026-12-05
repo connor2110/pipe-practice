@@ -215,7 +215,8 @@ test("the end of the session shows no streak when tonight didn't all reach the l
   expect(screen.getByRole('heading', { name: 'Done for tonight' })).toBeInTheDocument()
   expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save that")
   expect(screen.queryByText('3')).not.toBeInTheDocument()
-  expect(calls.some((call) => call.startsWith('GET /api/progress'))).toBe(false)
+  // Only the app's own check at startup asks for progress; the end of the session doesn't.
+  expect(calls.filter((call) => call.startsWith('GET /api/progress'))).toHaveLength(1)
 })
 
 test("a tick that failed before a reload is sent again after it", async () => {
@@ -238,4 +239,14 @@ test("a tick that failed before a reload is sent again after it", async () => {
     'PATCH /api/sessions/42/items/0/tunes/2 {"played":true}',
   ]))
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
+test('with no session under way, coming back to Tonight loads it afresh', async () => {
+  render(<App date="2026-12-05" />)
+  await screen.findByRole('button', { name: 'Start playing' })
+
+  await userEvent.click(screen.getByRole('button', { name: 'Progress' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Tonight' }))
+
+  await waitFor(() => expect(calls.filter((call) => call.includes('/recommend'))).toHaveLength(2))
 })
