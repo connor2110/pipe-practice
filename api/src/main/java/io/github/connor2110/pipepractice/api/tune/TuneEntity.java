@@ -11,10 +11,15 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Duration;
+import org.hibernate.annotations.SQLRestriction;
 
-/** A row of the tune table. The engine's {@link Tune} is made from it with {@link #toEngine()}. */
+/**
+ * A row of the tune table. The engine's {@link Tune} is made from it with {@link #toEngine()}. A
+ * deleted tune the log mentions stays as a row, marked deleted, and every query leaves it out.
+ */
 @Entity
 @Table(name = "tune")
+@SQLRestriction("deleted = false")
 public class TuneEntity {
 
     @Id
@@ -40,6 +45,9 @@ public class TuneEntity {
     @Column(name = "in_rotation", nullable = false)
     private boolean inRotation;
 
+    @Column(nullable = false)
+    private boolean deleted;
+
     /** For JPA. */
     protected TuneEntity() {
     }
@@ -56,6 +64,11 @@ public class TuneEntity {
         this.parts = parts;
         this.notes = notes;
         this.inRotation = inRotation;
+    }
+
+    /** Deleted, but kept for the log: no query finds it again. */
+    void markDeleted() {
+        deleted = true;
     }
 
     /** The engine's tune. Its id is this row's id, as text. */

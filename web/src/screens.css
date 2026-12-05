@@ -535,3 +535,48 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* Sheets (DESIGN.md): up from the bottom over the dimmed screen; a strong top border, rounded
+   top corners, no shadow. */
+.sheet-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: var(--scrim);
+}
+
+.sheet {
+  width: 100%;
+  max-width: 560px;
+  padding: 20px 16px calc(20px + env(safe-area-inset-bottom));
+  background: var(--background);
+  border-top: 2px solid var(--border-strong);
+  border-radius: 16px 16px 0 0;
+  animation: sheet-up 180ms ease-out;
+}
+
+.sheet-title {
+  font-family: var(--font-tune);
+  font-weight: 500;
+  font-size: 22px;
+  margin: 0 0 8px;
+}
+
+.sheet .primary-button {
+  margin-top: 16px;
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet {
+    animation: none;
+  }
+}

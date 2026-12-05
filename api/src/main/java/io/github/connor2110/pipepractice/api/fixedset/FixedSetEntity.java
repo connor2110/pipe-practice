@@ -12,11 +12,16 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
 import java.util.ArrayList;
+import org.hibernate.annotations.SQLRestriction;
 import java.util.List;
 
-/** A fixed set: a name, its tunes in playing order, and its own rotation flag. */
+/**
+ * A fixed set: a name, its tunes in playing order, and its own rotation flag. A deleted set the log
+ * mentions stays as a row, marked deleted, and every query leaves it out.
+ */
 @Entity
 @Table(name = "fixed_set")
+@SQLRestriction("deleted = false")
 public class FixedSetEntity {
 
     @Id
@@ -35,6 +40,9 @@ public class FixedSetEntity {
     @Column(name = "tune_id", nullable = false)
     private List<Long> tuneIds = new ArrayList<>();
 
+    @Column(nullable = false)
+    private boolean deleted;
+
     /** For JPA. */
     protected FixedSetEntity() {
     }
@@ -48,6 +56,16 @@ public class FixedSetEntity {
         this.inRotation = inRotation;
         this.tuneIds.clear();
         this.tuneIds.addAll(tuneIds);
+    }
+
+    /** Takes a tune out of the set, wherever it comes. */
+    public void removeTune(long tuneId) {
+        tuneIds.removeIf(id -> id == tuneId);
+    }
+
+    /** Deleted, but kept for the log: no query finds it again. */
+    void markDeleted() {
+        deleted = true;
     }
 
     /** The engine's fixed set; ids are the rows' ids as text. */

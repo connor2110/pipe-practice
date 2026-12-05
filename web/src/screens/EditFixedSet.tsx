@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import { api, ApiError, type FixedSet, type TuneProgress, type TuneTypeInfo } from '../api'
 import { minutesAndSeconds, sinceLastPlayed, typeHeading } from '../format'
+import { Sheet } from '../Sheet'
 
 /**
  * Add or edit a fixed set (DESIGN.md "Edit a fixed set"): its name, its tunes in playing order
@@ -47,6 +48,18 @@ export function EditFixedSet({ set, tunes, types, lengths, date, onClose }: {
     if (!set) return
     try {
       await api.deleteFixedSet(set.id)
+      onClose(true)
+    } catch (error) {
+      setConfirming(false)
+      setProblem(error instanceof ApiError ? error.message : String(error))
+    }
+  }
+
+  /** "Pause it instead": the set as it was saved, out of rotation. */
+  async function pause() {
+    if (!set) return
+    try {
+      await api.changeFixedSet(set.id, { name: set.name, tuneIds: set.tuneIds, inRotation: false })
       onClose(true)
     } catch (error) {
       setConfirming(false)
@@ -111,13 +124,15 @@ export function EditFixedSet({ set, tunes, types, lengths, date, onClose }: {
         <button type="button" className="link-button delete-link" onClick={() => setConfirming(true)}>Delete this set</button>
       )}
       {set && confirming && (
-        <div className="confirm" role="group" aria-label="Delete this set?">
-          <p>Delete {set.name}? Its tunes stay in your repertoire. Pausing it keeps its history instead.</p>
+        <Sheet title={`Delete ${set.name}?`} onClose={() => setConfirming(false)}>
+          <p>It leaves your repertoire; its tunes stay. The nights you've already played it on still count
+            towards your streak.</p>
+          {set.inRotation && <button type="button" className="primary-button" onClick={pause}>Pause it instead</button>}
           <div className="outlined-pair">
-            <button type="button" className="chip" onClick={remove}>Delete it</button>
-            <button type="button" className="chip" onClick={() => setConfirming(false)}>Keep it</button>
+            <button type="button" className="chip" onClick={remove}>Delete</button>
+            <button type="button" className="chip" onClick={() => setConfirming(false)}>Cancel</button>
           </div>
-        </div>
+        </Sheet>
       )}
     </main>
   )

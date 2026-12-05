@@ -98,11 +98,12 @@ class FixedSetController {
             throw new ConflictException("The fixed set " + set.getName() + " is used by " + String.join(", ", using)
                     + ": take it out of those plans first");
         }
+        // The log keeps a played set's entries (Connor's decision), so the set stays as a row.
         if (sessions.hasPlayedFixedSet(id)) {
-            throw new ConflictException("The fixed set " + set.getName() + " has been played, so its history is in "
-                    + "the log: pause it instead");
+            set.markDeleted();
+        } else {
+            sets.delete(set);
         }
-        sets.delete(set);
         return ResponseEntity.noContent().build();
     }
 

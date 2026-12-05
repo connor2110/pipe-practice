@@ -41,7 +41,8 @@ export function Repertoire({ date }: { date: string }) {
   }
   if (editing?.kind === 'tune') {
     const recent = progress.tunes.find((tune) => tune.id === editing.id)
-    return <EditTune tuneId={editing.id} types={types} recent={recent} date={date} onClose={close} />
+    const inSets = fixedSets.filter((set) => editing.id !== null && set.tuneIds.includes(editing.id)).map((set) => set.name)
+    return <EditTune tuneId={editing.id} types={types} recent={recent} inSets={inSets} date={date} onClose={close} />
   }
   if (editing?.kind === 'set') {
     const set = fixedSets.find((s) => s.id === editing.id) ?? null
