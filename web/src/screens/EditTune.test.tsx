@@ -37,6 +37,11 @@ beforeEach(() => {
       // Six parts, stored: 50 / 4 × 6 = 75 seconds.
       return Response.json({ id: 8, name: 'Reel B', type: 'REEL', lengthSeconds: 75, parts: 6, notes: '', inRotation: true })
     }
+    if (path === '/api/tunes/10') {
+      // Set by hand at 1:10, which no whole number of a reel's 12.5-second parts makes.
+      return Response.json({ id: 10, name: 'Reel C', type: 'REEL', lengthSeconds: 70, parts: null,
+        notes: 'Made-up notes', inRotation: true })
+    }
     if (path === '/api/tunes/7') {
       return Response.json({ id: 7, name: 'Reel A', type: 'REEL', lengthSeconds: 50, notes: '', inRotation: true })
     }
@@ -94,6 +99,21 @@ test('a tune remembers its parts', async () => {
 
   await waitFor(() => expect(saves()).toHaveLength(1))
   expect(saves()[0]?.body).toMatchObject({ lengthSeconds: 88, parts: 7 })
+})
+
+test('editing a tune keeps its length set by hand and its notes, and saves once', async () => {
+  const onClose = vi.fn()
+  render(<EditTune tuneId={10} types={types} date="2026-12-05" onClose={onClose} />)
+
+  expect(await screen.findByRole('textbox', { name: 'Length, minutes and seconds' })).toHaveValue('1:10')
+  const name = screen.getByRole('combobox', { name: 'Name' })
+  await userEvent.clear(name)
+  await userEvent.type(name, 'Reel D')
+  await userEvent.dblClick(screen.getByRole('button', { name: 'Save' }))
+
+  await waitFor(() => expect(onClose).toHaveBeenCalledWith(true))
+  expect(saves()).toEqual([{ method: 'PUT', path: '/api/tunes/10',
+    body: { name: 'Reel D', type: 'REEL', inRotation: true, notes: 'Made-up notes', lengthSeconds: 70 } }])
 })
 
 test('a piobaireachd is short, medium or long', async () => {

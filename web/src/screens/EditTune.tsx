@@ -83,6 +83,8 @@ function TuneForm({ tune, types, recent, date, onClose }: {
   const [inRotation, setInRotation] = useState(tune?.inRotation ?? true)
   const [problem, setProblem] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
+  // While a save is on its way, a second tap doesn't add the tune twice.
+  const [saving, setSaving] = useState(false)
 
   const piobaireachd = type === 'PIOBAIREACHD'
   const part = perPart(type)
@@ -95,19 +97,23 @@ function TuneForm({ tune, types, recent, date, onClose }: {
   }
 
   async function save() {
+    if (saving) return
     const change: TuneChange = { name: name.trim(), type, inRotation, notes: tune?.notes ?? '' }
     if (byHand === null && piobaireachd) {
       change.piobaireachdLength = size
     } else {
       change.lengthSeconds = length
     }
-    if (!piobaireachd) {
+    // Parts go with a length worked out from them; a length set by hand has no parts behind it.
+    if (!piobaireachd && byHand === null) {
       change.parts = parts
     }
+    setSaving(true)
     try {
       await (tune ? api.changeTune(tune.id, change) : api.addTune(change))
       onClose(true)
     } catch (error) {
+      setSaving(false)
       setProblem(error instanceof ApiError ? error.message : String(error))
     }
   }
@@ -201,7 +207,8 @@ function TuneForm({ tune, types, recent, date, onClose }: {
 
       {problem && <p role="alert">{problem}</p>}
 
-      <button type="button" className="primary-button" disabled={name.trim() === '' || length <= 0} onClick={save}>
+      <button type="button" className="primary-button" disabled={saving || name.trim() === '' || length <= 0}
+        onClick={save}>
         Save
       </button>
 
