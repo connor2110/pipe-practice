@@ -3,6 +3,7 @@ package io.github.connor2110.pipepractice.engine.model;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.Optional;
+import java.util.OptionalInt;
 
 /**
  * The kinds of tune a piper plays. Balance is always within one type: 2/4 marches against other
@@ -11,29 +12,31 @@ import java.util.Optional;
  * <p>A retreat march is not a type of its own; it goes under its time signature.
  *
  * <p>The default lengths are estimates from PLAN.md section 4 (beats divided by tempo), not
- * measurements. A piobaireachd has no single default: it is short, medium or long (see
- * {@link PiobaireachdLength}).
+ * measurements, and assume the type's usual number of parts (PLAN.md section 9). A piobaireachd
+ * has no single default: it is short, medium or long (see {@link PiobaireachdLength}), and no parts.
  */
 public enum TuneType {
-    MARCH_2_4("2/4 march", "2/4 marches", Duration.ofSeconds(110)),
-    MARCH_3_4("3/4 march", "3/4 marches", Duration.ofSeconds(70)),
-    MARCH_6_8("6/8 march", "6/8 marches", Duration.ofSeconds(95)),
-    MARCH_9_8("9/8 march", "9/8 marches", Duration.ofSeconds(70)),
-    STRATHSPEY("strathspey", "strathspeys", Duration.ofSeconds(65)),
-    REEL("reel", "reels", Duration.ofSeconds(50)),
-    HORNPIPE("hornpipe", "hornpipes", Duration.ofSeconds(95)),
-    JIG("jig", "jigs", Duration.ofSeconds(65)),
-    SLOW_AIR("slow air", "slow airs", Duration.ofSeconds(105)),
-    PIOBAIREACHD("piobaireachd", "piobaireachds", null);
+    MARCH_2_4("2/4 march", "2/4 marches", Duration.ofSeconds(110), 4),
+    MARCH_3_4("3/4 march", "3/4 marches", Duration.ofSeconds(70), 2),
+    MARCH_6_8("6/8 march", "6/8 marches", Duration.ofSeconds(95), 4),
+    MARCH_9_8("9/8 march", "9/8 marches", Duration.ofSeconds(70), 2),
+    STRATHSPEY("strathspey", "strathspeys", Duration.ofSeconds(65), 4),
+    REEL("reel", "reels", Duration.ofSeconds(50), 4),
+    HORNPIPE("hornpipe", "hornpipes", Duration.ofSeconds(95), 4),
+    JIG("jig", "jigs", Duration.ofSeconds(65), 4),
+    SLOW_AIR("slow air", "slow airs", Duration.ofSeconds(105), 2),
+    PIOBAIREACHD("piobaireachd", "piobaireachds", null, 0);
 
     private final String displayName;
     private final String pluralName;
     private final Duration defaultLength;
+    private final int usualParts;
 
-    TuneType(String displayName, String pluralName, Duration defaultLength) {
+    TuneType(String displayName, String pluralName, Duration defaultLength, int usualParts) {
         this.displayName = displayName;
         this.pluralName = pluralName;
         this.defaultLength = defaultLength;
+        this.usualParts = usualParts;
     }
 
     /** The name a piper would use, such as "2/4 march". */
@@ -49,6 +52,11 @@ public enum TuneType {
     /** The default length for a new tune of this type; empty for a piobaireachd. */
     public Optional<Duration> defaultLength() {
         return Optional.ofNullable(defaultLength);
+    }
+
+    /** The parts a tune of this type usually has, which its default length assumes; empty for a piobaireachd. */
+    public OptionalInt usualParts() {
+        return usualParts == 0 ? OptionalInt.empty() : OptionalInt.of(usualParts);
     }
 
     /** Finds a type by its display name, ignoring case: "2/4 march", "reel", "piobaireachd". */

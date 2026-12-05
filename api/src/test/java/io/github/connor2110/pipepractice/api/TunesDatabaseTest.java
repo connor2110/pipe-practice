@@ -138,6 +138,20 @@ class TunesDatabaseTest {
     }
 
     @Test
+    void aTuneRemembersItsParts() {
+        long given = id(mvc.post().uri("/tunes").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\": \"Reel A\", \"type\": \"REEL\", \"lengthSeconds\": 75, \"parts\": 6}").exchange());
+        long usual = id(mvc.post().uri("/tunes").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\": \"6/8 March A\", \"type\": \"MARCH_6_8\"}").exchange());
+
+        assertThat(mvc.get().uri("/tunes/" + given).exchange()).bodyJson().extractingPath("$.parts").isEqualTo(6);
+        assertThat(mvc.get().uri("/tunes/" + usual).exchange()).bodyJson().extractingPath("$.parts").isEqualTo(4);
+        assertThat(mvc.post().uri("/tunes").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\": \"Reel B\", \"type\": \"REEL\", \"parts\": 13}").exchange())
+                .hasStatus(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
     void aNewPiobaireachdStartsWithThePipersOwnLengthForItsSize() {
         assertThat(mvc.get().uri("/settings").exchange()).bodyJson()
                 .extractingPath("$.piobaireachdLengths.MEDIUM").isEqualTo(720);

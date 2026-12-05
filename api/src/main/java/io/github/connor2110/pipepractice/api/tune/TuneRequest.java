@@ -2,6 +2,8 @@ package io.github.connor2110.pipepractice.api.tune;
 
 import io.github.connor2110.pipepractice.engine.model.PiobaireachdLength;
 import io.github.connor2110.pipepractice.engine.model.TuneType;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -16,6 +18,7 @@ import java.util.function.ToIntFunction;
  *
  * @param lengthSeconds the length; leave it out for the type's default
  * @param piobaireachdLength for a piobaireachd with no {@code lengthSeconds}: SHORT, MEDIUM or LONG
+ * @param parts optional, and not for a piobaireachd; with no length either, the type's usual parts
  * @param notes optional
  * @param inRotation optional, default true
  */
@@ -24,6 +27,7 @@ public record TuneRequest(
         @NotNull TuneType type,
         @Positive Integer lengthSeconds,
         PiobaireachdLength piobaireachdLength,
+        @Min(1) @Max(12) Integer parts,
         @Size(max = 2000) String notes,
         Boolean inRotation) {
 
@@ -44,6 +48,23 @@ public record TuneRequest(
             return sizeLength.applyAsInt(piobaireachdLength);
         }
         return usualLength.apply(type).orElseThrow();
+    }
+
+    /**
+     * The parts: as given, else (with no length given either) the type's usual parts, since the
+     * usual length assumes them; else none. A piobaireachd has none.
+     */
+    Integer resolvedParts() {
+        if (type == TuneType.PIOBAIREACHD) {
+            if (parts != null) {
+                throw new IllegalArgumentException("A piobaireachd is short, medium or long: it has no parts here");
+            }
+            return null;
+        }
+        if (parts != null) {
+            return parts;
+        }
+        return lengthSeconds == null ? type.usualParts().orElseThrow() : null;
     }
 
     String resolvedNotes() {
