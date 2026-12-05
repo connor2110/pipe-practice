@@ -27,6 +27,7 @@ class SessionsDatabaseTest {
     private long march1;
     private long strathspey1;
     private long reel1;
+    private long reelB;
     private long piobaireachd;
     private long planA;
     private long planB;
@@ -52,7 +53,7 @@ class SessionsDatabaseTest {
         strathspey1 = tune("Strathspey A", "STRATHSPEY", "");
         tune("Strathspey B", "STRATHSPEY", "");
         reel1 = tune("Reel A", "REEL", "");
-        tune("Reel B", "REEL", "");
+        reelB = tune("Reel B", "REEL", "");
         piobaireachd = tune("Piobaireachd A", "PIOBAIREACHD", ", \"piobaireachdLength\": \"SHORT\"");
         planA = id(post("/session-plans", """
                 {"name": "Plan A", "blocks": [{"kind": "FORMAT", "format": "msr", "count": 2},
@@ -280,5 +281,34 @@ class SessionsDatabaseTest {
                         """).exchange();
         assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM practice_session", Integer.class)).isZero();
+    }
+
+    @Test
+    void aFocusTuneComesUpMoreOnlyWhileAdvancedIsOn() {
+        long oneReel = id(post("/session-plans", """
+                {"name": "One reel", "blocks": [{"kind": "TYPE", "type": "REEL", "size": 1}]}
+                """));
+        // Reel A twice, then Reel B once: Reel B is behind, unless Reel A's plays count half.
+        for (String[] night : new String[][] {{"2026-12-01", "A"}, {"2026-12-02", "A"}, {"2026-12-03", "B"}}) {
+            long reel = "A".equals(night[1]) ? reel1 : reelB;
+            assertThat(post("/sessions", """
+                    {"date": "%s", "lengthMinutes": 30, "sessionPlanId": %d,
+                     "items": [{"tunes": [{"tuneId": %d, "played": true}]}]}
+                    """.formatted(night[0], oneReel, reel))).hasStatus(HttpStatus.CREATED);
+        }
+        assertThat(mvc.put().uri("/tunes/" + reel1).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\": \"Reel A\", \"type\": \"REEL\", \"focus\": true}").exchange()).hasStatusOk();
+        String tonight = "{\"date\": \"2026-12-05\", \"sessionPlanId\": " + oneReel + "}";
+
+        // Advanced off: an even share, so Reel B.
+        assertThat(post("/sessions/recommend", tonight)).bodyJson()
+                .extractingPath("$.items[0].tunes[0].name").isEqualTo("Reel B");
+
+        mvc.put().uri("/settings").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"usualMinutes\": 30, \"advanced\": true}").exchange();
+        // Advanced on: two plays of a focus tune weigh as one, level with Reel B's one; then the
+        // longest since last played, Reel A.
+        assertThat(post("/sessions/recommend", tonight)).bodyJson()
+                .extractingPath("$.items[0].tunes[0].name").isEqualTo("Reel A");
     }
 }

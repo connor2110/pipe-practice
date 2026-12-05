@@ -14,7 +14,7 @@ import java.time.Duration;
 import org.hibernate.annotations.SQLRestriction;
 
 /**
- * A row of the tune table. The engine's {@link Tune} is made from it with {@link #toEngine()}. A
+ * A row of the tune table. The engine's {@link Tune} is made from it with {@link #toEngine(boolean)}. A
  * deleted tune the log mentions stays as a row, marked deleted, and every query leaves it out.
  */
 @Entity

@@ -49,10 +49,13 @@ final class Generators {
         Arbitrary<Duration> length = type == TuneType.PIOBAIREACHD
                 ? Arbitraries.of(PiobaireachdLength.class).map(PiobaireachdLength::length)
                 : Arbitraries.integers().between(30, 240).map(Duration::ofSeconds);
-        return Combinators.combine(length, mostlyTrue()).as(Tuple::of).list().ofMaxSize(max)
+        // About one tune in five is a focus tune (PLAN.md section 9), so the properties run
+        // against the weighed tune balance too.
+        Arbitrary<Boolean> focus = Arbitraries.integers().between(1, 5).map(n -> n == 1);
+        return Combinators.combine(length, mostlyTrue(), focus).as(Tuple::of).list().ofMaxSize(max)
                 .map(specs -> IntStream.range(0, specs.size())
                         .mapToObj(i -> new Tune(type.name() + "-" + (i + 1), type.displayName() + " " + (i + 1), type,
-                                specs.get(i).get1(), "", specs.get(i).get2()))
+                                specs.get(i).get1(), "", specs.get(i).get2(), specs.get(i).get3()))
                         .toList());
     }
 

@@ -118,7 +118,8 @@ two weeks are ordinary sessions.
 - **Solo material only.** Band practice comes later as a space of its own (§9).
 
 **Out of version 1:** bands, sharing, payments, phone apps, reminders, AI-assisted
-editing, focus tunes, warm-up blocks, audio, sheet music and metronomes.
+editing, warm-up blocks, audio, sheet music and metronomes. (Focus tunes came in with the
+Advanced setting: §9.)
 
 ## 5. Recommendation rules (the engine)
 
@@ -131,7 +132,8 @@ A **practice item** is:
 The engine fills the chosen length by picking items, keeping these even in this order:
 
 1. **Tune balance.** Prefer the tunes most behind: fewest plays in the last 4 weeks.
-   Tunes with the same number of plays are **equally behind**; among them, pairing
+   A focus tune's plays count half (with Advanced on, §9), so it comes up about twice as
+   often. Tunes with the same number of plays, so weighed, are **equally behind**; among them, pairing
    variety (rule 2) decides first, then the longest since last played (looking back over
    the whole log). Break any remaining tie by a stable order, never at random, so the
    same inputs always give the same recommendation and it can be tested.
@@ -225,7 +227,9 @@ the same way. The drop and add order still count every play short.
   another of the same type while no play has yet dropped out of the 4-week window, and
   never more than three after that. Lengths don't come into it. A type is checked on the
   nights that play it. This covers the plays the engine chooses: a fixed set always plays
-  the same tunes, so it can put them ahead.
+  the same tunes, so it can put them ahead. With focus tunes the plays are weighed, and the
+  bound is in half-plays (one more allowed); it's claimed for a type with a focus tune only
+  while each night plays at most one tune of it, for the reason under "Focus tunes" (§9).
 - A play older than 4 weeks never changes which tune is furthest behind, except as the
   "longest since last played" tie-break.
 - After off-plan sessions, the tune furthest behind in a type is in the next
@@ -361,7 +365,11 @@ Document it with OpenAPI.
   comes up about twice as often as the rest of its type: for the tune balance its plays
   count half. "Behind" measures each tune against its own share, so the rest aren't
   tagged just because a focus tune has had more. With Advanced off, every tune of a type
-  gets an even share again, and the mark is kept for when it's back on.
+  gets an even share again, and the mark is kept for when it's back on. The share is
+  exact where a night plays one tune of the type. Where a night plays several, a focus
+  tune can't come a second time until every other tune of its type has had a turn
+  (never the same tune twice in an item while another is free; use every tune of a type
+  before repeating one tonight), so its share is as near twice as those nights allow.
 - **Tunes only in version 1:** no warm-up or technique blocks. Also noted for later.
 - **Tune lengths default by type,** and the piper can change any tune's length.
 - **Parts per type:** 4 for a 2/4 march, 6/8 march, strathspey, reel, hornpipe and jig;

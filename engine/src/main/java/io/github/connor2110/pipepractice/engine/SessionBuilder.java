@@ -183,14 +183,16 @@ final class SessionBuilder {
          */
         private Comparator<Tune> tuneOrder(List<Tune> chosenForThisItem) {
             return Comparator
-                    // Never the same tune twice in one item while another of the type is free.
-                    .comparingInt((Tune tune) -> Collections.frequency(chosenForThisItem, tune))
+                    // Never the same tune twice in one item while another of the type is free. Once
+                    // every tune is in the item, the counts tonight decide which repeats (below).
+                    .comparingInt((Tune tune) -> chosenForThisItem.contains(tune) ? 1 : 0)
                     // A tune the piper just removed comes next to last (only when replacing an item).
                     .thenComparingInt(tune -> avoid.contains(tune.id()) ? 1 : 0)
                     // The date rule: in the final 14 days, a tune not yet played in them comes first.
                     .thenComparingInt(tune -> needsPlayBeforeDate(tune) ? 0 : 1)
-                    // Use every other tune of the type before repeating one tonight.
-                    .thenComparingInt(tune -> tunesTonight.getOrDefault(tune.id(), 0))
+                    // Use every other tune of the type before repeating one tonight. Weighed like
+                    // the balance below, so a focus tune can come twice before another comes again.
+                    .thenComparingInt(tune -> tune.weighedPlays(tunesTonight.getOrDefault(tune.id(), 0)))
                     // Rule 1, tune balance: fewest plays in the last 4 weeks, tonight's included. A
                     // focus tune's count for half, so it comes up about twice as often.
                     .thenComparingInt(tune -> tune.weighedPlays(history.tunePlays(tune.id())))

@@ -40,7 +40,8 @@ final class Need {
                 .max().orElse(0);
         int short_ = top - tune.weighedPlays(history.tunePlays(tune.id()));
         // In the tune's own plays: each play of a focus tune is one weighed unit, of another two.
-        return Math.max(0, tune.focus() ? short_ : short_ / Tune.FOCUS_SHARE);
+        // Half a play short counts as one, so the drop and add order see every shortfall.
+        return Math.max(0, tune.focus() ? short_ : Math.ceilDiv(short_, Tune.FOCUS_SHARE));
     }
 
     int shortOfTop(FixedSet set) {
