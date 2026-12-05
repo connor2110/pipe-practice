@@ -76,7 +76,12 @@ export interface Progress {
 export interface TuneTypeInfo {
   type: TuneType
   name: string
+  /** The usual length a new tune starts with; null for a piobaireachd. */
   defaultLengthSeconds: number | null
+  /** A piobaireachd's short, medium and long. */
+  /** The parts its usual length assumes; null for a piobaireachd. */
+  usualParts?: number | null
+  lengthChoices?: { size: string; lengthSeconds: number }[]
 }
 
 export interface PlanBlock {
@@ -99,6 +104,33 @@ export interface Format {
   id: string
   name: string
   builtIn: boolean
+}
+
+export interface Tune {
+  id: number
+  name: string
+  type: TuneType
+  lengthSeconds: number
+  /** Null for a piobaireachd, and for a tune added before parts were stored. */
+  parts: number | null
+  notes: string
+  inRotation: boolean
+}
+
+/** A tune to add or change: leave the length out for the type's usual length. */
+export interface TuneChange {
+  name: string
+  type: TuneType
+  lengthSeconds?: number
+  piobaireachdLength?: 'SHORT' | 'MEDIUM' | 'LONG'
+  parts?: number
+  notes?: string
+  inRotation?: boolean
+}
+
+export interface TuneNameSuggestion {
+  name: string
+  type: TuneType
 }
 
 export interface PlayedTune {
@@ -138,6 +170,9 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
     const problem = (await response.json().catch(() => null)) as { detail?: string } | null
     throw new ApiError(response.status, problem?.detail ?? `The app's server answered ${response.status}`)
   }
+  if (response.status === 204) {
+    return null as T
+  }
   return (await response.json()) as T
 }
 
@@ -148,6 +183,12 @@ export const api = {
   tuneTypes: () => call<TuneTypeInfo[]>('/tune-types'),
   plans: () => call<SessionPlan[]>('/session-plans'),
   formats: () => call<Format[]>('/formats'),
+  tune: (id: number) => call<Tune>(`/tunes/${id}`),
+  addTune: (tune: TuneChange) => call<Tune>('/tunes', { method: 'POST', body: JSON.stringify(tune) }),
+  changeTune: (id: number, tune: TuneChange) =>
+    call<Tune>(`/tunes/${id}`, { method: 'PUT', body: JSON.stringify(tune) }),
+  deleteTune: (id: number) => call<null>(`/tunes/${id}`, { method: 'DELETE' }),
+  tuneNames: (search: string) => call<TuneNameSuggestion[]>(`/tune-names?search=${encodeURIComponent(search)}&limit=8`),
   sessionsOn: (date: string) => call<LoggedSession[]>(`/sessions?from=${date}&to=${date}`),
   startSession: (session: Omit<LoggedSession, 'id'>) =>
     call<LoggedSession>('/sessions', { method: 'POST', body: JSON.stringify(session) }),
