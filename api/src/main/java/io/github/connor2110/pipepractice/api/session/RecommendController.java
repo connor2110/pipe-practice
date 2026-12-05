@@ -65,11 +65,14 @@ class RecommendController {
      * @param notices plain-English notes, such as a block nothing in rotation can fill
      * @param suggestion whole items to drop or add for tonight's length; null if none
      * @param longerThanSession items longer on their own than the whole session
-     * @param dateReport only in the 14 days up to a date to be ready for
+     * @param dateReport only in the 14 days up to a date to be ready for; for the session with the
+     *     length suggestion taken, if there is one
+     * @param dateReportAsPlanned the same for the plan as planned, for a piper who declines the
+     *     length suggestion; the same as {@code dateReport} when there is no suggestion
      */
     record RecommendationBody(PlanRef plan, int lengthSeconds, List<ItemBody> items, int totalSeconds,
             List<String> notices, Suggestion suggestion, List<ItemBody> longerThanSession, DateBody dateReport,
-            StreaksBody streaks) {
+            DateBody dateReportAsPlanned, StreaksBody streaks) {
     }
 
     /** Tonight's items as the app has them now, and either the item to replace or the kind to add. */
@@ -114,6 +117,7 @@ class RecommendController {
                 recommendation.lengthSuggestion().map(suggestion -> suggestion(recommendation, suggestion)).orElse(null),
                 items(recommendation.longerThanSession()),
                 recommendation.dateReport().map(report -> date(report, snapshot)).orElse(null),
+                recommendation.dateReportAsPlanned().map(report -> date(report, snapshot)).orElse(null),
                 streaks(Streaks.of(snapshot.log(), body.date())));
     }
 

@@ -26,7 +26,7 @@ const recommendation: Recommendation = {
   notices: ['No jigs in rotation, so the Hornpipe & Jig was left out.'],
   suggestion: null,
   longerThanSession: [],
-  dateReport: null,
+  dateReport: null, dateReportAsPlanned: null,
   streaks: { current: 3, longest: 5 },
 }
 

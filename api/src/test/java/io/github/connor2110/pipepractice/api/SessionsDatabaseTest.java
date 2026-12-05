@@ -76,7 +76,8 @@ class SessionsDatabaseTest {
                    {"kind": "FORMAT", "format": "msr"},
                    {"kind": "TYPE", "type": "PIOBAIREACHD", "lengthSeconds": 420}
                  ],
-                 "suggestion": null, "dateReport": null, "streaks": {"current": 0, "longest": 0}}
+                 "suggestion": null, "dateReport": null, "dateReportAsPlanned": null,
+                 "streaks": {"current": 0, "longest": 0}}
                 """.formatted(planA, march1, strathspey1, reel1));
     }
 
@@ -241,6 +242,9 @@ class SessionsDatabaseTest {
                 """);
         // Plan B is only reels: everything else is offered, a group per type.
         assertThat(result).bodyJson().extractingPath("$.dateReport.offeredAdditions[*].type").asArray()
+                .containsExactly("MARCH_2_4", "STRATHSPEY", "PIOBAIREACHD");
+        // With no length suggestion, the report for the plan as planned is the same.
+        assertThat(result).bodyJson().extractingPath("$.dateReportAsPlanned.offeredAdditions[*].type").asArray()
                 .containsExactly("MARCH_2_4", "STRATHSPEY", "PIOBAIREACHD");
     }
 

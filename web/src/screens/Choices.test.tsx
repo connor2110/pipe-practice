@@ -23,10 +23,12 @@ const jigs: Item = {
   tunes: [{ id: 50, name: 'Jig A', type: 'JIG', lengthSeconds: 65 }, { id: 51, name: 'Jig B', type: 'JIG', lengthSeconds: 65 }],
 }
 
+/** A made-up recommendation; the date's report for the plan as planned is the same unless given. */
 function recommendation(change: Partial<Recommendation>): Recommendation {
   return {
     plan: { id: 1, name: 'Plan A' }, lengthSeconds: 1800, totalSeconds: 870, items: [msr(1), msr(2), piobaireachd],
     notices: [], suggestion: null, longerThanSession: [], dateReport: null, streaks: { current: 0, longest: 0 },
+    dateReportAsPlanned: change.dateReport ?? null,
     ...change,
   }
 }
@@ -199,6 +201,39 @@ test("keeping it all: the date's extras leave out what tonight already has", asy
 
   expect(screen.getAllByText('Reel 2')).toHaveLength(1)
   expect(screen.getByText('Reel X')).toBeInTheDocument()
+})
+
+test("declining a longer night: the date offers what only the declined items held", async () => {
+  // Worked out with the longer night taken, the jigs are in it; for the plan as planned they're not.
+  const date = { targetDate: '2026-12-12', targetName: 'Winter competition', daysLeft: 7, tunesStillToPlay: [], fixedSetsStillToPlay: [], fitsInTimeLeft: true }
+  answer = recommendation({
+    lengthSeconds: 2700,
+    suggestion: { changes: [], items: [msr(1), msr(2), jigs, piobaireachd], totalSeconds: 1000 },
+    dateReport: { ...date, offeredAdditions: [] },
+    dateReportAsPlanned: { ...date, offeredAdditions: [jigs] },
+  })
+  render(<App date="2026-12-05" />)
+  await userEvent.click(within(await screen.findByRole('region', { name: 'Longer night' })).getByRole('button', { name: 'No thanks' }))
+
+  const choice = screen.getByRole('region', { name: 'Date coming' })
+  expect(choice).toHaveTextContent("2 still need a play and aren't in tonight's plan.")
+  await userEvent.click(within(choice).getByRole('button', { name: 'Add the other 2' }))
+  expect(screen.getByText('Jig A')).toBeInTheDocument()
+})
+
+test("taking a longer night: the date's report is for the night with the items added", async () => {
+  const date = { targetDate: '2026-12-12', targetName: 'Winter competition', daysLeft: 7, tunesStillToPlay: [], fixedSetsStillToPlay: [], fitsInTimeLeft: true }
+  answer = recommendation({
+    lengthSeconds: 2700,
+    suggestion: { changes: [], items: [msr(1), msr(2), jigs, piobaireachd], totalSeconds: 1000 },
+    dateReport: { ...date, offeredAdditions: [] },
+    dateReportAsPlanned: { ...date, offeredAdditions: [jigs] },
+  })
+  render(<App date="2026-12-05" />)
+  await userEvent.click(within(await screen.findByRole('region', { name: 'Longer night' })).getByRole('button', { name: 'Add it' }))
+
+  expect(screen.getByRole('region', { name: 'Date coming' }))
+    .toHaveTextContent('Everything in rotation has had a play since the fortnight began, or will tonight.')
 })
 
 test('items alike: the later ones are the extra ones', () => {

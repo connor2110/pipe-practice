@@ -49,8 +49,12 @@ public final class Recommender {
                 .filter(item -> item.length().compareTo(request.length()) > 0)
                 .toList();
         Optional<DateReport> dateReport = DateCoverage.report(request, plan.blocks(), suggested, ifAccepted);
+        // For a piper who declines the length suggestion: the date's report for the plan as planned.
+        Optional<DateReport> asPlanned = lengthSuggestion.isEmpty()
+                ? dateReport
+                : DateCoverage.report(request, plan.blocks(), planned, session);
 
-        return new Recommendation(plan, session, lengthSuggestion, longerThanSession, dateReport);
+        return new Recommendation(plan, session, lengthSuggestion, longerThanSession, dateReport, asPlanned);
     }
 
     /**

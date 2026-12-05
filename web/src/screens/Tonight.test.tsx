@@ -23,7 +23,7 @@ const recommendation: Recommendation = {
       tunes: [{ id: 7, name: 'Piobaireachd A', type: 'PIOBAIREACHD', lengthSeconds: 420 }],
     },
   ],
-  notices: [], suggestion: null, longerThanSession: [], dateReport: null,
+  notices: [], suggestion: null, longerThanSession: [], dateReport: null, dateReportAsPlanned: null,
   streaks: { current: 2, longest: 5 },
 }
 

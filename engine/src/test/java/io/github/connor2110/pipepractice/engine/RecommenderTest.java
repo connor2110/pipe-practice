@@ -365,6 +365,27 @@ class RecommenderTest {
         }
 
         @Test
+        void reportsForThePlanAsPlannedTooForAPiperWhoDeclinesALongerNight() {
+            Repertoire reels = repertoire(tunes(REEL, 3, Duration.ofMinutes(1)));
+            List<SessionPlan> plans = List.of(plan("A", 1, group(REEL, 1, 1)));
+            Settings oneMinuteUsually = new Settings(Duration.ofMinutes(1), Optional.of(TODAY.plusDays(5)));
+
+            Recommendation longer = recommender.recommend(
+                    request(reels, plans, oneMinuteUsually, PracticeLog.EMPTY, Duration.ofMinutes(3)));
+            Recommendation usualNight = recommender.recommend(
+                    request(reels, plans, oneMinuteUsually, PracticeLog.EMPTY, Duration.ofMinutes(1)));
+
+            // Taking the longer night plays every reel; declining it leaves two for later.
+            assertThat(longer.lengthSuggestion()).isPresent();
+            assertThat(longer.dateReport().orElseThrow().tunesStillToPlay()).isEmpty();
+            assertThat(longer.dateReportAsPlanned().orElseThrow().tunesStillToPlay())
+                    .extracting(Tune::id).containsExactly("reel-2", "reel-3");
+            // With nothing to suggest, the two are the same.
+            assertThat(usualNight.lengthSuggestion()).isEmpty();
+            assertThat(usualNight.dateReportAsPlanned()).isEqualTo(usualNight.dateReport());
+        }
+
+        @Test
         void onTheDayItselfSaysWhatWontMakeIt() {
             Settings today = new Settings(Duration.ofMinutes(30), Optional.of(TODAY));
 

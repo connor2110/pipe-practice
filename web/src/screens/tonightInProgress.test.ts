@@ -9,7 +9,8 @@ const earlier: InProgress = {
     plan: { id: 1, name: 'Plan A' }, lengthSeconds: 1800, totalSeconds: 110,
     items: [{ kind: 'TYPE', format: null, type: 'MARCH_2_4', fixedSetId: null, name: '2/4 march', lengthSeconds: 110,
       tunes: [{ id: 1, name: '2/4 March A', type: 'MARCH_2_4', lengthSeconds: 110 }] }],
-    notices: [], suggestion: null, longerThanSession: [], dateReport: null, streaks: { current: 0, longest: 0 },
+    notices: [], suggestion: null, longerThanSession: [], dateReport: null, dateReportAsPlanned: null,
+    streaks: { current: 0, longest: 0 },
   } as Recommendation,
   sessionId: null, startKey: 'made-up-key', played: [[true]], unsent: [],
 }
