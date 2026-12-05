@@ -96,7 +96,8 @@ class TunesDatabaseTest {
         assertThat(mvc.get().uri("/settings").exchange()).bodyJson()
                 .isStrictlyEqualTo("""
                         {"usualMinutes": 30, "targetDate": null, "targetName": null,
-                         "usualLengths": {"MARCH_2_4": 110, "MARCH_3_4": 70, "MARCH_6_8": 95, "MARCH_9_8": 70,
+                         "usualLengths": {"MARCH_2_4": 110, "MARCH_3_4": 70, "MARCH_4_4": 95, "MARCH_6_8": 95,
+                                          "MARCH_9_8": 70, "MARCH_12_8": 95,
                                           "STRATHSPEY": 65, "REEL": 50, "HORNPIPE": 95, "JIG": 65, "SLOW_AIR": 105},
                          "piobaireachdLengths": {"SHORT": 420, "MEDIUM": 720, "LONG": 1200}}
                         """);
@@ -111,7 +112,8 @@ class TunesDatabaseTest {
         assertThat(mvc.get().uri("/settings").exchange()).bodyJson()
                 .isStrictlyEqualTo("""
                         {"usualMinutes": 45, "targetDate": "2027-03-14", "targetName": "Winter competition",
-                         "usualLengths": {"MARCH_2_4": 110, "MARCH_3_4": 70, "MARCH_6_8": 95, "MARCH_9_8": 70,
+                         "usualLengths": {"MARCH_2_4": 110, "MARCH_3_4": 70, "MARCH_4_4": 95, "MARCH_6_8": 95,
+                                          "MARCH_9_8": 70, "MARCH_12_8": 95,
                                           "STRATHSPEY": 65, "REEL": 50, "HORNPIPE": 95, "JIG": 65, "SLOW_AIR": 105},
                          "piobaireachdLengths": {"SHORT": 420, "MEDIUM": 720, "LONG": 1200}}
                         """);
@@ -150,7 +152,7 @@ class TunesDatabaseTest {
         assertThat(mvc.get().uri("/tunes/" + before).exchange()).bodyJson().extractingPath("$.lengthSeconds").isEqualTo(50);
         assertThat(mvc.get().uri("/tunes/" + after).exchange()).bodyJson().extractingPath("$.lengthSeconds").isEqualTo(60);
         assertThat(mvc.get().uri("/tune-types").exchange()).bodyJson()
-                .extractingPath("$[5].defaultLengthSeconds").isEqualTo(60);
+                .extractingPath("$[?(@.type == 'REEL')].defaultLengthSeconds").asArray().containsExactly(60);
         assertThat(mvc.put().uri("/settings").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"usualMinutes\": 30, \"usualLengths\": {\"PIOBAIREACHD\": 600}}").exchange())
                 .hasStatus(HttpStatus.BAD_REQUEST);
@@ -183,7 +185,8 @@ class TunesDatabaseTest {
 
         assertThat(mvc.get().uri("/tunes/" + tune).exchange()).bodyJson().extractingPath("$.lengthSeconds").isEqualTo(900);
         assertThat(mvc.get().uri("/tune-types").exchange()).bodyJson()
-                .extractingPath("$[9].lengthChoices[1].lengthSeconds").isEqualTo(900);
+                .extractingPath("$[?(@.type == 'PIOBAIREACHD')].lengthChoices[1].lengthSeconds").asArray()
+                .containsExactly(900);
         // Short, medium and long stay in that order.
         assertThat(mvc.put().uri("/settings").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"usualMinutes\": 30, \"piobaireachdLengths\": {\"SHORT\": 1000}}").exchange())

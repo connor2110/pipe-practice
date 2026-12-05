@@ -22,3 +22,9 @@ local.properties
 
 # Your own practice files; the made-up samples are in samples/
 /my-*.json
+
+# Local Compose settings, such as where a private tune-name list is (README, "Run it")
+compose.override.yaml
+compose.override.yml
+# Tune-name lists stay out of the repository
+tune-names*.csv

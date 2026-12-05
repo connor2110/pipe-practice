@@ -95,8 +95,10 @@ two weeks are ordinary sessions.
     |---|---|---|---|
     | 2/4 march | 4 | 66-72 bpm (found) | 1:50 |
     | 3/4 march | 2 | Connor's figure | 1:10 |
+    | 4/4 march | 2 | about 82 bpm, as the 3/4 march; parts Connor's | 1:35 |
     | 6/8 march | 4 | 80-84 bpm (found) | 1:35 |
     | 9/8 march | 2 | as 3/4 march (assumed) | 1:10 |
+    | 12/8 march | 2 | about 82 bpm, as the 3/4 march; parts Connor's | 1:35 |
     | Strathspey | 4 | 114-120 bpm (found) | 1:05 |
     | Reel | 4 | 76-86 bpm (found) | 0:50 |
     | Hornpipe | 4 | about 80 bpm (weak source) | 1:35 |
@@ -325,6 +327,11 @@ Document it with OpenAPI.
    - Rough cost (an estimate from list prices in Nov 2026, not measured): about $0.001
      a request, so a few pence per piper per month. Check current prices when building.
 7. **Ideas Connor likes for later** (no order yet):
+   - **Learn from the names pipers type** (Connor, 5 Dec 2026): record each tune name and
+     type a piper adds that isn't in the catalogue, so the most common can be checked and
+     added. Once there are accounts (release 3) this is other people's data: keep only the
+     name, the type and a count, never who typed it, group spellings of the same tune
+     before anyone reviews them, and say so in the privacy notice.
    - **Focus tunes:** flag tunes being polished so they come up more often than the
      rest of their type, e.g. double the share.
    - **Warm-up and technique:** a timed block in a session plan ("Warm-up, 5 minutes")
@@ -347,7 +354,10 @@ Document it with OpenAPI.
 - **Tunes only in version 1:** no warm-up or technique blocks. Also noted for later.
 - **Tune lengths default by type,** and the piper can change any tune's length.
 - **Parts per type:** 4 for a 2/4 march, 6/8 march, strathspey, reel, hornpipe and jig;
-  2 for a 3/4 march, 9/8 march and slow air.
+  2 for a 3/4 march, 4/4 march, 9/8 march, 12/8 march and slow air.
+- **4/4 and 12/8 marches are types** (Connor, 5 Dec 2026), 2 parts at 1:35. Nothing else
+  from the tune shops' lists gets a type of its own: 9/8 and 12/8 jigs are jigs, 9/8
+  hornpipes are hornpipes, and hymns, songs, waltzes and smallpipe tunes stay out.
 - **Retreat march is not a type.** Retreats go under their time signature.
 - **The default lengths in §4 are good enough to start with.** Adjust them once the
   app is in use.
@@ -477,8 +487,9 @@ Decided by Connor on 5 Dec 2026, going through the builder's questions:
   before a date assumes one session a day; a date's extra items are offered as one group
   per type; a replacement is the same kind of item and avoids the removed tunes; no tune
   comes twice in one item while another of its type is free.
-- **The tune-name catalogue ships empty** for now; the name field still works as plain
-  typing. See §10.
+- **The tune-name catalogue ships empty** in the repository; the name field still works as
+  plain typing. The names stay private (Connor, 5 Dec 2026): they're kept outside the
+  repository and loaded when the API starts (`BIRL_TUNE_NAMES_FILE`, README "Run it"). See §10.
 - **Deleting a tune** removes it from the repertoire and from any fixed set it is in, but
   the log keeps its entries, so the nights it was played on still count towards the
   streak. Pausing is offered first (DESIGN.md, "Deleting a tune or set").
@@ -513,3 +524,7 @@ Decided by Connor on 5 Dec 2026, going through the builder's questions:
    release 1.
 2. **A catalogue of tune names:** Connor's idea is to work through Pekkar's tune index
    and build a database of our own tune names and types from it, for the name suggestions.
+   Started 5 Dec 2026, privately (kept outside this repository): tune shops' public
+   lists give about 12,600 names in Birl's types. Pekaar's own index is a search form
+   only, which bans pulling the whole database; a copy would have to come from its
+   keeper by asking.
