@@ -96,7 +96,8 @@ class TunesDatabaseTest {
         assertThat(mvc.get().uri("/settings").exchange()).bodyJson()
                 .isStrictlyEqualTo("""
                         {"usualMinutes": 30, "targetDate": null, "targetName": null,
-                         "usualLengths": {"MARCH_2_4": 110, "MARCH_3_4": 70, "MARCH_6_8": 95, "MARCH_9_8": 70,
+                         "usualLengths": {"MARCH_2_4": 110, "MARCH_3_4": 70, "MARCH_4_4": 95, "MARCH_6_8": 95,
+                                          "MARCH_9_8": 70, "MARCH_12_8": 95,
                                           "STRATHSPEY": 65, "REEL": 50, "HORNPIPE": 95, "JIG": 65, "SLOW_AIR": 105},
                          "piobaireachdLengths": {"SHORT": 420, "MEDIUM": 720, "LONG": 1200}}
                         """);
@@ -111,7 +112,8 @@ class TunesDatabaseTest {
         assertThat(mvc.get().uri("/settings").exchange()).bodyJson()
                 .isStrictlyEqualTo("""
                         {"usualMinutes": 45, "targetDate": "2027-03-14", "targetName": "Winter competition",
-                         "usualLengths": {"MARCH_2_4": 110, "MARCH_3_4": 70, "MARCH_6_8": 95, "MARCH_9_8": 70,
+                         "usualLengths": {"MARCH_2_4": 110, "MARCH_3_4": 70, "MARCH_4_4": 95, "MARCH_6_8": 95,
+                                          "MARCH_9_8": 70, "MARCH_12_8": 95,
                                           "STRATHSPEY": 65, "REEL": 50, "HORNPIPE": 95, "JIG": 65, "SLOW_AIR": 105},
                          "piobaireachdLengths": {"SHORT": 420, "MEDIUM": 720, "LONG": 1200}}
                         """);

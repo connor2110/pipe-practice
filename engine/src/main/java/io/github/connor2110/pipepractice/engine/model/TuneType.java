@@ -18,8 +18,11 @@ import java.util.OptionalInt;
 public enum TuneType {
     MARCH_2_4("2/4 march", "2/4 marches", Duration.ofSeconds(110), 4),
     MARCH_3_4("3/4 march", "3/4 marches", Duration.ofSeconds(70), 2),
+    // 4/4 and 12/8 marches (Connor, 5 Dec 2026): 2 parts, 1:35.
+    MARCH_4_4("4/4 march", "4/4 marches", Duration.ofSeconds(95), 2),
     MARCH_6_8("6/8 march", "6/8 marches", Duration.ofSeconds(95), 4),
     MARCH_9_8("9/8 march", "9/8 marches", Duration.ofSeconds(70), 2),
+    MARCH_12_8("12/8 march", "12/8 marches", Duration.ofSeconds(95), 2),
     STRATHSPEY("strathspey", "strathspeys", Duration.ofSeconds(65), 4),
     REEL("reel", "reels", Duration.ofSeconds(50), 4),
     HORNPIPE("hornpipe", "hornpipes", Duration.ofSeconds(95), 4),

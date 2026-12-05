@@ -118,10 +118,17 @@ class TuneControllerTest {
         assertThat(result).hasStatusOk();
         assertThat(result).bodyJson().extractingPath("$[0].name").isEqualTo("2/4 march");
         assertThat(result).bodyJson().extractingPath("$[0].defaultLengthSeconds").isEqualTo(110);
-        assertThat(result).bodyJson().extractingPath("$[9].lengthChoices[2].lengthSeconds").isEqualTo(1200);
+        assertThat(result).bodyJson().extractingPath("$[11].lengthChoices[2].lengthSeconds").isEqualTo(1200);
+        // 4/4 and 12/8 marches: 2 parts at 1:35 (Connor, 5 Dec 2026).
+        assertThat(result).bodyJson().extractingPath("$[2].name").isEqualTo("4/4 march");
+        assertThat(result).bodyJson().extractingPath("$[2].defaultLengthSeconds").isEqualTo(95);
+        assertThat(result).bodyJson().extractingPath("$[2].usualParts").isEqualTo(2);
+        assertThat(result).bodyJson().extractingPath("$[5].name").isEqualTo("12/8 march");
+        assertThat(result).bodyJson().extractingPath("$[5].defaultLengthSeconds").isEqualTo(95);
+        assertThat(result).bodyJson().extractingPath("$[5].usualParts").isEqualTo(2);
         // The parts a type's usual length assumes: a 2/4 march has four, a 3/4 two, a piobaireachd none.
         assertThat(result).bodyJson().extractingPath("$[0].usualParts").isEqualTo(4);
         assertThat(result).bodyJson().extractingPath("$[1].usualParts").isEqualTo(2);
-        assertThat(result).bodyJson().extractingPath("$[9].usualParts").isNull();
+        assertThat(result).bodyJson().extractingPath("$[11].usualParts").isNull();
     }
 }

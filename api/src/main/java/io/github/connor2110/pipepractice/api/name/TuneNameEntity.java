@@ -9,8 +9,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 /**
- * A well-known tune name from the catalogue shipped with the app, suggested while a piper types a
- * new tune's name. Read-only here: migrations load the list.
+ * A well-known tune name from the catalogue, suggested while a piper types a new tune's name.
+ * Read-only here: {@link TuneNameImport} loads the list from a file kept outside the repository.
  */
 @Entity
 @Table(name = "tune_name")

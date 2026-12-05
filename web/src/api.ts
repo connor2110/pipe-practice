@@ -2,7 +2,7 @@
 // development). Errors are Problem Details: their `detail` is a sentence a person can act on.
 
 export type TuneType =
-  | 'MARCH_2_4' | 'MARCH_3_4' | 'MARCH_6_8' | 'MARCH_9_8' | 'STRATHSPEY' | 'REEL'
+  | 'MARCH_2_4' | 'MARCH_3_4' | 'MARCH_4_4' | 'MARCH_6_8' | 'MARCH_9_8' | 'MARCH_12_8' | 'STRATHSPEY' | 'REEL'
   | 'HORNPIPE' | 'JIG' | 'SLOW_AIR' | 'PIOBAIREACHD'
 
 export interface ItemTune {

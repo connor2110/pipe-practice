@@ -60,6 +60,22 @@ The app opens on a first run: add your tunes (names are suggested from a catalog
 pick a starter plan, and say how long you usually play. The API's docs are at
 http://localhost:8080/docs.
 
+The catalogue of tune names isn't in this repository: it ships empty, and the name field works as
+plain typing. To load a list of names you have, write it as a CSV file with a `name,type` header
+(the type is one of the API's tune types, such as `MARCH_2_4` or `PIOBAIREACHD`; a name with a
+comma is quoted). Then add a `compose.override.yaml` beside `compose.yaml` (git ignores it):
+
+```yaml
+services:
+  api:
+    environment:
+      BIRL_TUNE_NAMES_FILE: /tune-names/tune-names.csv
+    volumes:
+      - /path/to/your/folder:/tune-names:ro
+```
+
+Each time the API starts, it adds any names in the file it doesn't have yet, and logs how many.
+
 To work on the app with hot reload, run the database and API in Docker and the app with Vite:
 
 ```
