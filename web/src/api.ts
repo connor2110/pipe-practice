@@ -183,6 +183,12 @@ export interface LoggedSession {
   items: PlayedItem[]
 }
 
+/** What to fill in: a format, tunes of one type, or a fixed set (any, or one). */
+export type FillKind =
+  | { kind: 'FORMAT'; format: string }
+  | { kind: 'TYPE'; type: TuneType; size: number }
+  | { kind: 'FIXED_SET'; fixedSetId?: number }
+
 /** A request the API refused, with its reason. */
 export class ApiError extends Error {
   readonly status: number
@@ -236,6 +242,10 @@ export const api = {
   sessionsOn: (date: string) => call<LoggedSession[]>(`/sessions?from=${date}&to=${date}`),
   startSession: (session: Omit<LoggedSession, 'id'>) =>
     call<LoggedSession>('/sessions', { method: 'POST', body: JSON.stringify(session) }),
+  replaceSessionItems: (sessionId: number, items: PlayedItem[]) =>
+    call<LoggedSession>(`/sessions/${sessionId}/items`, { method: 'PUT', body: JSON.stringify(items) }),
+  fill: (date: string, items: Item[], kind: FillKind) =>
+    call<{ item: Item | null }>('/sessions/recommend/fill', { method: 'POST', body: JSON.stringify({ date, items, ...kind }) }),
   markPlayed: (sessionId: number, item: number, tune: number, played: boolean) =>
     call<LoggedSession>(`/sessions/${sessionId}/items/${item}/tunes/${tune}`,
       { method: 'PATCH', body: JSON.stringify({ played }) }),

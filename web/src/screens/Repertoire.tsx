@@ -18,8 +18,10 @@ type Editing = { kind: 'tune'; id: number | null } | { kind: 'set'; id: number |
 export function Repertoire({ date }: { date: string }) {
   // Bumped after a save, so the list loads again.
   const [version, setVersion] = useState(0)
-  const loaded = useLoad(() => Promise.all([api.progress(date), api.tuneTypes(), api.fixedSets(), api.tunes()]),
-    `${date}-${version}`)
+  // Progress and the tune types are the screen; the sets and the tunes' lengths only the fixed
+  // sets need, so if those fail, just the fixed sets say so.
+  const loaded = useLoad(() => Promise.all([api.progress(date), api.tuneTypes(),
+    api.fixedSets().catch(() => null), api.tunes().catch(() => null)]), `${date}-${version}`)
   const [filter, setFilter] = useState<Filter>('ALL')
   const [editing, setEditing] = useState<Editing>(null)
 
@@ -43,7 +45,13 @@ export function Repertoire({ date }: { date: string }) {
     const recent = progress.tunes.find((tune) => tune.id === editing.id)
     return <EditTune tuneId={editing.id} types={types} recent={recent} date={date} onClose={close} />
   }
-  if (editing?.kind === 'set') {
+  const setsMissing = (
+    <p role="alert">Couldn't load your fixed sets just now. Your tunes are all here; try again in a moment.</p>
+  )
+  if (editing?.kind === 'set' && (fixedSets === null || tunes === null)) {
+    return <main className="screen"><h1 className="title">Repertoire</h1>{setsMissing}</main>
+  }
+  if (editing?.kind === 'set' && fixedSets !== null && tunes !== null) {
     const set = fixedSets.find((s) => s.id === editing.id) ?? null
     return <EditFixedSet set={set} tunes={progress.tunes} types={types} date={date} onClose={close}
       lengths={new Map(tunes.map((tune) => [tune.id, tune.lengthSeconds]))} />
@@ -83,8 +91,10 @@ export function Repertoire({ date }: { date: string }) {
         </button>
       </div>
       {filter === 'SETS' ? (
-        <FixedSets sets={fixedSets} progress={progress.fixedSets} tunes={progress.tunes} date={date}
-          onOpen={(id) => setEditing({ kind: 'set', id })} />
+        fixedSets === null ? setsMissing : (
+          <FixedSets sets={fixedSets} progress={progress.fixedSets} tunes={progress.tunes} date={date}
+            onOpen={(id) => setEditing({ kind: 'set', id })} />
+        )
       ) : (
         types.filter((type) => filter === 'ALL' || type.type === filter).map((type) => (
           <TypeGroup key={type.type} type={type} date={date} onOpen={(id) => setEditing({ kind: 'tune', id })}
@@ -134,7 +144,7 @@ function FixedSets({ sets, progress, tunes, date, onOpen }: {
   onOpen: (id: number) => void
 }) {
   if (sets.length === 0) {
-    return <p className="secondary">No fixed sets yet. A fixed set is a medley or a band set: tunes always played together, in order.</p>
+    return <p className="secondary">No fixed sets yet. A fixed set is a medley or another group of your own tunes, always played together, in order.</p>
   }
   const names = new Map(tunes.map((tune) => [tune.id, tune.name]))
   return (
