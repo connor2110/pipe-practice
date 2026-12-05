@@ -137,13 +137,33 @@ class SessionsDatabaseTest {
     }
 
     @Test
-    void aPlayedTuneCantBeDeletedButCanBePaused() {
+    void aDeletedTuneLeavesTheRepertoireButItsNightsStillCount() {
         post("/sessions", """
                 {"date": "2026-12-05", "items": [{"tunes": [{"tuneId": %d, "played": true}]}]}
                 """.formatted(piobaireachd));
 
-        assertThat(mvc.delete().uri("/tunes/" + piobaireachd).exchange()).hasStatus(HttpStatus.CONFLICT)
-                .bodyJson().extractingPath("$.detail").asString().contains("pause it instead");
+        assertThat(mvc.delete().uri("/tunes/" + piobaireachd).exchange()).hasStatus(HttpStatus.NO_CONTENT);
+
+        assertThat(mvc.get().uri("/tunes/" + piobaireachd).exchange()).hasStatus(HttpStatus.NOT_FOUND);
+        var progress = mvc.get().uri("/progress").param("date", "2026-12-05").exchange();
+        assertThat(progress).bodyJson().extractingPath("$.tunes[*].id").asArray().doesNotContain((int) piobaireachd);
+        assertThat(progress).bodyJson().extractingPath("$.streaks.current").isEqualTo(1);
+        assertThat(mvc.get().uri("/sessions").param("from", "2026-12-05").param("to", "2026-12-05").exchange())
+                .bodyJson().extractingPath("$.length()").isEqualTo(1);
+    }
+
+    @Test
+    void aDeletedSetLeavesTheRepertoireButItsNightsStillCount() {
+        long set = id(post("/fixed-sets", "{\"name\": \"Practice Medley\", \"tuneIds\": [" + reel1 + "]}"));
+        post("/sessions", """
+                {"date": "2026-12-05", "items": [{"fixedSetId": %d, "tunes": [{"tuneId": %d, "played": true}]}]}
+                """.formatted(set, reel1));
+
+        assertThat(mvc.delete().uri("/fixed-sets/" + set).exchange()).hasStatus(HttpStatus.NO_CONTENT);
+
+        assertThat(mvc.get().uri("/fixed-sets").exchange()).bodyJson().extractingPath("$.length()").isEqualTo(0);
+        assertThat(mvc.get().uri("/progress").param("date", "2026-12-05").exchange()).bodyJson()
+                .extractingPath("$.streaks.current").isEqualTo(1);
     }
 
     @Test

@@ -73,14 +73,26 @@ class PlansDatabaseTest {
     }
 
     @Test
-    void aTuneInASetCantBeDeleted() {
+    void deletingATuneTakesItOutOfItsSets() {
+        long reelA = tune("Reel A", "REEL");
+        long reelB = tune("Reel B", "REEL");
+        long set = id(post("/fixed-sets", "{\"name\": \"Practice Medley\", \"tuneIds\": [" + reelA + ", " + reelB + "]}"));
+
+        assertThat(mvc.delete().uri("/tunes/" + reelA).exchange()).hasStatus(HttpStatus.NO_CONTENT);
+
+        assertThat(mvc.get().uri("/fixed-sets/" + set).exchange()).bodyJson()
+                .extractingPath("$.tuneIds").isEqualTo(java.util.List.of((int) reelB));
+    }
+
+    @Test
+    void theOnlyTuneInASetCantBeDeleted() {
         long reel = tune("Reel A", "REEL");
         post("/fixed-sets", "{\"name\": \"Practice Medley\", \"tuneIds\": [" + reel + "]}");
 
         var refused = mvc.delete().uri("/tunes/" + reel).exchange();
 
         assertThat(refused).hasStatus(HttpStatus.CONFLICT);
-        assertThat(refused).bodyJson().extractingPath("$.detail").asString().contains("Practice Medley");
+        assertThat(refused).bodyJson().extractingPath("$.detail").asString().contains("only tune in Practice Medley");
     }
 
     @Test
