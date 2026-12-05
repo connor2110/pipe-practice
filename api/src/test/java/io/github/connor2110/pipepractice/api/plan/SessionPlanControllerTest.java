@@ -6,6 +6,9 @@ import static org.mockito.BDDMockito.given;
 
 import io.github.connor2110.pipepractice.api.fixedset.FixedSetRepository;
 import io.github.connor2110.pipepractice.api.format.FormatRepository;
+import io.github.connor2110.pipepractice.engine.model.Block;
+import io.github.connor2110.pipepractice.engine.model.ItemKind;
+import io.github.connor2110.pipepractice.engine.model.TuneType;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -75,6 +78,26 @@ class SessionPlanControllerTest {
         assertThat(add("[{\"kind\": \"FORMAT\", \"format\": \"hornpipe-and-jig\"}]")).hasStatus(HttpStatus.CREATED);
         assertThat(add("[{\"kind\": \"FORMAT\", \"format\": \"polka\"}]")).hasStatus(HttpStatus.BAD_REQUEST)
                 .bodyJson().extractingPath("$.detail").isEqualTo("No format with id polka");
+    }
+
+    @Test
+    void severalTunesOfOneTypeAreSavedAsOneItem() {
+        given(plans.save(any())).willAnswer(call -> {
+            SessionPlanEntity saved = call.getArgument(0);
+            ReflectionTestUtils.setField(saved, "id", 1L); // As the database would.
+            return saved;
+        });
+
+        // "Two sets of three" is one block of six, and the engine sees one item of six.
+        MvcTestResult added = add("[{\"kind\": \"TYPE\", \"type\": \"MARCH_6_8\", \"size\": 3, \"count\": 2}]");
+        assertThat(added).hasStatus(HttpStatus.CREATED).bodyJson().extractingPath("$.blocks[0].size").isEqualTo(6);
+        assertThat(added).bodyJson().extractingPath("$.blocks[0].count").isEqualTo(1);
+        assertThat(new PlanBlock(PlanBlock.Kind.TYPE, null, TuneType.MARCH_6_8, 6, null, 1).toEngine())
+                .isEqualTo(new Block(new ItemKind.OfType(TuneType.MARCH_6_8, 6), 1));
+
+        assertThat(add("[{\"kind\": \"TYPE\", \"type\": \"REEL\", \"size\": 5, \"count\": 5}]"))
+                .hasStatus(HttpStatus.BAD_REQUEST).bodyJson().extractingPath("$.detail")
+                .isEqualTo("A TYPE block takes at most 20 tunes");
     }
 
     @Test

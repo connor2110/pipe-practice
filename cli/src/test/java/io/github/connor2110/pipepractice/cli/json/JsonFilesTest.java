@@ -122,6 +122,19 @@ class JsonFilesTest {
     }
 
     @Test
+    void severalSetsOfOneTypeAreOneItem() throws IOException {
+        Path file = write("""
+                { "settings": { "usualMinutes": 30 },
+                  "sessionPlans": [ { "id": "A", "name": "A", "position": 1,
+                                      "blocks": [ { "type": "6/8 march", "size": 3, "count": 2 }, { "format": "msr", "count": 2 } ] } ] }
+                """);
+
+        assertThat(JsonFiles.readSetup(file).plans().getFirst().blocks()).containsExactly(
+                new Block(new ItemKind.OfType(TuneType.MARCH_6_8, 6), 1),
+                new Block(new ItemKind.OfFormat("msr"), 2));
+    }
+
+    @Test
     void aTuneCanBeAFocusTuneAndHaveAKeyAndAPlanAWarmUp() throws IOException {
         Path file = write("""
                 { "settings": { "usualMinutes": 30 },

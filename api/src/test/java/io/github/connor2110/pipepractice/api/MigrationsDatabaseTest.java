@@ -31,6 +31,25 @@ class MigrationsDatabaseTest {
                 .isEqualTo("My date");
     }
 
+    @Test
+    void aTypeBlockOfSeveralSetsBecomesOneSet() {
+        JdbcTemplate jdbc = new JdbcTemplate(dataSource);
+        jdbc.execute("DROP SCHEMA IF EXISTS before_one_item CASCADE");
+        migrate("before_one_item", "12");
+        jdbc.update("INSERT INTO before_one_item.session_plan (name, rotation_order) VALUES ('Plan A', 0)");
+        long plan = jdbc.queryForObject("SELECT id FROM before_one_item.session_plan", Long.class);
+        jdbc.update("INSERT INTO before_one_item.plan_block (session_plan_id, position, kind, tune_type, size, count) "
+                + "VALUES (?, 0, 'TYPE', 'MARCH_6_8', 3, 2)", plan);
+        jdbc.update("INSERT INTO before_one_item.plan_block (session_plan_id, position, kind, format_id, count) "
+                + "VALUES (?, 1, 'FORMAT', 'msr', 2)", plan);
+
+        migrate("before_one_item", "13");
+
+        assertThat(jdbc.queryForList("SELECT kind, size, count FROM before_one_item.plan_block ORDER BY position"))
+                .extracting(row -> row.get("kind") + " " + row.get("size") + " " + row.get("count"))
+                .containsExactly("TYPE 6 1", "FORMAT null 2");
+    }
+
     private void migrate(String schema, String target) {
         Flyway.configure().dataSource(dataSource).schemas(schema).target(target).load().migrate();
     }
