@@ -11,7 +11,7 @@ let writes: string[]
 
 beforeEach(() => {
   unlisted = [
-    { name: 'Made-up Farewel', type: 'MARCH_2_4', times: 3, lastAdded: '2026-12-04' },
+    { name: 'Made-up Farewel', type: 'MARCH_2_4', times: 3, lastAdded: '2026-12-04', alsoTyped: ['Made-up Farewel, The'] },
     { name: 'Not A Tune', type: 'JIG', times: 1, lastAdded: '2026-12-05' },
   ]
   writes = []
@@ -41,6 +41,7 @@ test('the names to review, most added first, with how often and when last', asyn
   const first = screen.getByRole('listitem', { name: 'Made-up Farewel, 2/4 march' })
   expect(within(first).getByRole('textbox', { name: 'Name' })).toHaveValue('Made-up Farewel')
   expect(first).toHaveTextContent('Added 3 times, last on Friday 4 December')
+  expect(first).toHaveTextContent('Also typed as Made-up Farewel, The.')
   expect(screen.getByRole('link', { name: 'Download the names added here' })).toHaveAttribute('href', '/api/tune-names/reviewed.csv')
 })
 

@@ -52,9 +52,9 @@ class UnlistedTuneNamesDatabaseTest {
 
         String today = LocalDate.now().toString();
         assertThat(mvc.get().uri("/tune-names/unlisted").exchange()).bodyJson().isStrictlyEqualTo("""
-                [{"name": "Unlisted Made-up March", "type": "MARCH_2_4", "times": 2, "lastAdded": "%1$s"},
-                 {"name": "Other Made-up Jig", "type": "JIG", "times": 1, "lastAdded": "%1$s"},
-                 {"name": "Unlisted Made-up March", "type": "MARCH_6_8", "times": 1, "lastAdded": "%1$s"}]
+                [{"name": "Unlisted Made-up March", "type": "MARCH_2_4", "times": 2, "lastAdded": "%1$s", "alsoTyped": []},
+                 {"name": "Other Made-up Jig", "type": "JIG", "times": 1, "lastAdded": "%1$s", "alsoTyped": []},
+                 {"name": "Unlisted Made-up March", "type": "MARCH_6_8", "times": 1, "lastAdded": "%1$s", "alsoTyped": []}]
                 """.formatted(today));
     }
 
@@ -105,5 +105,23 @@ class UnlistedTuneNamesDatabaseTest {
         assertThat(download).hasStatusOk().hasContentTypeCompatibleWith("text/csv");
         assertThat(download).bodyText().isEqualTo("name,type\r\n\"Made-up Tune, Spelt Well\",REEL\r\n");
         assertThat(send("POST", "/tune-names", " ", "REEL")).hasStatus(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void spellingsOfOneTuneAreOneRowAndGoTogether() {
+        add("The Made-up 79th's Farewell", "MARCH_2_4");
+        add("The Made-up 79th's Farewell", "MARCH_2_4");
+        add("Made-up 79th Farewell, The", "MARCH_2_4");
+        add("Made-up 79th Farewell", "MARCH_6_8");
+
+        assertThat(mvc.get().uri("/tune-names/unlisted").exchange()).bodyJson().isLenientlyEqualTo("""
+                [{"name": "The Made-up 79th's Farewell", "type": "MARCH_2_4", "times": 3,
+                  "alsoTyped": ["Made-up 79th Farewell, The"]},
+                 {"name": "Made-up 79th Farewell", "type": "MARCH_6_8", "times": 1, "alsoTyped": []}]
+                """);
+
+        send("DELETE", "/tune-names/unlisted", "Made-up 79th Farewell, The", "MARCH_2_4");
+        assertThat(mvc.get().uri("/tune-names/unlisted").exchange()).bodyJson()
+                .extractingPath("$[*].type").asArray().containsExactly("MARCH_6_8");
     }
 }
