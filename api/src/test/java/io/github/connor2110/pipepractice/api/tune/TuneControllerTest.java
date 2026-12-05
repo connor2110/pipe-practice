@@ -119,5 +119,9 @@ class TuneControllerTest {
         assertThat(result).bodyJson().extractingPath("$[0].name").isEqualTo("2/4 march");
         assertThat(result).bodyJson().extractingPath("$[0].defaultLengthSeconds").isEqualTo(110);
         assertThat(result).bodyJson().extractingPath("$[9].lengthChoices[2].lengthSeconds").isEqualTo(1200);
+        // The parts a type's usual length assumes: a 2/4 march has four, a 3/4 two, a piobaireachd none.
+        assertThat(result).bodyJson().extractingPath("$[0].usualParts").isEqualTo(4);
+        assertThat(result).bodyJson().extractingPath("$[1].usualParts").isEqualTo(2);
+        assertThat(result).bodyJson().extractingPath("$[9].usualParts").isNull();
     }
 }

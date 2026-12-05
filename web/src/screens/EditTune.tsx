@@ -65,13 +65,17 @@ function TuneForm({ tune, types, recent, date, onClose }: {
     const parts = usualParts(t)
     return usual !== null && parts !== null ? usual / parts : null
   }
+  // A tune that remembers its parts keeps its own length per part, whatever the type's usual length
+  // is now (Settings can change that without touching existing tunes).
+  const ownPart = tune?.parts ? tune.lengthSeconds / tune.parts : null
+  const partFor = (t: TuneType) => (ownPart !== null && t === tune?.type ? ownPart : perPart(t))
   const [parts, setParts] = useState(() => {
     if (tune?.parts) return tune.parts
     const part = tune ? perPart(tune.type) : null
     return tune && part ? Math.max(1, Math.round(tune.lengthSeconds / part)) : (usualParts(type) ?? 4)
   })
   const [byHand, setByHand] = useState<number | null>(() => {
-    if (!tune) return null
+    if (!tune || tune.parts) return null
     const part = perPart(tune.type)
     const sizes = info?.lengthChoices ?? []
     const fits = part ? Math.round(part * parts) === tune.lengthSeconds
@@ -85,9 +89,11 @@ function TuneForm({ tune, types, recent, date, onClose }: {
   const [confirming, setConfirming] = useState(false)
   // While a save is on its way, a second tap doesn't add the tune twice.
   const [saving, setSaving] = useState(false)
+  // A length typed by hand that isn't m:ss yet: Save waits rather than keep the last good one.
+  const [unreadable, setUnreadable] = useState(false)
 
   const piobaireachd = type === 'PIOBAIREACHD'
-  const part = perPart(type)
+  const part = partFor(type)
   const sizeSeconds = info?.lengthChoices?.find((c) => c.size === size)?.lengthSeconds ?? 0
   const length = byHand ?? (piobaireachd ? sizeSeconds : Math.round((part ?? 0) * parts))
 
@@ -187,11 +193,13 @@ function TuneForm({ tune, types, recent, date, onClose }: {
               defaultValue={minutesAndSeconds(byHand)} aria-label="Length, minutes and seconds"
               onChange={(event) => {
                 const match = /^(\d+):([0-5]\d)$/.exec(event.target.value.trim())
+                setUnreadable(match === null)
                 if (match) setByHand(Number(match[1]) * 60 + Number(match[2]))
               }} />
           </label>
         )}
       </div>
+      {byHand !== null && unreadable && <p className="secondary">Type the length as minutes and seconds, like 1:05.</p>}
 
       <label className="field switch-row">
         <span>In rotation</span>
@@ -207,7 +215,7 @@ function TuneForm({ tune, types, recent, date, onClose }: {
 
       {problem && <p role="alert">{problem}</p>}
 
-      <button type="button" className="primary-button" disabled={saving || name.trim() === '' || length <= 0}
+      <button type="button" className="primary-button" disabled={saving || unreadable || name.trim() === '' || length <= 0}
         onClick={save}>
         Save
       </button>

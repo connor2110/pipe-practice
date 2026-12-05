@@ -37,6 +37,10 @@ beforeEach(() => {
       // Six parts, stored: 50 / 4 × 6 = 75 seconds.
       return Response.json({ id: 8, name: 'Reel B', type: 'REEL', lengthSeconds: 75, parts: 6, notes: '', inRotation: true })
     }
+    if (path === '/api/tunes/11') {
+      // Added at 0:48 with four parts, when the piper's usual reel was 0:48; the usual is now 0:50.
+      return Response.json({ id: 11, name: 'Reel E', type: 'REEL', lengthSeconds: 48, parts: 4, notes: '', inRotation: true })
+    }
     if (path === '/api/tunes/10') {
       // Set by hand at 1:10, which no whole number of a reel's 12.5-second parts makes.
       return Response.json({ id: 10, name: 'Reel C', type: 'REEL', lengthSeconds: 70, parts: null,
@@ -114,6 +118,31 @@ test('editing a tune keeps its length set by hand and its notes, and saves once'
   await waitFor(() => expect(onClose).toHaveBeenCalledWith(true))
   expect(saves()).toEqual([{ method: 'PUT', path: '/api/tunes/10',
     body: { name: 'Reel D', type: 'REEL', inRotation: true, notes: 'Made-up notes', lengthSeconds: 70 } }])
+})
+
+test("a tune keeps its parts and length after the type's usual length changes", async () => {
+  render(<EditTune tuneId={11} types={types} date="2026-12-05" onClose={vi.fn()} />)
+
+  expect(await screen.findByText(/Takes about/)).toHaveTextContent('Takes about 0:48')
+  expect(screen.getByRole('group', { name: 'Parts' })).toHaveTextContent('4')
+  await userEvent.click(screen.getByRole('switch', { name: 'In rotation' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+  await waitFor(() => expect(saves()).toHaveLength(1))
+  expect(saves()[0]?.body).toMatchObject({ lengthSeconds: 48, parts: 4, inRotation: false })
+})
+
+test("a length typed by hand that isn't minutes and seconds yet holds Save back", async () => {
+  render(<EditTune tuneId={10} types={types} date="2026-12-05" onClose={vi.fn()} />)
+
+  const length = await screen.findByRole('textbox', { name: 'Length, minutes and seconds' })
+  await userEvent.clear(length)
+  await userEvent.type(length, '1:5')
+
+  expect(screen.getByText('Type the length as minutes and seconds, like 1:05.')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+  await userEvent.type(length, '0')
+  expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
 })
 
 test('a piobaireachd is short, medium or long', async () => {
