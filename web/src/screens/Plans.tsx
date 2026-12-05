@@ -1,12 +1,11 @@
 import { useState } from 'react'
 import { ArrowDown, ArrowUp, GripVertical, Minus, Plus } from 'lucide-react'
-import {
-  api, ApiError, type FixedSet, type Format, type PlanBlock, type SessionPlan, type TuneType, type TuneTypeInfo,
-} from '../api'
+import { friendlyError, api, type FixedSet, type Format, type PlanBlock, type SessionPlan, type TuneType, type TuneTypeInfo,  } from '../api'
 import { capitalised, minutesAndSeconds, pluralOf, typeChip } from '../format'
 import { Sheet } from '../Sheet'
 import { useLoad } from '../useLoad'
 import { moved, useReorder } from '../useReorder'
+import { Failed, PlaceholderRows } from '../Waiting'
 
 /** What the editor needs to describe blocks and their rough lengths. */
 interface Catalogue {
@@ -36,13 +35,14 @@ export function Plans({ date, buildOwn = false }: {
   const [order, setOrder] = useState<number[] | null>(null)
 
   if (loaded.state === 'loading') {
-    return <main className="screen" aria-busy="true" />
+    // A list loading: placeholder rows, no loader (DESIGN.md).
+    return <main className="screen" aria-busy="true"><h1 className="title">Plans</h1><PlaceholderRows /></main>
   }
   if (loaded.state === 'failed') {
     return (
       <main className="screen">
         <h1 className="title">Plans</h1>
-        <p role="alert">{loaded.message}</p>
+        <Failed message={loaded.message} retry={loaded.retry} />
       </main>
     )
   }
@@ -136,13 +136,20 @@ function PlanEditor({ plan, catalogue, suggestedName, onSaved, startAdding = fal
     },
   })
 
+  // While a save is on its way: "Saving…", and it can't be pressed twice (DESIGN.md).
+  const [saving, setSaving] = useState(false)
+
   async function save() {
+    if (saving) return
+    setSaving(true)
     try {
       const body = { name: name.trim(), blocks }
       const result = plan ? await api.changePlan(plan.id, body) : await api.addPlan(body)
       onSaved(result.id)
     } catch (error) {
-      setProblem(error instanceof ApiError ? error.message : String(error))
+      setProblem(friendlyError(error))
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -152,7 +159,7 @@ function PlanEditor({ plan, catalogue, suggestedName, onSaved, startAdding = fal
       await api.deletePlan(plan.id)
       onSaved()
     } catch (error) {
-      setProblem(error instanceof ApiError ? error.message : String(error))
+      setProblem(friendlyError(error))
     }
   }
 
@@ -214,9 +221,9 @@ function PlanEditor({ plan, catalogue, suggestedName, onSaved, startAdding = fal
       </p>
       {problem && <p role="alert">{problem}</p>}
       {changed && (
-        <button type="button" className="primary-button" disabled={blocks.length === 0 || name.trim() === ''}
+        <button type="button" className="primary-button" disabled={saving || blocks.length === 0 || name.trim() === ''}
           onClick={save}>
-          Save
+          {saving ? 'Saving…' : 'Save'}
         </button>
       )}
       {plan && !confirming && (

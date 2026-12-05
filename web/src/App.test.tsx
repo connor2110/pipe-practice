@@ -60,8 +60,9 @@ beforeEach(() => {
 test('Tonight shows the date, the streak and the running order', async () => {
   render(<App date="2026-12-05" />)
 
+  // The heading shows while Tonight is worked out; the date comes with the session.
   expect(await screen.findByRole('heading', { name: 'Tonight' })).toBeInTheDocument()
-  expect(screen.getByText('Saturday 5 December')).toBeInTheDocument()
+  expect(await screen.findByText('Saturday 5 December')).toBeInTheDocument()
   expect(screen.getByText('3 nights in a row')).toBeInTheDocument()
   expect(screen.getByText('Reel A')).toBeInTheDocument()
   expect(screen.getByText('Up next')).toBeInTheDocument()

@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { Minus, Plus } from 'lucide-react'
-import { api, ApiError, TUNE_KEYS, type Tune, type TuneChange, type TuneKey, type TuneType, type TuneTypeInfo } from '../api'
+import { friendlyError, api, TUNE_KEYS, type Tune, type TuneChange, type TuneKey, type TuneType, type TuneTypeInfo } from '../api'
 import { minutesAndSeconds, sinceLastPlayed, typeChip } from '../format'
 import { Sheet } from '../Sheet'
 import { useLoad } from '../useLoad'
 import { NameField } from './NameField'
+import { Failed } from '../Waiting'
 
 type Size = 'SHORT' | 'MEDIUM' | 'LONG'
 const SIZE_NAMES: Record<Size, string> = { SHORT: 'Short', MEDIUM: 'Medium', LONG: 'Long' }
@@ -53,7 +54,7 @@ function LoadedTune({ tuneId, types, recent, inSets, date, advanced, tuneKeys, o
   if (existing.state === 'failed') {
     return (
       <main className="screen">
-        <p role="alert">{existing.message}</p>
+        <Failed message={existing.message} retry={existing.retry} />
         <button type="button" className="link-button" onClick={() => onClose(false)}>Back</button>
       </main>
     )
@@ -142,7 +143,7 @@ function TuneForm({ tune, types, recent, inSets, date, advanced, tuneKeys, onClo
       onClose(true)
     } catch (error) {
       setSaving(false)
-      setProblem(error instanceof ApiError ? error.message : String(error))
+      setProblem(friendlyError(error))
     }
   }
 
@@ -153,7 +154,7 @@ function TuneForm({ tune, types, recent, inSets, date, advanced, tuneKeys, onClo
       onClose(true)
     } catch (error) {
       setConfirming(false)
-      setProblem(error instanceof ApiError ? error.message : String(error))
+      setProblem(friendlyError(error))
     }
   }
 
@@ -168,7 +169,7 @@ function TuneForm({ tune, types, recent, inSets, date, advanced, tuneKeys, onClo
       onClose(true)
     } catch (error) {
       setConfirming(false)
-      setProblem(error instanceof ApiError ? error.message : String(error))
+      setProblem(friendlyError(error))
     }
   }
 
@@ -278,7 +279,7 @@ function TuneForm({ tune, types, recent, inSets, date, advanced, tuneKeys, onClo
 
       <button type="button" className="primary-button" disabled={saving || unreadable || name.trim() === '' || length <= 0}
         onClick={save}>
-        Save
+        {saving ? 'Saving…' : 'Save'}
       </button>
 
       {tune && !confirming && (

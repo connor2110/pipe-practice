@@ -4,6 +4,7 @@ import { minutesAndSeconds, sinceLastPlayed, typeChip, typeHeading } from '../fo
 import { useLoad } from '../useLoad'
 import { EditFixedSet } from './EditFixedSet'
 import { EditTune } from './EditTune'
+import { Failed, PlaceholderRows } from '../Waiting'
 
 /** What the filter chips show: every type, one type, or the fixed sets. */
 type Filter = TuneType | 'ALL' | 'SETS'
@@ -27,13 +28,14 @@ export function Repertoire({ date }: { date: string }) {
   const [editing, setEditing] = useState<Editing>(null)
 
   if (loaded.state === 'loading') {
-    return <main className="screen" aria-busy="true" />
+    // A list loading: placeholder rows, no loader (DESIGN.md).
+    return <main className="screen" aria-busy="true"><h1 className="title">Repertoire</h1><PlaceholderRows /></main>
   }
   if (loaded.state === 'failed') {
     return (
       <main className="screen">
         <h1 className="title">Repertoire</h1>
-        <p role="alert">{loaded.message}</p>
+        <Failed message={loaded.message} retry={loaded.retry} />
       </main>
     )
   }

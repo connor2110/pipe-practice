@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { Minus, Plus } from 'lucide-react'
-import { api, ApiError, type PiobaireachdSize, type Settings as SettingsData, type TuneType, type TuneTypeInfo } from '../api'
+import { friendlyError, api, type PiobaireachdSize, type Settings as SettingsData, type TuneType, type TuneTypeInfo } from '../api'
 import { longDate, minutesAndSeconds } from '../format'
 import { useLoad } from '../useLoad'
 import { useInstall } from '../install'
 import { AddToHomeScreen } from './Installed'
 import { TuneNameReview } from './TuneNameReview'
+import { Failed, PlaceholderRows } from '../Waiting'
 
 // Dates here are calendar days with no time of day, so the arithmetic is all in UTC: a local time
 // read back as UTC can land on the next or previous day, far enough east or west.
@@ -40,13 +41,13 @@ export function Settings({ date, backTo = 'Progress', onClose }: {
     return <TuneNameReview onClose={() => setReviewing(false)} />
   }
   if (loaded.state === 'loading') {
-    return <main className="screen" aria-busy="true" />
+    return <main className="screen" aria-busy="true"><h1 className="title">Settings</h1><PlaceholderRows rows={4} /></main>
   }
   if (loaded.state === 'failed') {
     return (
       <main className="screen">
         <button type="button" className="link-button" onClick={onClose}>Back to {backTo}</button>
-        <p role="alert">{loaded.message}</p>
+        <Failed message={loaded.message} retry={loaded.retry} />
       </main>
     )
   }
@@ -102,13 +103,20 @@ function SettingsForm({ settings, types, date, backTo, onClose, onReview }: {
     })
   }
 
+  // While a save is on its way: "Saving…", and it can't be pressed twice (DESIGN.md).
+  const [saving, setSaving] = useState(false)
+
   async function save() {
+    if (saving) return
+    setSaving(true)
     try {
       await api.saveSettings(asSaved)
       setProblem(null)
       setSavedAs(JSON.stringify(asSaved))
     } catch (error) {
-      setProblem(error instanceof ApiError ? error.message : String(error))
+      setProblem(friendlyError(error))
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -215,7 +223,9 @@ function SettingsForm({ settings, types, date, backTo, onClose, onReview }: {
       <p className="secondary">Version {__APP_VERSION__}</p>
       {problem && <p role="alert">{problem}</p>}
       {saved && <p role="status">Saved.</p>}
-      <button type="button" className="primary-button" disabled={!ready} onClick={save}>Save</button>
+      <button type="button" className="primary-button" disabled={saving || !ready} onClick={save}>
+        {saving ? 'Saving…' : 'Save'}
+      </button>
       <button type="button" className="link-button" onClick={onReview}>Tune names to review</button>
     </main>
   )

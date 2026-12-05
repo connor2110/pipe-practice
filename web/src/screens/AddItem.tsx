@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { Minus, Plus } from 'lucide-react'
-import { api, ApiError, type FillKind, type Item, type TuneProgress, type TuneType } from '../api'
+import { friendlyError, api, type FillKind, type Item, type TuneProgress, type TuneType } from '../api'
 import { minutesAndSeconds, typeChip, typeHeading } from '../format'
 import { Sheet } from '../Sheet'
 import { useLoad } from '../useLoad'
+import { Failed } from '../Waiting'
 
 /** One kind of item to add, and what the engine would pick for it tonight. */
 interface Choice {
@@ -52,7 +53,7 @@ export function AddItem({ date, items, onAdd, onCancel }: {
       if (answer.item === null) setProblem('Nothing in rotation can fill that.')
       else onAdd(answer.item)
     } catch (error) {
-      setProblem(error instanceof ApiError ? error.message : String(error))
+      setProblem(friendlyError(error))
     }
   }
 
@@ -60,7 +61,7 @@ export function AddItem({ date, items, onAdd, onCancel }: {
     return <Sheet title="Add to tonight" onClose={onCancel}><p className="secondary" aria-busy="true">Working out what to offer…</p></Sheet>
   }
   if (loaded.state === 'failed') {
-    return <Sheet title="Add to tonight" onClose={onCancel}><p role="alert">{loaded.message}</p></Sheet>
+    return <Sheet title="Add to tonight" onClose={onCancel}><Failed message={loaded.message} retry={loaded.retry} /></Sheet>
   }
   const { choices, picks, types, progress, lengths } = loaded.value
   const tonight = new Set(items.flatMap((item) => item.tunes.map((tune) => tune.id)))

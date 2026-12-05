@@ -776,3 +776,88 @@
   min-width: 3.5em;
   text-align: center;
 }
+
+/* ── Loading and waiting (DESIGN.md) ── */
+
+/* The loader, centred where the content will appear. Gold moves along the drones, leaving blue
+   (played) behind it; to come is the border colour. One loop is 2.4 seconds. */
+.loader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 48px 0;
+  min-height: 160px;
+}
+
+.loader-drones .drone-cut {
+  fill: var(--background);
+}
+
+.drone-bass {
+  fill: var(--gold);
+  animation: drone-bass 2.4s linear infinite;
+}
+
+.drone-first {
+  fill: var(--border);
+  animation: drone-first 2.4s linear infinite;
+}
+
+.drone-second {
+  fill: var(--border);
+  animation: drone-second 2.4s linear infinite;
+}
+
+@keyframes drone-bass {
+  0%, 30% { fill: var(--gold); }
+  36%, 88% { fill: var(--accent); }
+  94%, 100% { fill: var(--gold); }
+}
+
+@keyframes drone-first {
+  0%, 30% { fill: var(--border); }
+  36%, 62% { fill: var(--gold); }
+  68%, 88% { fill: var(--accent); }
+  94%, 100% { fill: var(--border); }
+}
+
+@keyframes drone-second {
+  0%, 62% { fill: var(--border); }
+  68%, 88% { fill: var(--gold); }
+  94%, 100% { fill: var(--border); }
+}
+
+/* Reduced motion: the icon's still colours, and no movement. */
+@media (prefers-reduced-motion: reduce) {
+  .drone-bass,
+  .drone-first,
+  .drone-second {
+    animation: none;
+  }
+
+  .drone-bass {
+    fill: var(--accent);
+  }
+
+  .drone-first {
+    fill: var(--gold);
+  }
+}
+
+/* Lists while they load: grey rows the shape of the real ones. */
+.placeholder-bar {
+  display: block;
+  width: 60%;
+  height: 14px;
+  border-radius: 7px;
+  background: var(--hairline);
+}
+
+.placeholder-rows > li:nth-child(even) .placeholder-bar {
+  width: 45%;
+}
+
+.failed .chip {
+  margin-top: 4px;
+}

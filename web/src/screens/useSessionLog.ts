@@ -74,6 +74,9 @@ export interface SessionLog {
  * reaches the log it waits too (`itemsUnsent`), and goes first. Starting the session sends what's
  * played already, so a start after a change carries the ticks made before that change.
  */
+/** How long before a write that failed is tried again by itself. */
+const RETRY_MS = 10_000
+
 export function useSessionLog(date: string, planId: number, lengthSeconds: number, initial: Item[],
   resume?: Resume): SessionLog {
   const startPlayed = resume?.played ?? blankPlayed(initial)
@@ -181,6 +184,18 @@ export function useSessionLog(date: string, planId: number, lengthSeconds: numbe
     // flush only reads refs, so the listener needs setting once.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // A write that failed while online is tried again on its own, every so often, as the screen
+  // says ("Not saved yet. Trying again.": DESIGN.md, "Loading and waiting").
+  useEffect(() => {
+    if (error === null || !online) return
+    const timer = setTimeout(() => {
+      if (unsent.current.size > 0 || itemsChanged.current || (wanted.current && sessionId.current === null)) flush()
+    }, RETRY_MS)
+    return () => clearTimeout(timer)
+    // flush only reads refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [error, online])
 
   // Writes carried over from before a reload go to the log straight away.
   useEffect(() => {

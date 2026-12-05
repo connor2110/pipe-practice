@@ -94,7 +94,7 @@ export function Done({ date, items, log, onBack, onFinish }: {
         <CorrectRow item={items[correcting]} index={correcting} log={log} onClose={() => setCorrecting(null)} />
       )}
 
-      {log.error && <p role="alert">Couldn't save that: {log.error}</p>}
+      {log.error && <p className="secondary" role="status">Not saved yet. Trying again.</p>}
       {progress.state === 'ready' && progress.value.nextPlan && (
         <p className="secondary">Next time: {progress.value.nextPlan.name}</p>
       )}

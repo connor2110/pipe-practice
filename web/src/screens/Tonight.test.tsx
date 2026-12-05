@@ -210,7 +210,7 @@ test("if the session can't be started, the next tick tries again", async () => {
   failingStarts = 1
   render(<App date="2026-12-05" />)
   await userEvent.click(await screen.findByRole('button', { name: 'Strathspey A: not played' }))
-  expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save that")
+  expect(await screen.findByText('Not saved yet. Trying again.')).toBeInTheDocument()
 
   await userEvent.click(screen.getByRole('button', { name: 'Reel A: not played' }))
 
@@ -221,7 +221,7 @@ test("if the session can't be started, the next tick tries again", async () => {
     'PATCH /api/sessions/42/items/0/tunes/1 {"played":true}',
     'PATCH /api/sessions/42/items/0/tunes/2 {"played":true}',
   ]))
-  await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+  await waitFor(() => expect(screen.queryByText('Not saved yet. Trying again.')).not.toBeInTheDocument())
 })
 
 test("a tick whose write failed is sent again with the next, and the warning stays until it is", async () => {
@@ -230,7 +230,7 @@ test("a tick whose write failed is sent again with the next, and the warning sta
   await waitFor(() => expect(writes()).toHaveLength(2))
   failingTicks = true
   await userEvent.click(screen.getByRole('button', { name: 'Strathspey A: not played' }))
-  expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save that")
+  expect(await screen.findByText('Not saved yet. Trying again.')).toBeInTheDocument()
 
   failingTicks = false
   await userEvent.click(screen.getByRole('button', { name: 'Reel A: not played' }))
@@ -242,7 +242,7 @@ test("a tick whose write failed is sent again with the next, and the warning sta
     'PATCH /api/sessions/42/items/0/tunes/1 {"played":true}',
     'PATCH /api/sessions/42/items/0/tunes/2 {"played":true}',
   ]))
-  await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+  await waitFor(() => expect(screen.queryByText('Not saved yet. Trying again.')).not.toBeInTheDocument())
 })
 
 test("the end of the session shows no streak when tonight didn't all reach the log", async () => {
@@ -255,7 +255,7 @@ test("the end of the session shows no streak when tonight didn't all reach the l
   await userEvent.click(screen.getByRole('button', { name: 'Skip' }))
 
   expect(screen.getByRole('heading', { name: 'Done for tonight' })).toBeInTheDocument()
-  expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save that")
+  expect(await screen.findByText('Not saved yet. Trying again.')).toBeInTheDocument()
   expect(screen.queryByText('3')).not.toBeInTheDocument()
   // The end of the session doesn't ask for progress while tonight isn't all in the log.
   expect(progressAsked()).toBe(before)
@@ -267,7 +267,7 @@ test("a tick that failed before a reload is sent again after it", async () => {
   await waitFor(() => expect(writes()).toHaveLength(2))
   failingTicks = true
   await userEvent.click(screen.getByRole('button', { name: 'Reel A: not played' }))
-  expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save that")
+  expect(await screen.findByText('Not saved yet. Trying again.')).toBeInTheDocument()
   first.unmount()
 
   failingTicks = false
@@ -280,7 +280,7 @@ test("a tick that failed before a reload is sent again after it", async () => {
     'PATCH /api/sessions/42/items/0/tunes/2 {"played":true}',
     'PATCH /api/sessions/42/items/0/tunes/2 {"played":true}',
   ]))
-  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(screen.queryByText('Not saved yet. Trying again.')).not.toBeInTheDocument()
 })
 
 test('with no session under way, coming back to Tonight loads it afresh', async () => {
@@ -358,7 +358,7 @@ test('offline: a grey block at the top of Tonight, then briefly "Back online" wh
   await screen.findByRole('button', { name: 'Strathspey A: not played' })
   act(() => goOnline(false))
   expect(screen.getByRole('region', { name: 'Offline' })).toBeInTheDocument()
-  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(screen.queryByText('Not saved yet. Trying again.')).not.toBeInTheDocument()
 
   act(() => goOnline(true))
   expect(screen.queryByRole('region', { name: 'Offline' })).not.toBeInTheDocument()
@@ -374,7 +374,7 @@ test('offline mid-session: no block and no error, the ticks kept on the phone an
 
   await userEvent.click(screen.getByRole('button', { name: 'Strathspey A: not played' }))
   await waitFor(() => expect(writes()).toEqual(['POST /api/sessions']))
-  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(screen.queryByText('Not saved yet. Trying again.')).not.toBeInTheDocument()
   // Nothing at the top mid-session (DESIGN.md): the piper carries on.
   expect(screen.queryByRole('region', { name: 'Offline' })).not.toBeInTheDocument()
   // Kept on the phone, though the log hasn't got the session yet.
@@ -589,7 +589,7 @@ test('opened with no signal, Tonight offers the session the phone last saw, and 
   expect(await screen.findByRole('region', { name: 'Offline' })).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Strathspey A: not played' }))
   // Kept on the phone until it can be sent.
-  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(screen.queryByText('Not saved yet. Trying again.')).not.toBeInTheDocument()
   await waitFor(() => expect(stored()).toMatchObject({ date: '2026-12-05', sessionId: null }))
 })
 
@@ -608,4 +608,23 @@ test("a session played without reaching Done still uses up tonight's kept plan, 
 
   const kept = JSON.parse(localStorage.getItem('birl.recommendation') ?? '[]') as { date: string; used?: boolean }[]
   expect(kept.map(({ date, used }) => [date, used ?? false])).toEqual([['2026-12-05', true], ['2026-12-06', false]])
+})
+
+test('a tick that failed is tried again by itself after a while', async () => {
+  // Fake timers from the start, running on their own, so the retry's timer is one of them.
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  render(<App date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: '2/4 March A: not played' }))
+  await waitFor(() => expect(writes()).toHaveLength(2))
+  failingTicks = true
+  await userEvent.click(screen.getByRole('button', { name: 'Strathspey A: not played' }))
+  expect(await screen.findByText('Not saved yet. Trying again.')).toBeInTheDocument()
+
+  failingTicks = false
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(10_000)
+  })
+  vi.useRealTimers()
+  await waitFor(() => expect(screen.queryByText('Not saved yet. Trying again.')).not.toBeInTheDocument())
+  expect(writes().filter((write) => write.includes('tunes/1'))).toHaveLength(2)
 })
