@@ -1,17 +1,19 @@
 import type { Recommendation } from '../api'
-import type { Played } from './useSessionLog'
+import type { Played, Tick } from './useSessionLog'
 
 /**
- * Tonight's session while it's being played: what was recommended, its session in the log and
- * what's ticked. Kept in this browser tab, so a reload carries on with the same session rather
- * than logging a second one (the log itself stays the record of what was played). Storage can be
- * missing or refused, so every use is guarded and the app works without it.
+ * Tonight's session while it's being played: what was recommended, its session in the log, what's
+ * ticked, and which ticks hadn't reached the log yet (sent again after a reload). Kept in this
+ * browser tab, so a reload carries on with the same session rather than logging a second one (the
+ * log itself stays the record of what was played). Storage can be missing or refused, so every
+ * use is guarded and the app works without it.
  */
 export interface InProgress {
   date: string
   recommendation: Recommendation
   sessionId: number
   played: Played
+  unsent: Tick[]
 }
 
 const KEY = 'birl.tonight'

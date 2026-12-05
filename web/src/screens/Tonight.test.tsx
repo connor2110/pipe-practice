@@ -217,3 +217,25 @@ test("the end of the session shows no streak when tonight didn't all reach the l
   expect(screen.queryByText('3')).not.toBeInTheDocument()
   expect(calls.some((call) => call.startsWith('GET /api/progress'))).toBe(false)
 })
+
+test("a tick that failed before a reload is sent again after it", async () => {
+  const first = render(<App date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Strathspey A: not played' }))
+  await waitFor(() => expect(writes()).toHaveLength(2))
+  failingTicks = true
+  await userEvent.click(screen.getByRole('button', { name: 'Reel A: not played' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save that")
+  first.unmount()
+
+  failingTicks = false
+  render(<App date="2026-12-05" />)
+
+  expect(await screen.findByRole('button', { name: 'Reel A: played' })).toBeInTheDocument()
+  await waitFor(() => expect(writes()).toEqual([
+    'POST /api/sessions',
+    'PATCH /api/sessions/42/items/0/tunes/1 {"played":true}',
+    'PATCH /api/sessions/42/items/0/tunes/2 {"played":true}',
+    'PATCH /api/sessions/42/items/0/tunes/2 {"played":true}',
+  ]))
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})

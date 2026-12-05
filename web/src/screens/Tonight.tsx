@@ -30,7 +30,7 @@ export function Tonight({ date, onFocus }: { date: string; onFocus: (focused: bo
     )
   }
   return <TonightSession date={date} recommendation={tonight.value} onFocus={onFocus}
-    resume={resumed ? { sessionId: resumed.sessionId, played: resumed.played } : undefined} />
+    resume={resumed ? { sessionId: resumed.sessionId, played: resumed.played, unsent: resumed.unsent ?? [] } : undefined} />
 }
 
 type Mode = 'overview' | 'playing' | 'done'
@@ -46,9 +46,9 @@ function TonightSession({ date, recommendation, onFocus, resume }: {
   // Once the session is in the log, this tab remembers it and what's ticked, for a reload.
   useEffect(() => {
     if (log.sessionId !== null) {
-      saveInProgress({ date, recommendation, sessionId: log.sessionId, played: log.played })
+      saveInProgress({ date, recommendation, sessionId: log.sessionId, played: log.played, unsent: log.unsent })
     }
-  }, [date, recommendation, log.sessionId, log.played])
+  }, [date, recommendation, log.sessionId, log.played, log.unsent])
   const [mode, setMode] = useState<Mode>('overview')
   const [current, setCurrent] = useState(0)
 
