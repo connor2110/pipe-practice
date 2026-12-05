@@ -2,6 +2,7 @@ package io.github.connor2110.pipepractice.api.tune;
 
 import io.github.connor2110.pipepractice.api.settings.UsualLengths;
 import io.github.connor2110.pipepractice.engine.model.PiobaireachdLength;
+import io.github.connor2110.pipepractice.engine.model.TuneKey;
 import io.github.connor2110.pipepractice.engine.model.TuneType;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -24,6 +25,8 @@ import java.util.function.ToIntFunction;
  * @param inRotation optional, default true
  * @param focus optional: a focus tune comes up about twice as often while Advanced is on. Left out,
  *     a new tune isn't one and a changed tune stays as it was.
+ * @param key optional: the tune's key (A, D, B_MINOR or G), used while Advanced and Tune keys are on.
+ *     Left out, a new tune has none and a changed tune keeps its own; {@code null} takes it off.
  */
 public record TuneRequest(
         @NotBlank @Size(max = 200) String name,
@@ -33,7 +36,8 @@ public record TuneRequest(
         @Min(1) @Max(12) Integer parts,
         @Size(max = 2000) String notes,
         Boolean inRotation,
-        Boolean focus) {
+        Boolean focus,
+        Optional<TuneKey> key) {
 
     /**
      * The length in seconds: as given, else a piobaireachd's size ({@code sizeLength}), else the

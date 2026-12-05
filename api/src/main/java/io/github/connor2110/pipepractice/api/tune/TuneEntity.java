@@ -1,6 +1,7 @@
 package io.github.connor2110.pipepractice.api.tune;
 
 import io.github.connor2110.pipepractice.engine.model.Tune;
+import io.github.connor2110.pipepractice.engine.model.TuneKey;
 import io.github.connor2110.pipepractice.engine.model.TuneType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -49,6 +50,11 @@ public class TuneEntity {
     @Column(nullable = false)
     private boolean focus;
 
+    /** Its key, if the piper has said; used while Advanced and Tune keys are on. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "key")
+    private TuneKey key;
+
     @Column(nullable = false)
     private boolean deleted;
 
@@ -74,6 +80,10 @@ public class TuneEntity {
         this.focus = focus;
     }
 
+    void setKey(TuneKey key) {
+        this.key = key;
+    }
+
     /** Deleted, but kept for the log: no query finds it again. */
     void markDeleted() {
         deleted = true;
@@ -84,8 +94,13 @@ public class TuneEntity {
      * on: turned off, every tune of a type gets an even share again.
      */
     public Tune toEngine(boolean advanced) {
+        return toEngine(advanced, false);
+    }
+
+    /** As {@link #toEngine(boolean)}, with its key only while Advanced and Tune keys are both on. */
+    public Tune toEngine(boolean advanced, boolean tuneKeys) {
         return new Tune(String.valueOf(id), name, type, Duration.ofSeconds(lengthSeconds), notes, inRotation,
-                advanced && focus);
+                advanced && focus, advanced && tuneKeys ? key : null);
     }
 
     public Long getId() {
@@ -118,5 +133,9 @@ public class TuneEntity {
 
     public boolean isFocus() {
         return focus;
+    }
+
+    public TuneKey getKey() {
+        return key;
     }
 }

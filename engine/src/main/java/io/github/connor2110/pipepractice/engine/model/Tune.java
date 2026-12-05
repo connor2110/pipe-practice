@@ -14,9 +14,11 @@ import java.util.Objects;
  * @param inRotation false while the tune is paused; a paused tune is never recommended
  * @param focus a focus tune, being polished: it comes up about twice as often as the rest of its
  *     type (PLAN.md, "Focus tunes"; Connor, 5 Dec 2026)
+ * @param key its key, if the piper has said; null otherwise. Among tunes equally behind, an item
+ *     prefers one in a key it hasn't got yet (PLAN.md, "Tune keys")
  */
 public record Tune(String id, String name, TuneType type, Duration length, String notes, boolean inRotation,
-        boolean focus) {
+        boolean focus, TuneKey key) {
 
     /** How many times as often a focus tune comes up as the rest of its type. */
     public static final int FOCUS_SHARE = 2;
@@ -29,9 +31,15 @@ public record Tune(String id, String name, TuneType type, Duration length, Strin
         notes = Objects.requireNonNullElse(notes, "");
     }
 
-    /** A tune that isn't a focus tune. */
+    /** A tune with no key. */
+    public Tune(String id, String name, TuneType type, Duration length, String notes, boolean inRotation,
+            boolean focus) {
+        this(id, name, type, length, notes, inRotation, focus, null);
+    }
+
+    /** A tune that isn't a focus tune, with no key. */
     public Tune(String id, String name, TuneType type, Duration length, String notes, boolean inRotation) {
-        this(id, name, type, length, notes, inRotation, false);
+        this(id, name, type, length, notes, inRotation, false, null);
     }
 
     /** A tune in rotation with no notes. */
@@ -41,12 +49,17 @@ public record Tune(String id, String name, TuneType type, Duration length, Strin
 
     /** This tune, paused. */
     public Tune paused() {
-        return new Tune(id, name, type, length, notes, false, focus);
+        return new Tune(id, name, type, length, notes, false, focus, key);
     }
 
     /** This tune, as a focus tune. */
     public Tune focused() {
-        return new Tune(id, name, type, length, notes, inRotation, true);
+        return new Tune(id, name, type, length, notes, inRotation, true, key);
+    }
+
+    /** This tune, in a key. */
+    public Tune inKey(TuneKey newKey) {
+        return new Tune(id, name, type, length, notes, inRotation, focus, newKey);
     }
 
     /**

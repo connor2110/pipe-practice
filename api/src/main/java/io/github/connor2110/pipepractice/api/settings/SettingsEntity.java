@@ -32,6 +32,10 @@ public class SettingsEntity {
     @Column(nullable = false)
     private boolean advanced;
 
+    /** Tune keys, under Advanced: a tune's key, and items prefer different keys. */
+    @Column(name = "tune_keys", nullable = false)
+    private boolean tuneKeys;
+
     /** For JPA. */
     protected SettingsEntity() {
     }
@@ -52,6 +56,14 @@ public class SettingsEntity {
 
     public boolean isAdvanced() {
         return advanced;
+    }
+
+    void setTuneKeys(boolean tuneKeys) {
+        this.tuneKeys = tuneKeys;
+    }
+
+    public boolean isTuneKeys() {
+        return tuneKeys;
     }
 
     public Settings toEngine() {

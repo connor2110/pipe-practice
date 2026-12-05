@@ -41,7 +41,7 @@ test('a date to be ready for needs a name, and says how far off its fortnight is
 
   await waitFor(() => expect(saved).toEqual([
     { usualMinutes: 30, targetDate: '2026-12-12', targetName: 'Winter competition', usualLengths: { REEL: 50 },
-      piobaireachdLengths: { SHORT: 420, MEDIUM: 720, LONG: 1200 }, advanced: false },
+      piobaireachdLengths: { SHORT: 420, MEDIUM: 720, LONG: 1200 }, advanced: false, tuneKeys: false },
   ]))
   expect(screen.getByRole('status')).toHaveTextContent('Saved.')
 })
@@ -61,7 +61,7 @@ test('the usual length of a type, and of each piobaireachd size, can be changed'
 
   await waitFor(() => expect(saved).toEqual([
     { usualMinutes: 45, targetDate: null, targetName: null, usualLengths: { REEL: 55 },
-      piobaireachdLengths: { SHORT: 420, MEDIUM: 900, LONG: 1200 }, advanced: false },
+      piobaireachdLengths: { SHORT: 420, MEDIUM: 900, LONG: 1200 }, advanced: false, tuneKeys: false },
   ]))
   expect(screen.getByText(/Version \d/)).toBeInTheDocument()
 })
@@ -119,4 +119,16 @@ test('Advanced is saved with the rest, and says what it brings', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
   await waitFor(() => expect(saved).toEqual([expect.objectContaining({ advanced: true })]))
+})
+
+test('Tune keys shows only with Advanced on, and is saved with the rest', async () => {
+  render(<Settings date="2026-12-05" onClose={vi.fn()} />)
+
+  await screen.findByRole('switch', { name: 'Advanced' })
+  expect(screen.queryByRole('switch', { name: 'Tune keys' })).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('switch', { name: 'Advanced' }))
+  await userEvent.click(screen.getByRole('switch', { name: 'Tune keys' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+  await waitFor(() => expect(saved).toEqual([expect.objectContaining({ advanced: true, tuneKeys: true })]))
 })

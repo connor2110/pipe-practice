@@ -378,6 +378,16 @@ Document it with OpenAPI.
   is marked done and moves on; "Done" moves on early and "Skip" leaves it not done. On a
   short night it may be dropped: after the other items, before the last MSR, piobaireachd
   or fixed set. A longer night never adds another.
+- **Tune keys, a setting under Advanced** (Connor, 5 Dec 2026). A tune can have a key:
+  A, D, B minor or G, or none. Those four cover nearly all light music (Tim Cummings'
+  survey of over 1,000 tunes for Piping Today: A in its forms about 63%, D 28%, B minor
+  5-6%, G 1%); a tune in another key, or one that changes key, is left without one. Among
+  tunes equally behind, an item prefers one in a key it hasn't got yet, so two 6/8s come
+  in A and D where the balance allows; the balance still comes first, and a tune with no
+  key never clashes. No list of tunes and keys exists to load (The Session matched about
+  5% of the catalogue, with errors), so Birl learns them: each tune saved in a key is a
+  vote for that name and type, and a catalogue name whose votes agree (two in three) is
+  suggested in that key. Only counts are kept, never who.
 - **Tune lengths default by type,** and the piper can change any tune's length.
 - **Parts per type:** 4 for a 2/4 march, 6/8 march, strathspey, reel, hornpipe and jig;
   2 for a 3/4 march, 4/4 march, 9/8 march, 12/8 march and slow air.

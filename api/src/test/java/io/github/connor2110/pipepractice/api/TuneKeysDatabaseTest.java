@@ -1,0 +1,89 @@
+package io.github.connor2110.pipepractice.api;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
+
+/** Tune keys (Connor, 5 Dec 2026), through the API and PostgreSQL. All names are made up. */
+@DatabaseTest
+class TuneKeysDatabaseTest {
+
+    @Autowired
+    private MockMvcTester mvc;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @BeforeEach
+    void startEmpty() {
+        Tables.empty(jdbc);
+    }
+
+    private MvcTestResult send(String method, String uri, String json) {
+        var request = "POST".equals(method) ? mvc.post() : "PUT".equals(method) ? mvc.put() : mvc.get();
+        return request.uri(uri).contentType(MediaType.APPLICATION_JSON).content(json).exchange();
+    }
+
+    private long tune(String name, String type, String key) {
+        String location = send("POST", "/tunes", "{\"name\": \"" + name + "\", \"type\": \"" + type + "\""
+                + (key == null ? "" : ", \"key\": \"" + key + "\"") + "}").getResponse().getHeader("Location");
+        return Long.parseLong(location.substring(location.lastIndexOf('/') + 1));
+    }
+
+    @Test
+    void aKeyIsKeptWhenLeftOutAndTakenOffWithNull() {
+        long reel = tune("Made-up Reel", "REEL", "D");
+        assertThat(mvc.get().uri("/tunes/" + reel).exchange()).bodyJson().extractingPath("$.key").isEqualTo("D");
+
+        assertThat(send("PUT", "/tunes/" + reel, "{\"name\": \"Made-up Reel\", \"type\": \"REEL\", \"notes\": \"x\"}"))
+                .bodyJson().extractingPath("$.key").isEqualTo("D");
+        assertThat(send("PUT", "/tunes/" + reel, "{\"name\": \"Made-up Reel\", \"type\": \"REEL\", \"key\": null}"))
+                .bodyJson().extractingPath("$.key").isNull();
+    }
+
+    @Test
+    void aCatalogueNameIsSuggestedInTheKeyPipersAgreeOn() {
+        jdbc.update("INSERT INTO tune_name (name, type) VALUES ('Made-up Gathering', 'MARCH_2_4')");
+        tune("Made-up Gathering", "MARCH_2_4", "A");
+        tune("made-up  gathering", "MARCH_2_4", "A");
+        tune("Made-up Gathering", "MARCH_2_4", "D");
+
+        // Two in three say A.
+        assertThat(mvc.get().uri("/tune-names").param("search", "gathering").exchange()).bodyJson()
+                .isStrictlyEqualTo("[{\"name\": \"Made-up Gathering\", \"type\": \"MARCH_2_4\", \"key\": \"A\"}]");
+
+        tune("Made-up Gathering", "MARCH_2_4", "D");
+        // Two and two: no agreement, so no key suggested.
+        assertThat(mvc.get().uri("/tune-names").param("search", "gathering").exchange()).bodyJson()
+                .isStrictlyEqualTo("[{\"name\": \"Made-up Gathering\", \"type\": \"MARCH_2_4\"}]");
+    }
+
+    @Test
+    void withTuneKeysOnAnItemTakesADifferentKeyAmongTunesEquallyBehind() {
+        tune("Made-up March 1", "MARCH_6_8", "A");
+        tune("Made-up March 2", "MARCH_6_8", "A");
+        tune("Made-up March 3", "MARCH_6_8", "D");
+        String plan = send("POST", "/session-plans", """
+                {"name": "Two 6/8s", "blocks": [{"kind": "TYPE", "type": "MARCH_6_8", "size": 2}]}
+                """).getResponse().getHeader("Location");
+        String tonight = "{\"date\": \"2026-12-05\", \"sessionPlanId\": " + plan.substring(plan.lastIndexOf('/') + 1) + "}";
+
+        // Off: the first two, both in A.
+        assertThat(send("POST", "/sessions/recommend", tonight)).bodyJson()
+                .extractingPath("$.items[0].tunes[*].name").asArray().containsExactly("Made-up March 1", "Made-up March 2");
+        // Advanced alone isn't enough: Tune keys has to be on as well.
+        send("PUT", "/settings", "{\"usualMinutes\": 30, \"advanced\": true}");
+        assertThat(send("POST", "/sessions/recommend", tonight)).bodyJson()
+                .extractingPath("$.items[0].tunes[*].name").asArray().containsExactly("Made-up March 1", "Made-up March 2");
+
+        send("PUT", "/settings", "{\"usualMinutes\": 30, \"tuneKeys\": true}");
+        assertThat(send("POST", "/sessions/recommend", tonight)).bodyJson()
+                .extractingPath("$.items[0].tunes[*].name").asArray().containsExactly("Made-up March 1", "Made-up March 3");
+    }
+}

@@ -4,7 +4,9 @@ import io.github.connor2110.pipepractice.api.ConflictException;
 import io.github.connor2110.pipepractice.api.NotFoundException;
 import io.github.connor2110.pipepractice.api.fixedset.FixedSetEntity;
 import io.github.connor2110.pipepractice.api.fixedset.FixedSetRepository;
+import io.github.connor2110.pipepractice.api.name.TuneKeys;
 import io.github.connor2110.pipepractice.api.name.UnlistedTuneNames;
+import io.github.connor2110.pipepractice.engine.model.TuneKey;
 import io.github.connor2110.pipepractice.api.session.PracticeSessionRepository;
 import io.github.connor2110.pipepractice.api.settings.UsualLengths;
 import java.util.List;
@@ -19,9 +21,11 @@ public class TuneService {
     private final UsualLengths usualLengths;
     private final PracticeSessionRepository sessions;
     private final UnlistedTuneNames unlisted;
+    private final TuneKeys keys;
 
     TuneService(TuneRepository tunes, FixedSetRepository fixedSets, UsualLengths usualLengths,
-            PracticeSessionRepository sessions, UnlistedTuneNames unlisted) {
+            PracticeSessionRepository sessions, UnlistedTuneNames unlisted, TuneKeys keys) {
+        this.keys = keys;
         this.tunes = tunes;
         this.fixedSets = fixedSets;
         this.usualLengths = usualLengths;
@@ -45,6 +49,10 @@ public class TuneService {
                 request.resolvedLengthSeconds(usualLengths::of, usualLengths::ofSize), request.resolvedParts(),
                 request.resolvedNotes(), request.resolvedInRotation());
         tune.setFocus(Boolean.TRUE.equals(request.focus()));
+        if (request.key() != null) {
+            request.key().ifPresent(key -> keys.noteKey(tune.getName(), tune.getType(), key));
+            tune.setKey(request.key().orElse(null));
+        }
         unlisted.noteAdded(tune.getName(), tune.getType());
         return TuneResponse.of(tunes.save(tune));
     }
@@ -61,6 +69,15 @@ public class TuneService {
                 request.resolvedNotes(), request.resolvedInRotation());
         if (request.focus() != null) {
             tune.setFocus(request.focus());
+        }
+        // A key given anew (a new key, or the same tune renamed or retyped) is a vote for it.
+        if (request.key() != null) {
+            TuneKey key = request.key().orElse(null);
+            boolean renamed = !tune.getName().equals(request.name().strip()) || tune.getType() != request.type();
+            if (key != null && (key != tune.getKey() || renamed)) {
+                keys.noteKey(request.name(), request.type(), key);
+            }
+            tune.setKey(key);
         }
         return TuneResponse.of(tune);
     }

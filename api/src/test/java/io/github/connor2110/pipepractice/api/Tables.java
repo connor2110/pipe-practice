@@ -11,9 +11,9 @@ final class Tables {
     static void empty(JdbcTemplate jdbc) {
         jdbc.execute("""
                 TRUNCATE played_tune, played_item, practice_session, plan_block, session_plan, fixed_set_tune,
-                    fixed_set, format_slot, format, tune, tune_name, unlisted_tune_name, usual_length, piobaireachd_length
+                    fixed_set, format_slot, format, tune, tune_name, unlisted_tune_name, tune_name_key, usual_length, piobaireachd_length
                 RESTART IDENTITY CASCADE
                 """);
-        jdbc.update("UPDATE settings SET usual_minutes = 30, target_date = NULL, target_name = NULL, advanced = FALSE");
+        jdbc.update("UPDATE settings SET usual_minutes = 30, target_date = NULL, target_name = NULL, advanced = FALSE, tune_keys = FALSE");
     }
 }

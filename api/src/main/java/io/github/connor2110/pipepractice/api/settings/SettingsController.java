@@ -29,12 +29,14 @@ class SettingsController {
      *     left out, the lengths stay as they are.
      * @param piobaireachdLengths a short, medium and long piobaireachd's length in seconds, what a
      *     new piobaireachd starts with. Optional in a PUT, like {@code usualLengths}.
-     * @param advanced focus tunes, and later warm-up blocks and tune keys. Optional in a PUT: left
+     * @param advanced focus tunes, timed blocks, and the tune keys setting. Optional in a PUT: left
      *     out, it stays as it is.
+     * @param tuneKeys under Advanced: tunes have keys, and an item prefers different keys. Optional
+     *     in a PUT, like {@code advanced}.
      */
     record SettingsBody(@Min(1) @Max(600) int usualMinutes, LocalDate targetDate, String targetName,
             Map<TuneType, Integer> usualLengths, Map<PiobaireachdLength, Integer> piobaireachdLengths,
-            Boolean advanced) {
+            Boolean advanced, Boolean tuneKeys) {
     }
 
     /** The target_name column's size. */
@@ -67,6 +69,9 @@ class SettingsController {
         if (body.advanced() != null) {
             row.setAdvanced(body.advanced());
         }
+        if (body.tuneKeys() != null) {
+            row.setTuneKeys(body.tuneKeys());
+        }
         if (body.usualLengths() != null) {
             usualLengths.replace(body.usualLengths());
         }
@@ -78,7 +83,7 @@ class SettingsController {
 
     private SettingsBody body(SettingsEntity row) {
         return new SettingsBody(row.getUsualMinutes(), row.getTargetDate(), row.getTargetName(), usualLengths.all(),
-                usualLengths.piobaireachd(), row.isAdvanced());
+                usualLengths.piobaireachd(), row.isAdvanced(), row.isTuneKeys());
     }
 
     /** The first migration inserts the only row. */

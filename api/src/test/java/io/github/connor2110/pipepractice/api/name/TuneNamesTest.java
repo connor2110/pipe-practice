@@ -13,7 +13,7 @@ class TuneNamesTest {
 
     @Test
     void blankTextSuggestsNothingWithoutAskingTheDatabase() {
-        TuneNames names = new TuneNames(null); // The repository is never touched.
+        TuneNames names = new TuneNames(null, null); // The repository and keys are never touched.
 
         assertThat(names.search("   ", 10)).isEmpty();
         assertThat(names.search(null, 10)).isEmpty();

@@ -1,5 +1,7 @@
 package io.github.connor2110.pipepractice.api.name;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import io.github.connor2110.pipepractice.engine.model.TuneKey;
 import io.github.connor2110.pipepractice.engine.model.TuneType;
 import java.util.List;
 import java.util.Locale;
@@ -13,14 +15,24 @@ public class TuneNames {
 
     static final int MAX_RESULTS = 20;
 
-    /** A suggestion: picking it fills in the tune's name and type. */
-    public record Suggestion(String name, TuneType type) {
+    /**
+     * A suggestion: picking it fills in the tune's name and type, and its key if pipers agree on
+     * one (left out of the JSON otherwise).
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Suggestion(String name, TuneType type, TuneKey key) {
+
+        public Suggestion(String name, TuneType type) {
+            this(name, type, null);
+        }
     }
 
     private final TuneNameRepository names;
+    private final TuneKeys keys;
 
-    TuneNames(TuneNameRepository names) {
+    TuneNames(TuneNameRepository names, TuneKeys keys) {
         this.names = names;
+        this.keys = keys;
     }
 
     /** Up to {@code limit} names containing {@code text}; none for blank text. */
@@ -33,7 +45,7 @@ public class TuneNames {
         String literal = escapeLike(typed);
         int size = Math.clamp(limit, 1, MAX_RESULTS);
         return names.search("%" + literal + "%", literal + "%", PageRequest.of(0, size)).stream()
-                .map(name -> new Suggestion(name.getName(), name.getType()))
+                .map(name -> new Suggestion(name.getName(), name.getType(), keys.suggested(name.getName(), name.getType())))
                 .toList();
     }
 

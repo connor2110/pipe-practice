@@ -68,6 +68,35 @@ class RecommenderProperties {
                 .mapToLong(item -> item.playedTuneIds().stream().filter(ids::contains).count()).sum() <= 1);
     }
 
+    /** Whether a tune shares its key with one already in the item; a tune with no key never does. */
+    private static boolean clashes(Tune tune, List<Tune> earlier) {
+        return tune.key() != null && earlier.stream().anyMatch(other -> other.key() == tune.key());
+    }
+
+    // Tune keys (PLAN.md section 9): an item never takes a tune in a key it already has while a
+    // tune of the type that's just as far behind, in another key or none, was free.
+    @Property
+    void anItemPrefersADifferentKeyAmongTunesEquallyBehind(
+            @ForAll("scenarios") Scenario scenario, @ForAll("formats") Format format) {
+        Optional<PracticeItem> item = recommendFormat(scenario, format);
+        Assume.that(item.isPresent());
+        List<Tune> tunes = item.get().tunes();
+        for (int slot = 1; slot < tunes.size(); slot++) {
+            List<Tune> earlier = tunes.subList(0, slot);
+            Tune chosen = tunes.get(slot);
+            if (!clashes(chosen, earlier)) {
+                continue;
+            }
+            int chosenPlays = weighed(scenario.log(), chosen, TODAY);
+            assertThat(scenario.repertoire().inRotation(chosen.type()).stream()
+                    .filter(other -> !earlier.contains(other))
+                    .filter(other -> weighed(scenario.log(), other, TODAY) == chosenPlays)
+                    .noneMatch(other -> !clashes(other, earlier)))
+                    .as("%s clashes with %s while an equally-behind tune in another key was free", chosen, earlier)
+                    .isTrue();
+        }
+    }
+
     private static int gap(List<Integer> counts) {
         return counts.stream().max(Integer::compare).orElseThrow() - counts.stream().min(Integer::compare).orElseThrow();
     }
@@ -225,8 +254,10 @@ class RecommenderProperties {
             Tune chosen = tunes.get(slot);
             int chosenPlays = weighed(log, chosen, TODAY);
 
+            boolean chosenClashes = clashes(chosen, earlier);
             for (Tune alternative : scenario.repertoire().inRotation(chosen.type())) {
-                if (weighed(log, alternative, TODAY) == chosenPlays) {
+                // Among tunes equally behind, a different key comes before pairing variety.
+                if (weighed(log, alternative, TODAY) == chosenPlays && clashes(alternative, earlier) == chosenClashes) {
                     assertThat(pairings.apply(alternative)).isGreaterThanOrEqualTo(pairings.apply(chosen));
                 }
             }
