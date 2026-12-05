@@ -1,19 +1,18 @@
-import { api, type Item } from '../api'
+import { useState } from 'react'
+import { api, type Item, type Recommendation } from '../api'
 import { longDate, minutesAndSeconds, nightsInARow } from '../format'
 import { useLoad } from '../useLoad'
-
-/** A tune's slot in a combination, shown in small text above it: March, Strathspey, Reel. */
-const SLOT_NAMES: Record<string, string> = {
-  MARCH_2_4: 'March', MARCH_3_4: 'March', MARCH_6_8: 'March', MARCH_9_8: 'March',
-  STRATHSPEY: 'Strathspey', REEL: 'Reel', HORNPIPE: 'Hornpipe', JIG: 'Jig',
-  SLOW_AIR: 'Slow air', PIOBAIREACHD: 'Piobaireachd',
-}
+import { Done } from './Done'
+import { Playing } from './Playing'
+import { SLOT_NAMES } from './slots'
+import { Tick } from './Tick'
+import { useSessionLog, type SessionLog } from './useSessionLog'
 
 /**
- * The Tonight overview: the date, the streak, the plan and length, then the session as a running
- * order, block by block, one row per tune.
+ * Tonight: the recommended session as a running order, ticked off as it's played, then the
+ * playing screen and the end of the session. `onFocus` hides the tabs while playing and at the end.
  */
-export function Tonight({ date }: { date: string }) {
+export function Tonight({ date, onFocus }: { date: string; onFocus: (focused: boolean) => void }) {
   const tonight = useLoad(() => api.recommend(date), date)
 
   if (tonight.state === 'loading') {
@@ -27,7 +26,41 @@ export function Tonight({ date }: { date: string }) {
       </main>
     )
   }
-  const recommendation = tonight.value
+  return <TonightSession date={date} recommendation={tonight.value} onFocus={onFocus} />
+}
+
+type Mode = 'overview' | 'playing' | 'done'
+
+function TonightSession({ date, recommendation, onFocus }: {
+  date: string
+  recommendation: Recommendation
+  onFocus: (focused: boolean) => void
+}) {
+  const items = recommendation.items
+  const log = useSessionLog(date, recommendation.plan.id, recommendation.lengthSeconds, items)
+  const [mode, setMode] = useState<Mode>('overview')
+  const [current, setCurrent] = useState(0)
+
+  function show(next: Mode) {
+    setMode(next)
+    onFocus(next !== 'overview')
+  }
+
+  if (mode === 'playing') {
+    return <Playing items={items} log={log} current={current} onMove={setCurrent}
+      onWhole={() => show('overview')} onDone={() => show('done')} />
+  }
+  if (mode === 'done') {
+    return <Done date={date} items={items} log={log} onBack={() => show('playing')} onFinish={() => show('overview')} />
+  }
+
+  const upNext = items.findIndex((_, i) => log.played[i]?.some((played) => !played))
+  function startPlaying() {
+    log.start()
+    setCurrent(Math.max(0, upNext))
+    show('playing')
+  }
+
   return (
     <main className="screen">
       <header className="tonight-header">
@@ -48,19 +81,23 @@ export function Tonight({ date }: { date: string }) {
       ))}
 
       <ol className="running-order hairline-list">
-        {recommendation.items.map((item, index) => (
-          <ItemBlock key={index} item={item} upNext={index === 0} />
+        {items.map((item, index) => (
+          <ItemBlock key={index} item={item} index={index} log={log} upNext={index === upNext} />
         ))}
       </ol>
 
       <p className="secondary figures total">
         {minutesAndSeconds(recommendation.totalSeconds)} of {minutesAndSeconds(recommendation.lengthSeconds)} planned
       </p>
+      {log.error && <p role="alert">Couldn't save that: {log.error}</p>}
+      {items.length > 0 && upNext >= 0 && (
+        <button type="button" className="primary-button" onClick={startPlaying}>Start playing</button>
+      )}
     </main>
   )
 }
 
-function ItemBlock({ item, upNext }: { item: Item; upNext: boolean }) {
+function ItemBlock({ item, index, log, upNext }: { item: Item; index: number; log: SessionLog; upNext: boolean }) {
   return (
     <li className="item-block">
       <div className="item-heading">
@@ -69,12 +106,18 @@ function ItemBlock({ item, upNext }: { item: Item; upNext: boolean }) {
         <span className="secondary figures item-time">{minutesAndSeconds(item.lengthSeconds)}</span>
       </div>
       <ul className="hairline-list">
-        {item.tunes.map((tune, index) => (
-          <li key={`${tune.id}-${index}`} className="tune-row">
-            {item.kind === 'FORMAT' && <span className="slot secondary">{SLOT_NAMES[tune.type]}</span>}
-            <span className="tune-name">{tune.name}</span>
-          </li>
-        ))}
+        {item.tunes.map((tune, t) => {
+          const played = log.played[index]?.[t] ?? false
+          return (
+            <li key={`${tune.id}-${t}`} className={`tune-row${played ? ' played' : ''}`}>
+              {item.kind === 'FORMAT' && <span className="slot secondary">{SLOT_NAMES[tune.type]}</span>}
+              <span className="tune-name">{tune.name}</span>
+              <span className="tune-figures">
+                <Tick played={played} label={tune.name} onToggle={() => log.mark(index, t, !played)} />
+              </span>
+            </li>
+          )
+        })}
       </ul>
     </li>
   )

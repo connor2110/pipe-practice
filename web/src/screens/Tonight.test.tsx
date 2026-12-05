@@ -1,0 +1,117 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { vi } from 'vitest'
+import { App } from '../App'
+import type { Progress, Recommendation } from '../api'
+
+// Made-up answers from the API: an MSR and a piobaireachd.
+const recommendation: Recommendation = {
+  plan: { id: 1, name: 'Plan A' },
+  lengthSeconds: 1800,
+  totalSeconds: 645,
+  items: [
+    {
+      kind: 'FORMAT', format: 'msr', type: null, fixedSetId: null, name: 'MSR', lengthSeconds: 225,
+      tunes: [
+        { id: 1, name: '2/4 March A', type: 'MARCH_2_4', lengthSeconds: 110 },
+        { id: 3, name: 'Strathspey A', type: 'STRATHSPEY', lengthSeconds: 65 },
+        { id: 5, name: 'Reel A', type: 'REEL', lengthSeconds: 50 },
+      ],
+    },
+    {
+      kind: 'TYPE', format: null, type: 'PIOBAIREACHD', fixedSetId: null, name: 'Piobaireachd', lengthSeconds: 420,
+      tunes: [{ id: 7, name: 'Piobaireachd A', type: 'PIOBAIREACHD', lengthSeconds: 420 }],
+    },
+  ],
+  notices: [], suggestion: null, longerThanSession: [], dateReport: null,
+  streaks: { current: 2, longest: 5 },
+}
+
+const progressAfter: Progress = {
+  streaks: { current: 3, longest: 5 }, nextPlan: { id: 2, name: 'Plan B' }, tunes: [], fixedSets: [],
+}
+
+/** Every call the app made: method and path. */
+let calls: string[]
+
+beforeEach(() => {
+  calls = []
+  vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
+    calls.push(`${init?.method ?? 'GET'} ${path}${init?.body && init.method === 'PATCH' ? ` ${String(init.body)}` : ''}`)
+    if (path === '/api/sessions/recommend') return Response.json(recommendation)
+    if (path === '/api/sessions') return Response.json({ id: 42, date: '2026-12-05', items: [] }, { status: 201 })
+    if (path.startsWith('/api/sessions/42/')) return Response.json({ id: 42 })
+    if (path.startsWith('/api/progress')) return Response.json(progressAfter)
+    throw new Error(`Unexpected call to ${path}`)
+  }))
+})
+
+const writes = () => calls.filter((call) => !call.startsWith('GET') && !call.includes('/recommend'))
+
+test('ticking a tune logs it at once, starting the session first', async () => {
+  render(<App date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Strathspey A: not played' }))
+
+  expect(screen.getByRole('button', { name: 'Strathspey A: played' })).toHaveAttribute('aria-pressed', 'true')
+  await waitFor(() => expect(writes()).toEqual([
+    'POST /api/sessions',
+    'PATCH /api/sessions/42/items/0/tunes/1 {"played":true}',
+  ]))
+})
+
+test('playing through the session: played, skipped, then done for tonight', async () => {
+  render(<App date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Start playing' }))
+
+  // The playing screen, with the tabs out of the way.
+  const now = screen.getByRole('region', { name: 'Now playing' })
+  expect(within(now).getByText('Now playing')).toBeInTheDocument()
+  expect(within(now).getByText('2/4 March A')).toBeInTheDocument()
+  expect(screen.queryByRole('navigation', { name: 'Screens' })).not.toBeInTheDocument()
+
+  await userEvent.click(screen.getByRole('button', { name: 'Played' }))
+  expect(within(screen.getByRole('region', { name: 'Now playing' })).getByText('Piobaireachd A')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Skip' }))
+
+  expect(screen.getByRole('heading', { name: 'Done for tonight' })).toBeInTheDocument()
+  expect(screen.getByText('3 of 4')).toBeInTheDocument()
+  expect(screen.getByText('3:45')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'MSR: played. Tap to change' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Piobaireachd: skipped. Tap to change' })).toBeInTheDocument()
+  // Once the ticks are logged, the streak includes tonight and the next plan shows.
+  expect(await screen.findByText('Next time: Plan B')).toBeInTheDocument()
+  expect(screen.getByText('3')).toBeInTheDocument()
+  expect(writes()).toEqual([
+    'POST /api/sessions',
+    'PATCH /api/sessions/42/items/0/tunes/0 {"played":true}',
+    'PATCH /api/sessions/42/items/0/tunes/1 {"played":true}',
+    'PATCH /api/sessions/42/items/0/tunes/2 {"played":true}',
+  ])
+})
+
+test('part played: the piper ticks just the tunes they played', async () => {
+  render(<App date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Start playing' }))
+
+  await userEvent.click(screen.getByRole('button', { name: 'Part played' }))
+  await userEvent.click(screen.getByRole('button', { name: '2/4 March A: not played' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Next item' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Skip' }))
+
+  expect(screen.getByRole('button', { name: 'MSR: part played. Tap to change' })).toHaveTextContent(
+    'Played 2/4 March A; not Strathspey A, Reel A')
+})
+
+test('a correction at the end goes straight to the log', async () => {
+  render(<App date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Start playing' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Skip' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Skip' }))
+
+  await userEvent.click(screen.getByRole('button', { name: 'Piobaireachd: skipped. Tap to change' }))
+
+  expect(screen.getByRole('button', { name: 'Piobaireachd: played. Tap to change' })).toBeInTheDocument()
+  await waitFor(() => expect(writes()).toContain('PATCH /api/sessions/42/items/1/tunes/0 {"played":true}'))
+  await userEvent.click(screen.getByRole('button', { name: 'Done' }))
+  expect(screen.getByRole('navigation', { name: 'Screens' })).toBeInTheDocument()
+})

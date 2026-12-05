@@ -18,13 +18,15 @@ type TabName = (typeof TABS)[number]['name']
 /** The four tabs along the bottom, each a line icon above its word. */
 export function App({ date = today() }: { date?: string }) {
   const [tab, setTab] = useState<TabName>('Tonight')
+  // While playing, and at the end of a session, the tabs stay out of the way.
+  const [focused, setFocused] = useState(false)
   return (
     <>
-      {tab === 'Tonight' && <Tonight date={date} />}
+      {tab === 'Tonight' && <Tonight date={date} onFocus={setFocused} />}
       {tab === 'Repertoire' && <Repertoire date={date} />}
       {tab === 'Plans' && <Plans date={date} />}
       {tab === 'Progress' && <Progress date={date} />}
-      <nav className="tabs" aria-label="Screens">
+      <nav className="tabs" aria-label="Screens" hidden={focused}>
         {TABS.map(({ name, Icon }) => (
           <button key={name} type="button" className="tab" aria-current={tab === name ? 'page' : undefined}
             onClick={() => setTab(name)}>
