@@ -29,9 +29,12 @@ class SettingsController {
      *     left out, the lengths stay as they are.
      * @param piobaireachdLengths a short, medium and long piobaireachd's length in seconds, what a
      *     new piobaireachd starts with. Optional in a PUT, like {@code usualLengths}.
+     * @param advanced focus tunes, and later warm-up blocks and tune keys. Optional in a PUT: left
+     *     out, it stays as it is.
      */
     record SettingsBody(@Min(1) @Max(600) int usualMinutes, LocalDate targetDate, String targetName,
-            Map<TuneType, Integer> usualLengths, Map<PiobaireachdLength, Integer> piobaireachdLengths) {
+            Map<TuneType, Integer> usualLengths, Map<PiobaireachdLength, Integer> piobaireachdLengths,
+            Boolean advanced) {
     }
 
     /** The target_name column's size. */
@@ -61,6 +64,9 @@ class SettingsController {
             throw new IllegalArgumentException("A date's name can be at most " + MAX_NAME_LENGTH + " characters");
         }
         row.update(body.usualMinutes(), body.targetDate(), name);
+        if (body.advanced() != null) {
+            row.setAdvanced(body.advanced());
+        }
         if (body.usualLengths() != null) {
             usualLengths.replace(body.usualLengths());
         }
@@ -72,7 +78,7 @@ class SettingsController {
 
     private SettingsBody body(SettingsEntity row) {
         return new SettingsBody(row.getUsualMinutes(), row.getTargetDate(), row.getTargetName(), usualLengths.all(),
-                usualLengths.piobaireachd());
+                usualLengths.piobaireachd(), row.isAdvanced());
     }
 
     /** The first migration inserts the only row. */

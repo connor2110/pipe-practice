@@ -44,6 +44,7 @@ public class TuneService {
         TuneEntity tune = new TuneEntity(request.name().strip(), request.type(),
                 request.resolvedLengthSeconds(usualLengths::of, usualLengths::ofSize), request.resolvedParts(),
                 request.resolvedNotes(), request.resolvedInRotation());
+        tune.setFocus(Boolean.TRUE.equals(request.focus()));
         unlisted.noteAdded(tune.getName(), tune.getType());
         return TuneResponse.of(tunes.save(tune));
     }
@@ -58,6 +59,9 @@ public class TuneService {
         tune.update(request.name().strip(), request.type(),
                 request.resolvedLengthSeconds(usualLengths::of, usualLengths::ofSize), request.resolvedParts(),
                 request.resolvedNotes(), request.resolvedInRotation());
+        if (request.focus() != null) {
+            tune.setFocus(request.focus());
+        }
         return TuneResponse.of(tune);
     }
 

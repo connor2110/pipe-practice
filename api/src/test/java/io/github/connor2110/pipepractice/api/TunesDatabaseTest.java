@@ -51,7 +51,7 @@ class TunesDatabaseTest {
                         """)
                 .exchange()).bodyJson().extractingPath("$.inRotation").isEqualTo(false);
         assertThat(tunes.findAll()).singleElement()
-                .satisfies(tune -> assertThat(tune.toEngine().length().toMinutes()).isEqualTo(15));
+                .satisfies(tune -> assertThat(tune.toEngine(false).length().toMinutes()).isEqualTo(15));
 
         assertThat(mvc.delete().uri(location).exchange()).hasStatus(HttpStatus.NO_CONTENT);
         assertThat(mvc.get().uri(location).exchange()).hasStatus(HttpStatus.NOT_FOUND);
@@ -99,7 +99,7 @@ class TunesDatabaseTest {
                          "usualLengths": {"MARCH_2_4": 110, "MARCH_3_4": 70, "MARCH_4_4": 95, "MARCH_6_8": 95,
                                           "MARCH_9_8": 70, "MARCH_12_8": 95,
                                           "STRATHSPEY": 65, "REEL": 50, "HORNPIPE": 95, "JIG": 65, "SLOW_AIR": 105},
-                         "piobaireachdLengths": {"SHORT": 420, "MEDIUM": 720, "LONG": 1200}}
+                         "piobaireachdLengths": {"SHORT": 420, "MEDIUM": 720, "LONG": 1200}, "advanced": false}
                         """);
 
         var replaced = mvc.put().uri("/settings").contentType(MediaType.APPLICATION_JSON)
@@ -115,7 +115,7 @@ class TunesDatabaseTest {
                          "usualLengths": {"MARCH_2_4": 110, "MARCH_3_4": 70, "MARCH_4_4": 95, "MARCH_6_8": 95,
                                           "MARCH_9_8": 70, "MARCH_12_8": 95,
                                           "STRATHSPEY": 65, "REEL": 50, "HORNPIPE": 95, "JIG": 65, "SLOW_AIR": 105},
-                         "piobaireachdLengths": {"SHORT": 420, "MEDIUM": 720, "LONG": 1200}}
+                         "piobaireachdLengths": {"SHORT": 420, "MEDIUM": 720, "LONG": 1200}, "advanced": false}
                         """);
         assertThat(mvc.put().uri("/settings").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"usualMinutes\": 0}").exchange()).hasStatus(HttpStatus.BAD_REQUEST);
@@ -202,5 +202,31 @@ class TunesDatabaseTest {
     void theOpenApiDocsDescribeTheEndpoints() {
         assertThat(mvc.get().uri("/v3/api-docs").exchange()).bodyJson()
                 .extractingPath("$.paths").asMap().containsKeys("/tunes", "/tunes/{id}", "/tune-names", "/settings");
+    }
+
+    @Test
+    void advancedAndAFocusTuneAreKeptAndAFocusTuneStaysOneUntilChanged() {
+        assertThat(mvc.put().uri("/settings").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"usualMinutes\": 30, \"advanced\": true}").exchange()).bodyJson()
+                .extractingPath("$.advanced").isEqualTo(true);
+        // A PUT that leaves advanced out keeps it.
+        assertThat(mvc.put().uri("/settings").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"usualMinutes\": 40}").exchange()).bodyJson().extractingPath("$.advanced").isEqualTo(true);
+
+        var added = mvc.post().uri("/tunes").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\": \"Reel A\", \"type\": \"REEL\", \"focus\": true}").exchange();
+        assertThat(added).bodyJson().extractingPath("$.focus").isEqualTo(true);
+        String location = added.getResponse().getHeader("Location");
+        // Changed without saying: still a focus tune. Then turned off.
+        assertThat(mvc.put().uri(location).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\": \"Reel A\", \"type\": \"REEL\", \"notes\": \"Crossing noises\"}").exchange())
+                .bodyJson().extractingPath("$.focus").isEqualTo(true);
+        assertThat(mvc.put().uri(location).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\": \"Reel A\", \"type\": \"REEL\", \"focus\": false}").exchange())
+                .bodyJson().extractingPath("$.focus").isEqualTo(false);
+        // A new tune isn't a focus tune unless it says so.
+        assertThat(mvc.post().uri("/tunes").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\": \"Reel B\", \"type\": \"REEL\"}").exchange()).bodyJson()
+                .extractingPath("$.focus").isEqualTo(false);
     }
 }

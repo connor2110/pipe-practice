@@ -14,28 +14,32 @@ const SIZE_NAMES: Record<Size, string> = { SHORT: 'Short', MEDIUM: 'Medium', LON
  * a length set by hand), whether it's in rotation, and deleting it. The tune remembers its parts
  * (Connor, 5 Dec 2026); one added before that has them worked out from its length.
  */
-export function EditTune({ tuneId, types, recent, inSets = [], date, onClose }: {
+export function EditTune({ tuneId, types, recent, inSets = [], date, advanced = false, onClose }: {
   tuneId: number | null
   types: TuneTypeInfo[]
   recent?: { plays: number; lastPlayed: string | null }
   /** The names of the fixed sets the tune is in, which deleting it takes it out of. */
   inSets?: string[] | null
   date: string
+  /** Advanced is on in Settings: the focus tune switch shows. */
+  advanced?: boolean
   onClose: (changed: boolean) => void
 }) {
   if (tuneId === null) {
-    return <TuneForm tune={null} types={types} inSets={[]} date={date} onClose={onClose} />
+    return <TuneForm tune={null} types={types} inSets={[]} date={date} advanced={advanced} onClose={onClose} />
   }
-  return <LoadedTune tuneId={tuneId} types={types} recent={recent} inSets={inSets} date={date} onClose={onClose} />
+  return <LoadedTune tuneId={tuneId} types={types} recent={recent} inSets={inSets} date={date} advanced={advanced}
+    onClose={onClose} />
 }
 
 /** An existing tune: loaded, then its form. */
-function LoadedTune({ tuneId, types, recent, inSets, date, onClose }: {
+function LoadedTune({ tuneId, types, recent, inSets, date, advanced, onClose }: {
   tuneId: number
   types: TuneTypeInfo[]
   recent?: { plays: number; lastPlayed: string | null }
   inSets: string[] | null
   date: string
+  advanced: boolean
   onClose: (changed: boolean) => void
 }) {
   const existing = useLoad(() => api.tune(tuneId), String(tuneId))
@@ -50,15 +54,17 @@ function LoadedTune({ tuneId, types, recent, inSets, date, onClose }: {
       </main>
     )
   }
-  return <TuneForm tune={existing.value} types={types} recent={recent} inSets={inSets} date={date} onClose={onClose} />
+  return <TuneForm tune={existing.value} types={types} recent={recent} inSets={inSets} date={date} advanced={advanced}
+    onClose={onClose} />
 }
 
-function TuneForm({ tune, types, recent, inSets, date, onClose }: {
+function TuneForm({ tune, types, recent, inSets, date, advanced, onClose }: {
   tune: Tune | null
   types: TuneTypeInfo[]
   recent?: { plays: number; lastPlayed: string | null }
   inSets: string[] | null
   date: string
+  advanced: boolean
   onClose: (changed: boolean) => void
 }) {
   const [name, setName] = useState(tune?.name ?? '')
@@ -90,6 +96,7 @@ function TuneForm({ tune, types, recent, inSets, date, onClose }: {
   const [size, setSize] = useState<Size>(() =>
     (info?.lengthChoices?.find((c) => c.lengthSeconds === tune?.lengthSeconds)?.size as Size | undefined) ?? 'MEDIUM')
   const [inRotation, setInRotation] = useState(tune?.inRotation ?? true)
+  const [focus, setFocus] = useState(tune?.focus ?? false)
   const [problem, setProblem] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
   // While a save is on its way, a second tap doesn't add the tune twice.
@@ -110,6 +117,8 @@ function TuneForm({ tune, types, recent, inSets, date, onClose }: {
   async function save() {
     if (saving) return
     const change: TuneChange = { name: name.trim(), type, inRotation, notes: tune?.notes ?? '' }
+    // Only with Advanced on: otherwise it isn't shown, and a tune stays as it was.
+    if (advanced) change.focus = focus
     if (byHand === null && piobaireachd) {
       change.piobaireachdLength = size
     } else {
@@ -226,6 +235,15 @@ function TuneForm({ tune, types, recent, inSets, date, onClose }: {
         <input type="checkbox" role="switch" checked={inRotation} onChange={(event) => setInRotation(event.target.checked)} />
       </label>
       {!inRotation && <p className="secondary">Paused: it won't be recommended, and its history is kept.</p>}
+      {advanced && (
+        <>
+          <label className="field switch-row">
+            <span>Focus tune</span>
+            <input type="checkbox" role="switch" checked={focus} onChange={(event) => setFocus(event.target.checked)} />
+          </label>
+          <p className="secondary">A tune you're polishing: it comes up about twice as often as the rest of its type.</p>
+        </>
+      )}
 
       {tune && recent && (
         <p className="secondary figures">

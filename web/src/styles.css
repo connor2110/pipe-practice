@@ -135,6 +135,12 @@ select {
   color: var(--text-on-gold);
 }
 
+/* A focus tune: the piper's own choice, nothing to act on, so accent rather than gold. */
+.tag-focus {
+  border: 1px solid var(--accent);
+  color: var(--accent);
+}
+
 .chip {
   display: inline-flex;
   align-items: center;

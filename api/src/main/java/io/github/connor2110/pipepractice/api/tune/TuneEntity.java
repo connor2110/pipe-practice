@@ -45,6 +45,10 @@ public class TuneEntity {
     @Column(name = "in_rotation", nullable = false)
     private boolean inRotation;
 
+    /** A focus tune: about twice as often, while Advanced is on. */
+    @Column(nullable = false)
+    private boolean focus;
+
     @Column(nullable = false)
     private boolean deleted;
 
@@ -66,14 +70,22 @@ public class TuneEntity {
         this.inRotation = inRotation;
     }
 
+    void setFocus(boolean focus) {
+        this.focus = focus;
+    }
+
     /** Deleted, but kept for the log: no query finds it again. */
     void markDeleted() {
         deleted = true;
     }
 
-    /** The engine's tune. Its id is this row's id, as text. */
-    public Tune toEngine() {
-        return new Tune(String.valueOf(id), name, type, Duration.ofSeconds(lengthSeconds), notes, inRotation);
+    /**
+     * The engine's tune. Its id is this row's id, as text. It's a focus tune only while Advanced is
+     * on: turned off, every tune of a type gets an even share again.
+     */
+    public Tune toEngine(boolean advanced) {
+        return new Tune(String.valueOf(id), name, type, Duration.ofSeconds(lengthSeconds), notes, inRotation,
+                advanced && focus);
     }
 
     public Long getId() {
@@ -102,5 +114,9 @@ public class TuneEntity {
 
     public boolean isInRotation() {
         return inRotation;
+    }
+
+    public boolean isFocus() {
+        return focus;
     }
 }

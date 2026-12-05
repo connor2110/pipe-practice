@@ -71,6 +71,7 @@ function SettingsForm({ settings, types, date, backTo, onClose, onReview }: {
   const [problem, setProblem] = useState<string | null>(null)
   // The settings as last saved: "Saved." shows only while the form still says the same.
   const [savedAs, setSavedAs] = useState<string | null>(null)
+  const [advanced, setAdvanced] = useState(settings.advanced ?? false)
   // Length fields whose text isn't m:ss yet: Save waits for them.
   const [unreadable, setUnreadable] = useState<ReadonlySet<string>>(new Set())
 
@@ -83,6 +84,7 @@ function SettingsForm({ settings, types, date, backTo, onClose, onReview }: {
     targetName: hasDate ? targetName.trim() : null,
     usualLengths: lengths,
     piobaireachdLengths: sizes,
+    advanced,
   }
   const saved = savedAs === JSON.stringify(asSaved)
 
@@ -163,6 +165,16 @@ function SettingsForm({ settings, types, date, backTo, onClose, onReview }: {
           ))}
         </ul>
         {!sizesInOrder && <p className="secondary">A short piobaireachd must be shorter than a medium one, and a medium one shorter than a long one.</p>}
+      </section>
+
+      <section className="settings-row" aria-label="Advanced">
+        <label className="field switch-row">
+          <span>Advanced</span>
+          <input type="checkbox" role="switch" checked={advanced} onChange={(event) => setAdvanced(event.target.checked)} />
+        </label>
+        <p className="secondary">
+          Focus tunes: mark a tune you're polishing and it comes up about twice as often as the rest of its type.
+        </p>
       </section>
 
       <HomeScreen />

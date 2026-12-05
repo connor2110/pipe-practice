@@ -198,3 +198,27 @@ test("when a tune can't be deleted, the app says why", async () => {
 
   expect(await screen.findByRole('alert')).toHaveTextContent('only tune in Practice Medley')
 })
+
+test('with Advanced on, a tune can be made a focus tune; with it off, the switch is hidden and nothing changes', async () => {
+  const onClose = vi.fn()
+  const advanced = render(<EditTune tuneId={10} types={types} date="2026-12-05" advanced onClose={onClose} />)
+
+  const focus = await screen.findByRole('switch', { name: 'Focus tune' })
+  expect(focus).not.toBeChecked()
+  expect(screen.getByText(/comes up about twice as often/)).toBeInTheDocument()
+  await userEvent.click(focus)
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(onClose).toHaveBeenCalledWith(true))
+  expect(saves()).toEqual([{ method: 'PUT', path: '/api/tunes/10',
+    body: { name: 'Reel C', type: 'REEL', inRotation: true, notes: 'Made-up notes', lengthSeconds: 70, focus: true } }])
+  advanced.unmount()
+  sent = []
+
+  render(<EditTune tuneId={10} types={types} date="2026-12-05" onClose={vi.fn()} />)
+  await screen.findByRole('switch', { name: 'In rotation' })
+  expect(screen.queryByRole('switch', { name: 'Focus tune' })).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  // Left out, so the tune stays as it was.
+  await waitFor(() => expect(saves()).toHaveLength(1))
+  expect(saves()[0]?.body).not.toHaveProperty('focus')
+})

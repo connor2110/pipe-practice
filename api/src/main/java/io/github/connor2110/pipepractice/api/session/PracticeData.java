@@ -52,11 +52,12 @@ public class PracticeData {
 
     @Transactional(readOnly = true)
     public Snapshot asOf(LocalDate date) {
+        SettingsEntity settingsRow = settings.findAll().getFirst();
+        boolean advanced = settingsRow.isAdvanced();
         Repertoire repertoire = new Repertoire(
-                tunes.findAllByOrderById().stream().map(TuneEntity::toEngine).toList(),
+                tunes.findAllByOrderById().stream().map(tune -> tune.toEngine(advanced)).toList(),
                 formats.findAllByOrderById().stream().map(FormatEntity::toEngine).toList(),
                 fixedSets.findAllByOrderById().stream().map(FixedSetEntity::toEngine).toList());
-        SettingsEntity settingsRow = settings.findAll().getFirst();
         PracticeLog log = new PracticeLog(sessions.findAllByDateLessThanEqualOrderByDateAscIdAsc(date).stream()
                 .map(PracticeSessionEntity::toEngine)
                 .toList());

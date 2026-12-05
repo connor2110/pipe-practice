@@ -121,6 +121,8 @@ export interface Tune {
   parts: number | null
   notes: string
   inRotation: boolean
+  /** A focus tune: about twice as often as the rest of its type, while Advanced is on. */
+  focus: boolean
 }
 
 /** A tune to add or change: leave the length out for the type's usual length. */
@@ -132,6 +134,8 @@ export interface TuneChange {
   parts?: number
   notes?: string
   inRotation?: boolean
+  /** Left out, a new tune isn't a focus tune and a changed one stays as it was. */
+  focus?: boolean
 }
 
 export interface TuneNameSuggestion {
@@ -174,6 +178,8 @@ export interface Settings {
   usualLengths: Partial<Record<TuneType, number>>
   /** A short, medium and long piobaireachd's length in seconds: what a new one starts with. */
   piobaireachdLengths: Partial<Record<PiobaireachdSize, number>>
+  /** Focus tunes, and later warm-up blocks and tune keys. Left out of a save, it stays as it is. */
+  advanced?: boolean
 }
 
 export type PiobaireachdSize = 'SHORT' | 'MEDIUM' | 'LONG'

@@ -191,8 +191,9 @@ final class SessionBuilder {
                     .thenComparingInt(tune -> needsPlayBeforeDate(tune) ? 0 : 1)
                     // Use every other tune of the type before repeating one tonight.
                     .thenComparingInt(tune -> tunesTonight.getOrDefault(tune.id(), 0))
-                    // Rule 1, tune balance: fewest plays in the last 4 weeks, tonight's included.
-                    .thenComparingInt(tune -> history.tunePlays(tune.id()))
+                    // Rule 1, tune balance: fewest plays in the last 4 weeks, tonight's included. A
+                    // focus tune's count for half, so it comes up about twice as often.
+                    .thenComparingInt(tune -> tune.weighedPlays(history.tunePlays(tune.id())))
                     // Rule 2, pairing variety: among tunes equally behind, the one paired least
                     // often with the tunes already chosen for this item.
                     .thenComparingInt(tune -> pairingsWith(tune, chosenForThisItem))

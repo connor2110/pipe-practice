@@ -339,7 +339,7 @@ Document it with OpenAPI.
      spelt and typed right, or dismisses it, and downloads the names added there for the
      private catalogue file. Grouping different spellings of one tune comes later.
    - **Focus tunes:** flag tunes being polished so they come up more often than the
-     rest of their type, e.g. double the share.
+     rest of their type, e.g. double the share. Built (5 Dec 2026): see §9, "Advanced".
    - **Warm-up and technique:** a timed block in a session plan ("Warm-up, 5 minutes")
      that counts towards the session's time but isn't tracked or balanced.
 
@@ -355,8 +355,13 @@ Document it with OpenAPI.
   ("One tune of my choosing" offers tunes already tonight; Connor, 5 Dec 2026).
 - **The balance window is the last 4 weeks.** Only plays in that window count towards
   which tune is behind.
-- **No focus tunes in version 1.** Every tune of a type gets an even share. Noted as a
-  later idea (release list, item 7).
+- **Advanced, a setting (Connor, 5 Dec 2026),** off by default, brings in what most pipers
+  won't need: focus tunes now, then warm-up and technique blocks and tune keys.
+- **Focus tunes, with Advanced on** (Connor, 5 Dec 2026). A tune marked as a focus tune
+  comes up about twice as often as the rest of its type: for the tune balance its plays
+  count half. "Behind" measures each tune against its own share, so the rest aren't
+  tagged just because a focus tune has had more. With Advanced off, every tune of a type
+  gets an even share again, and the mark is kept for when it's back on.
 - **Tunes only in version 1:** no warm-up or technique blocks. Also noted for later.
 - **Tune lengths default by type,** and the piper can change any tune's length.
 - **Parts per type:** 4 for a 2/4 march, 6/8 march, strathspey, reel, hornpipe and jig;
