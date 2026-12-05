@@ -20,7 +20,7 @@ test('first run, then tonight\'s session played through, then the streak', async
   await page.getByRole('button', { name: 'Next' }).click()
 
   // Step 2: a starter plan.
-  await page.getByRole('radio', { name: 'MSRs and a piobaireachd' }).check()
+  await page.getByRole('radio', { name: 'MSRs and a piobaireachd', exact: true }).check()
   await page.getByRole('button', { name: 'Next' }).click()
 
   // Step 3: the usual length.

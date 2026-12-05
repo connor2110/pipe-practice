@@ -49,12 +49,12 @@ jobs:
   # The images build, and the whole stack starts and answers: the app, and the API through it.
   image:
     runs-on: ubuntu-latest
+    env:
+      DB_PASSWORD: ci-only-throwaway
     steps:
       - uses: actions/checkout@v7
 
       - name: Build the image and start the stack
-        env:
-          DB_PASSWORD: ci-only-throwaway
         run: |
           docker compose up -d --build --wait
           curl --fail --retry 20 --retry-delay 3 --retry-all-errors http://localhost:8080/tune-types
