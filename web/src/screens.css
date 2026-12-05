@@ -316,6 +316,47 @@
   border-radius: 12px;
 }
 
+/* ── Plans ── */
+
+.block-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+}
+
+.grip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tap);
+  height: var(--tap);
+  border: none;
+  border-radius: 10px;
+  background: none;
+  color: var(--border-strong);
+}
+
+.grip[aria-pressed='true'] {
+  color: var(--accent);
+  outline: 1px solid var(--border);
+}
+
+.block-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.block-detail {
+  font-size: 14px;
+}
+
+.add-block {
+  margin: 12px 0;
+}
+
 /* ── Forms ── */
 
 .title-row {
