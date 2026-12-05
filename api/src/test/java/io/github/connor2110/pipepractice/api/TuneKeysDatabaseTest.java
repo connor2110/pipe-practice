@@ -112,4 +112,22 @@ class TuneKeysDatabaseTest {
         mvc.delete().uri("/tunes/" + hornpipe).exchange();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM tune_name_key", Integer.class)).isZero();
     }
+
+    @Test
+    void renamingWithoutSayingTheKeyMovesItsVoteToTheNewName() {
+        long reel = tune("Made-up Foo", "REEL", "D");
+        long other = tune("Made-up Bar", "REEL", "D");
+        // Renamed with Tune keys off: the app sends no key, and the tune keeps D.
+        send("PUT", "/tunes/" + reel, "{\"name\": \"Made-up Bar\", \"type\": \"REEL\"}");
+
+        assertThat(mvc.get().uri("/tunes/" + reel).exchange()).bodyJson().extractingPath("$.key").isEqualTo("D");
+        assertThat(jdbc.queryForList("SELECT name_key || '/' || key || '/' || votes FROM tune_name_key", String.class))
+                .containsExactly("made-up bar/D/2");
+
+        // Deleting it takes back its own vote, not the other tune's.
+        mvc.delete().uri("/tunes/" + reel).exchange();
+        assertThat(jdbc.queryForList("SELECT name_key || '/' || key || '/' || votes FROM tune_name_key", String.class))
+                .containsExactly("made-up bar/D/1");
+        assertThat(mvc.get().uri("/tunes/" + other).exchange()).bodyJson().extractingPath("$.key").isEqualTo("D");
+    }
 }

@@ -76,19 +76,19 @@ public class TuneService {
             tune.setFocus(request.focus());
         }
         // A key given anew (a new key, or the same tune renamed or retyped) is a vote for it.
-        if (request.key() != null) {
-            TuneKey key = request.resolvedKey();
-            if (key != keyBefore || renamed) {
-                // The old vote goes, and the new one counts: a correction leaves one vote, not two.
-                if (keyBefore != null) {
-                    keys.takeBack(nameBefore, typeBefore, keyBefore);
-                }
-                if (key != null) {
-                    keys.noteKey(request.name(), request.type(), key);
-                }
+        // The tune's key after this change: as given, or (left out) the one it had.
+        TuneKey key = request.key() == null ? keyBefore : request.resolvedKey();
+        if (key != keyBefore || renamed) {
+            // Its vote moves with it: the old one goes, and the new one counts, so a correction or
+            // a rename leaves one vote, under the name and type the tune has now.
+            if (keyBefore != null) {
+                keys.takeBack(nameBefore, typeBefore, keyBefore);
             }
-            tune.setKey(key);
+            if (key != null) {
+                keys.noteKey(request.name(), request.type(), key);
+            }
         }
+        tune.setKey(key);
         return TuneResponse.of(tune);
     }
 
