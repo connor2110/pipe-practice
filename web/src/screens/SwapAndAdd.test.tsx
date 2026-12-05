@@ -250,3 +250,48 @@ test('"One tune of my choosing": a tune already tonight can be picked again, for
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(screen.getAllByText('Reel A')).toHaveLength(2)
 })
+
+test('a tune can be swapped from the overview before the session starts, and the start carries it', async () => {
+  render(<App date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Swap Reel A' }))
+  // The overview said which tune, so there's no "Which one?".
+  expect(screen.queryByText('Which one?')).not.toBeInTheDocument()
+  await userEvent.click(await screen.findByRole('button', { name: /Reel C/ }))
+
+  expect(await screen.findByText('Reel C')).toBeInTheDocument()
+  expect(screen.queryByText('Reel A')).not.toBeInTheDocument()
+  // The block's time and tonight's total take the new tune's length.
+  expect(screen.getByText('4:50 of 30:00 planned')).toBeInTheDocument()
+  expect(writes).toEqual([])
+
+  await userEvent.click(screen.getByRole('button', { name: 'Start playing' }))
+  await waitFor(() => expect(writes.map((w) => `${w.method} ${w.path}`)).toEqual(['POST /api/sessions']))
+  const started = writes[0]?.body as { items: { tunes: { tuneId: number }[] }[] }
+  expect(started.items[0]?.tunes.map((tune) => tune.tuneId)).toEqual([1, 2, 5])
+})
+
+test('swapping from the overview during the session: back to the overview, and the log gets it', async () => {
+  render(<App date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Start playing' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Whole session' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Swap Reel B' }))
+  await userEvent.click(await screen.findByRole('button', { name: /Reel C/ }))
+
+  expect(await screen.findByRole('button', { name: 'Swap Reel C' })).toBeInTheDocument()
+  await waitFor(() => expect(writes.map((w) => `${w.method} ${w.path}`)).toEqual(['POST /api/sessions', 'PUT /api/sessions/42/items']))
+  expect((writes[1]?.body as { tunes: { tuneId: number }[] }[])[1]?.tunes.map((tune) => tune.tuneId)).toEqual([5])
+})
+
+test('a played tune and a fixed set\'s tunes have no swap button', async () => {
+  const set: Item = {
+    kind: 'FIXED_SET', format: null, type: null, fixedSetId: 7, name: 'Competition set', lengthSeconds: 60,
+    tunes: [t(5, 'Reel C', 'REEL', 60)],
+  }
+  answer = { ...recommendation, items: [...recommendation.items, set] }
+  render(<App date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Reel B: not played' }))
+
+  expect(screen.queryByRole('button', { name: 'Swap Reel B' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Swap Reel C' })).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Swap Reel A' })).toBeInTheDocument()
+})

@@ -143,6 +143,19 @@
   padding: 0;
 }
 
+.swap-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tap);
+  height: var(--tap);
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--text-secondary);
+  vertical-align: top;
+}
+
 .tick-circle {
   display: inline-flex;
   align-items: center;

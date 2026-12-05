@@ -1,3 +1,4 @@
+import { ArrowLeftRight } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { api, type Item, type LoggedSession, type Progress, type Recommendation, type Tune } from '../api'
 import { AddItem } from './AddItem'
@@ -259,6 +260,8 @@ function TonightSession({ date, recommendation, items: planned, dropped, choices
   const [current, setCurrent] = useState(0)
   const [choosingLength, setChoosingLength] = useState(false)
   const [adding, setAdding] = useState(false)
+  // A tune the piper is swapping from the overview, before or during the session.
+  const [swapping, setSwapping] = useState<{ item: number; tune: number } | null>(null)
 
   function show(next: Mode) {
     setMode(next)
@@ -276,6 +279,15 @@ function TonightSession({ date, recommendation, items: planned, dropped, choices
         const swapped = swapTune(items, log.played, current, tune, picked)
         log.change(swapped.items, swapped.played)
         setMode('playing')
+      }} />
+  }
+  const swappingItem = swapping === null ? undefined : items[swapping.item]
+  if (swapping !== null && swappingItem !== undefined) {
+    return <Swap date={date} item={swappingItem} items={items} tune={swapping.tune} onCancel={() => setSwapping(null)}
+      onPick={(tune, picked) => {
+        const swapped = swapTune(items, log.played, swapping.item, tune, picked)
+        log.change(swapped.items, swapped.played)
+        setSwapping(null)
       }} />
   }
   if (mode === 'done') {
@@ -364,7 +376,8 @@ function TonightSession({ date, recommendation, items: planned, dropped, choices
           <ItemBlock key={index} item={item} index={index} log={log} upNext={index === upNext && !dropped.has(index)}
             restBefore={index > 0 ? rest : 0}
             dropped={dropped.has(index)} repeats={repeatNotes(items, index, context.progress)}
-            onToggleDrop={onToggleDrop && index < recommendation.items.length ? () => onToggleDrop(index) : undefined} />
+            onToggleDrop={onToggleDrop && index < recommendation.items.length ? () => onToggleDrop(index) : undefined}
+            onSwap={(tune) => setSwapping({ item: index, tune })} />
         ))}
       </ol>
 
@@ -401,7 +414,7 @@ function repeatNotes(items: Item[], index: number, progress: Progress | null): (
   })
 }
 
-function ItemBlock({ item, index, log, upNext, dropped, repeats, onToggleDrop, restBefore }: {
+function ItemBlock({ item, index, log, upNext, dropped, repeats, onToggleDrop, restBefore, onSwap }: {
   item: Item
   index: number
   /** The rest before this item, as a thin line above it; 0 for none. */
@@ -411,6 +424,8 @@ function ItemBlock({ item, index, log, upNext, dropped, repeats, onToggleDrop, r
   dropped: boolean
   repeats: (string | null)[]
   onToggleDrop?: () => void
+  /** Swaps one of the item's tunes for tonight (DESIGN.md): not in a fixed set, nor once played. */
+  onSwap: (tune: number) => void
 }) {
   return (
     <li className={`item-block${dropped ? ' dropped' : ''}`}>
@@ -450,6 +465,11 @@ function ItemBlock({ item, index, log, upNext, dropped, repeats, onToggleDrop, r
                 {repeats[t] && <span className="secondary block-detail">{repeats[t]}</span>}
               </span>
               <span className="tune-figures">
+                {!played && item.kind !== 'FIXED_SET' && (
+                  <button type="button" className="swap-button" aria-label={`Swap ${tune.name}`} onClick={() => onSwap(t)}>
+                    <ArrowLeftRight size={20} aria-hidden="true" />
+                  </button>
+                )}
                 <Tick played={played} label={tune.name} onToggle={() => log.mark(index, t, !played)} />
               </span>
             </li>
