@@ -661,3 +661,21 @@
   }
 }
 
+
+/* ── Installed on a phone ── */
+
+/* A new version: accent, as nothing needs attention. */
+.accent-line {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* Safari's steps to add Birl to the home screen. */
+.steps {
+  margin: 8px 0 16px;
+  padding-left: 24px;
+}
+
+.steps li {
+  padding: 8px 0;
+}

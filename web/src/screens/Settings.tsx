@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { api, ApiError, type PiobaireachdSize, type Settings as SettingsData, type TuneType, type TuneTypeInfo } from '../api'
 import { longDate, minutesAndSeconds } from '../format'
 import { useLoad } from '../useLoad'
+import { useInstall } from '../install'
+import { AddToHomeScreen } from './Installed'
 
 // Dates here are calendar days with no time of day, so the arithmetic is all in UTC: a local time
 // read back as UTC can land on the next or previous day, far enough east or west.
@@ -154,11 +156,23 @@ function SettingsForm({ settings, types, date, backTo, onClose }: {
         {!sizesInOrder && <p className="secondary">A short piobaireachd must be shorter than a medium one, and a medium one shorter than a long one.</p>}
       </section>
 
+      <HomeScreen />
       <p className="secondary">Version {__APP_VERSION__}</p>
       {problem && <p role="alert">{problem}</p>}
       {saved && <p role="status">Saved.</p>}
       <button type="button" className="primary-button" disabled={!ready} onClick={save}>Save</button>
     </main>
+  )
+}
+
+/** The install prompt stays here after "Not now" (DESIGN.md); nothing once Birl is installed. */
+function HomeScreen() {
+  const install = useInstall()
+  if (install.way === null) return null
+  return (
+    <section className="settings-row" aria-label="Home screen">
+      <AddToHomeScreen />
+    </section>
   )
 }
 

@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api, type Item } from '../api'
 import { minutesAndSeconds } from '../format'
+import { noteFinished } from '../install'
 import { useLoad } from '../useLoad'
 import { secondsPlayed } from './Playing'
 import { Sheet } from '../Sheet'
@@ -19,6 +20,8 @@ export function Done({ date, items, log, onBack, onFinish }: {
   onBack: () => void
   onFinish: () => void
 }) {
+  // A night finished on this phone counts towards offering the home screen (DESIGN.md).
+  useEffect(() => noteFinished(date), [date])
   // The item whose tunes are being corrected, in a sheet.
   const [correcting, setCorrecting] = useState<number | null>(null)
   // Once tonight's ticks have reached the log, the streak and the next plan include tonight. If
