@@ -33,6 +33,8 @@ const progressAfter: Progress = {
 
 /** Every call the app made: method and path. */
 let calls: string[]
+/** Tonight's sessions as the log has them. */
+let loggedTonight: unknown[]
 /** How many of the next session starts fail, as the network or the server might. */
 let failingStarts: number
 /** Whether writes of ticks fail. */
@@ -40,12 +42,14 @@ let failingTicks: boolean
 
 beforeEach(() => {
   calls = []
+  loggedTonight = []
   failingStarts = 0
   failingTicks = false
   sessionStorage.clear()
   vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
     calls.push(`${init?.method ?? 'GET'} ${path}${init?.body && init.method === 'PATCH' ? ` ${String(init.body)}` : ''}`)
     if (path === '/api/sessions/recommend') return Response.json(recommendation)
+    if (path.startsWith('/api/sessions?')) return Response.json(loggedTonight)
     if (path === '/api/sessions' && failingStarts > 0) {
       failingStarts--
       return Response.json({ detail: 'The server is busy' }, { status: 503 })
@@ -208,6 +212,8 @@ test("a tick whose write failed is sent again with the next, and the warning sta
 test("the end of the session shows no streak when tonight didn't all reach the log", async () => {
   render(<App date="2026-12-05" />)
   await userEvent.click(await screen.findByRole('button', { name: 'Start playing' }))
+  const progressAsked = () => calls.filter((call) => call.startsWith('GET /api/progress')).length
+  const before = progressAsked()
   failingTicks = true
   await userEvent.click(screen.getByRole('button', { name: 'Played' }))
   await userEvent.click(screen.getByRole('button', { name: 'Skip' }))
@@ -215,8 +221,8 @@ test("the end of the session shows no streak when tonight didn't all reach the l
   expect(screen.getByRole('heading', { name: 'Done for tonight' })).toBeInTheDocument()
   expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save that")
   expect(screen.queryByText('3')).not.toBeInTheDocument()
-  // Only the app's own check at startup asks for progress; the end of the session doesn't.
-  expect(calls.filter((call) => call.startsWith('GET /api/progress'))).toHaveLength(1)
+  // The end of the session doesn't ask for progress while tonight isn't all in the log.
+  expect(progressAsked()).toBe(before)
 })
 
 test("a tick that failed before a reload is sent again after it", async () => {
@@ -249,4 +255,18 @@ test('with no session under way, coming back to Tonight loads it afresh', async 
   await userEvent.click(screen.getByRole('button', { name: 'Tonight' }))
 
   await waitFor(() => expect(calls.filter((call) => call.includes('/recommend'))).toHaveLength(2))
+})
+
+test('after a reload mid-session, Tonight carries on rather than saying it’s done for tonight', async () => {
+  const first = render(<App date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Strathspey A: not played' }))
+  await waitFor(() => expect(writes()).toHaveLength(2))
+  first.unmount()
+  // The log now has a tune played tonight.
+  loggedTonight = [{ id: 42, date: '2026-12-05', items: [{ fixedSetId: null, tunes: [{ tuneId: 3, played: true }] }] }]
+
+  render(<App date="2026-12-05" />)
+
+  expect(await screen.findByRole('button', { name: 'Strathspey A: played' })).toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'Done for tonight' })).not.toBeInTheDocument()
 })
