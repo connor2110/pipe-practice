@@ -2,7 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 import type { TuneTypeInfo } from '../api'
-import { Settings } from './Settings'
+import { daysBefore, daysBetween, Settings } from './Settings'
 
 const types: TuneTypeInfo[] = [
   { type: 'REEL', name: 'reel', defaultLengthSeconds: 50 },
@@ -75,4 +75,36 @@ test('piobaireachd sizes must stay short, medium, long', async () => {
 
   expect(screen.getByText(/must be shorter than a medium one/)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+})
+
+test('the fortnight is counted in whole calendar days, whatever the time zone', () => {
+  expect(daysBefore('2026-12-12', 13)).toBe('2026-11-29')
+  expect(daysBefore('2027-03-01', 1)).toBe('2027-02-28')
+  expect(daysBetween('2026-12-05', '2026-12-12')).toBe(7)
+  expect(daysBetween('2027-03-27', '2027-03-29')).toBe(2)
+})
+
+test('a length that isn’t minutes and seconds yet holds Save back and says how to write it', async () => {
+  render(<Settings date="2026-12-05" onClose={vi.fn()} />)
+
+  const reel = await screen.findByLabelText('Usual length of a reel')
+  await userEvent.clear(reel)
+  await userEvent.type(reel, '55')
+
+  expect(screen.getByText('Type it as minutes and seconds, like 1:05.')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+  await userEvent.clear(reel)
+  await userEvent.type(reel, '0:55')
+  expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
+})
+
+test('"Saved." goes once the form is changed again', async () => {
+  render(<Settings date="2026-12-05" onClose={vi.fn()} />)
+
+  const minutes = await screen.findByLabelText('Usual session length, in minutes')
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(await screen.findByRole('status')).toHaveTextContent('Saved.')
+
+  await userEvent.type(minutes, '5')
+  expect(screen.queryByRole('status')).not.toBeInTheDocument()
 })

@@ -48,6 +48,7 @@ function answer(path: string): unknown {
   if (path.startsWith('/api/progress')) return progress
   if (path.startsWith('/api/tune-types')) return tuneTypes
   if (path.startsWith('/api/session-plans')) return [{ id: 1, name: 'Plan A', rotationOrder: 1, blocks: [] }]
+  if (path === '/api/fixed-sets' || path === '/api/tunes') return []
   throw new Error(`Unexpected call to ${path}`)
 }
 
