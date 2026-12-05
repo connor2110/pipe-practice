@@ -97,7 +97,8 @@ class TunesDatabaseTest {
                 .isStrictlyEqualTo("""
                         {"usualMinutes": 30, "targetDate": null, "targetName": null,
                          "usualLengths": {"MARCH_2_4": 110, "MARCH_3_4": 70, "MARCH_6_8": 95, "MARCH_9_8": 70,
-                                          "STRATHSPEY": 65, "REEL": 50, "HORNPIPE": 95, "JIG": 65, "SLOW_AIR": 105}}
+                                          "STRATHSPEY": 65, "REEL": 50, "HORNPIPE": 95, "JIG": 65, "SLOW_AIR": 105},
+                         "piobaireachdLengths": {"SHORT": 420, "MEDIUM": 720, "LONG": 1200}}
                         """);
 
         var replaced = mvc.put().uri("/settings").contentType(MediaType.APPLICATION_JSON)
@@ -111,7 +112,8 @@ class TunesDatabaseTest {
                 .isStrictlyEqualTo("""
                         {"usualMinutes": 45, "targetDate": "2027-03-14", "targetName": "Winter competition",
                          "usualLengths": {"MARCH_2_4": 110, "MARCH_3_4": 70, "MARCH_6_8": 95, "MARCH_9_8": 70,
-                                          "STRATHSPEY": 65, "REEL": 50, "HORNPIPE": 95, "JIG": 65, "SLOW_AIR": 105}}
+                                          "STRATHSPEY": 65, "REEL": 50, "HORNPIPE": 95, "JIG": 65, "SLOW_AIR": 105},
+                         "piobaireachdLengths": {"SHORT": 420, "MEDIUM": 720, "LONG": 1200}}
                         """);
         assertThat(mvc.put().uri("/settings").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"usualMinutes\": 0}").exchange()).hasStatus(HttpStatus.BAD_REQUEST);
@@ -119,6 +121,13 @@ class TunesDatabaseTest {
         assertThat(mvc.put().uri("/settings").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"usualMinutes\": 30, \"usualLengths\": {\"REEL\": 3601}}").exchange())
                 .hasStatus(HttpStatus.BAD_REQUEST);
+        // A name's length is counted without the spaces round it.
+        assertThat(mvc.put().uri("/settings").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"usualMinutes\": 30, \"targetDate\": \"2027-03-14\", \"targetName\": \"  " + "a".repeat(100) + "  \"}")
+                .exchange()).hasStatusOk();
+        assertThat(mvc.put().uri("/settings").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"usualMinutes\": 30, \"targetDate\": \"2027-03-14\", \"targetName\": \"" + "a".repeat(101) + "\"}")
+                .exchange()).hasStatus(HttpStatus.BAD_REQUEST);
         // A date needs its name.
         assertThat(mvc.put().uri("/settings").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"usualMinutes\": 30, \"targetDate\": \"2027-03-14\"}").exchange())
@@ -144,6 +153,26 @@ class TunesDatabaseTest {
                 .extractingPath("$[5].defaultLengthSeconds").isEqualTo(60);
         assertThat(mvc.put().uri("/settings").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"usualMinutes\": 30, \"usualLengths\": {\"PIOBAIREACHD\": 600}}").exchange())
+                .hasStatus(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void aNewPiobaireachdStartsWithThePipersOwnLengthForItsSize() {
+        assertThat(mvc.get().uri("/settings").exchange()).bodyJson()
+                .extractingPath("$.piobaireachdLengths.MEDIUM").isEqualTo(720);
+        assertThat(mvc.put().uri("/settings").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"usualMinutes\": 30, \"piobaireachdLengths\": {\"MEDIUM\": 900}}").exchange()).hasStatusOk();
+
+        long tune = id(mvc.post().uri("/tunes").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\": \"Piobaireachd A\", \"type\": \"PIOBAIREACHD\", \"piobaireachdLength\": \"MEDIUM\"}")
+                .exchange());
+
+        assertThat(mvc.get().uri("/tunes/" + tune).exchange()).bodyJson().extractingPath("$.lengthSeconds").isEqualTo(900);
+        assertThat(mvc.get().uri("/tune-types").exchange()).bodyJson()
+                .extractingPath("$[9].lengthChoices[1].lengthSeconds").isEqualTo(900);
+        // Short, medium and long stay in that order.
+        assertThat(mvc.put().uri("/settings").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"usualMinutes\": 30, \"piobaireachdLengths\": {\"SHORT\": 1000}}").exchange())
                 .hasStatus(HttpStatus.BAD_REQUEST);
     }
 

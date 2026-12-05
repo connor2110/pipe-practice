@@ -34,7 +34,7 @@ public class TuneService {
     @Transactional
     public TuneResponse add(TuneRequest request) {
         TuneEntity tune = new TuneEntity(request.name().strip(), request.type(),
-                request.resolvedLengthSeconds(usualLengths::of),
+                request.resolvedLengthSeconds(usualLengths::of, usualLengths::ofSize),
                 request.resolvedNotes(), request.resolvedInRotation());
         return TuneResponse.of(tunes.save(tune));
     }
@@ -42,7 +42,7 @@ public class TuneService {
     @Transactional
     public TuneResponse change(long id, TuneRequest request) {
         TuneEntity tune = find(id);
-        tune.update(request.name().strip(), request.type(), request.resolvedLengthSeconds(usualLengths::of),
+        tune.update(request.name().strip(), request.type(), request.resolvedLengthSeconds(usualLengths::of, usualLengths::ofSize),
                 request.resolvedNotes(), request.resolvedInRotation());
         return TuneResponse.of(tune);
     }

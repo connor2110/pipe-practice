@@ -22,7 +22,7 @@ class TuneTypeController {
     /**
      * @param defaultLengthSeconds the type's usual length (the piper's own, or the default); empty
      *     for a piobaireachd, which has {@code lengthChoices} instead
-     * @param lengthChoices a piobaireachd's short, medium and long
+     * @param lengthChoices a piobaireachd's short, medium and long (the piper's own, or the defaults)
      */
     record TuneTypeResponse(TuneType type, String name, Integer defaultLengthSeconds, List<LengthChoice> lengthChoices) {
     }
@@ -33,15 +33,14 @@ class TuneTypeController {
     @GetMapping("/tune-types")
     List<TuneTypeResponse> list() {
         Map<TuneType, Integer> usual = usualLengths.all();
-        return Arrays.stream(TuneType.values()).map(type -> describe(type, usual.get(type))).toList();
+        List<LengthChoice> sizes = usualLengths.piobaireachd().entrySet().stream()
+                .map(size -> new LengthChoice(size.getKey(), size.getValue()))
+                .toList();
+        return Arrays.stream(TuneType.values()).map(type -> describe(type, usual.get(type), sizes)).toList();
     }
 
-    private static TuneTypeResponse describe(TuneType type, Integer usualLength) {
-        List<LengthChoice> choices = type == TuneType.PIOBAIREACHD
-                ? Arrays.stream(PiobaireachdLength.values())
-                        .map(size -> new LengthChoice(size, (int) size.length().toSeconds()))
-                        .toList()
-                : List.of();
+    private static TuneTypeResponse describe(TuneType type, Integer usualLength, List<LengthChoice> sizes) {
+        List<LengthChoice> choices = type == TuneType.PIOBAIREACHD ? sizes : List.of();
         return new TuneTypeResponse(type, type.displayName(), usualLength, choices);
     }
 }

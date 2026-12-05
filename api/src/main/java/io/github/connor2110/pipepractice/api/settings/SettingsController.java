@@ -3,8 +3,8 @@ package io.github.connor2110.pipepractice.api.settings;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import io.github.connor2110.pipepractice.engine.model.PiobaireachdLength;
 import io.github.connor2110.pipepractice.engine.model.TuneType;
-import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 import java.util.Map;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,14 +22,20 @@ class SettingsController {
     /**
      * @param usualMinutes the usual session length, which tonight's length defaults to
      * @param targetDate optional: everything gets a play in the 14 days up to it
-     * @param targetName the date's name ("Winter competition"): given with a date, and only then
+     * @param targetName the date's name ("Winter competition"), at most 100 characters once
+     *     stripped: given with a date, and only then
      * @param usualLengths each tune type's usual length in seconds, what a new tune starts with
      *     (every type but the piobaireachd, which is short, medium or long). Optional in a PUT:
      *     left out, the lengths stay as they are.
+     * @param piobaireachdLengths a short, medium and long piobaireachd's length in seconds, what a
+     *     new piobaireachd starts with. Optional in a PUT, like {@code usualLengths}.
      */
-    record SettingsBody(@Min(1) @Max(600) int usualMinutes, LocalDate targetDate, @Size(max = 100) String targetName,
-            Map<TuneType, Integer> usualLengths) {
+    record SettingsBody(@Min(1) @Max(600) int usualMinutes, LocalDate targetDate, String targetName,
+            Map<TuneType, Integer> usualLengths, Map<PiobaireachdLength, Integer> piobaireachdLengths) {
     }
+
+    /** The target_name column's size. */
+    private static final int MAX_NAME_LENGTH = 100;
 
     private final SettingsRepository settings;
     private final UsualLengths usualLengths;
@@ -50,15 +56,23 @@ class SettingsController {
     SettingsBody replace(@Valid @RequestBody SettingsBody body) {
         SettingsEntity row = only();
         String name = body.targetName() == null || body.targetName().isBlank() ? null : body.targetName().strip();
+        // Checked once stripped, so spaces round a name that fits don't count against it.
+        if (name != null && name.length() > MAX_NAME_LENGTH) {
+            throw new IllegalArgumentException("A date's name can be at most " + MAX_NAME_LENGTH + " characters");
+        }
         row.update(body.usualMinutes(), body.targetDate(), name);
         if (body.usualLengths() != null) {
             usualLengths.replace(body.usualLengths());
+        }
+        if (body.piobaireachdLengths() != null) {
+            usualLengths.replacePiobaireachd(body.piobaireachdLengths());
         }
         return body(row);
     }
 
     private SettingsBody body(SettingsEntity row) {
-        return new SettingsBody(row.getUsualMinutes(), row.getTargetDate(), row.getTargetName(), usualLengths.all());
+        return new SettingsBody(row.getUsualMinutes(), row.getTargetDate(), row.getTargetName(), usualLengths.all(),
+                usualLengths.piobaireachd());
     }
 
     /** The first migration inserts the only row. */
