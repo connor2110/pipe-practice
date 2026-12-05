@@ -101,6 +101,24 @@ export interface Format {
   builtIn: boolean
 }
 
+export interface PlayedTune {
+  tuneId: number
+  played: boolean
+}
+
+export interface PlayedItem {
+  fixedSetId: number | null
+  tunes: PlayedTune[]
+}
+
+export interface LoggedSession {
+  id: number
+  date: string
+  lengthMinutes: number | null
+  sessionPlanId: number | null
+  items: PlayedItem[]
+}
+
 /** A request the API refused, with its reason. */
 export class ApiError extends Error {
   readonly status: number
@@ -130,4 +148,10 @@ export const api = {
   tuneTypes: () => call<TuneTypeInfo[]>('/tune-types'),
   plans: () => call<SessionPlan[]>('/session-plans'),
   formats: () => call<Format[]>('/formats'),
+  sessionsOn: (date: string) => call<LoggedSession[]>(`/sessions?from=${date}&to=${date}`),
+  startSession: (session: Omit<LoggedSession, 'id'>) =>
+    call<LoggedSession>('/sessions', { method: 'POST', body: JSON.stringify(session) }),
+  markPlayed: (sessionId: number, item: number, tune: number, played: boolean) =>
+    call<LoggedSession>(`/sessions/${sessionId}/items/${item}/tunes/${tune}`,
+      { method: 'PATCH', body: JSON.stringify({ played }) }),
 }
