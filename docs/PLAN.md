@@ -489,6 +489,19 @@ Decided by Connor on 5 Dec 2026, going through the builder's questions:
   later, as its own space rather than more tunes in the same pool. Band sets are never
   mixed into the rotation, the plans or the balance counts, and the engine must never
   balance or pair across the two. Still one person only: no bands as users, no sharing.
+- **PostgreSQL 18 for release 1** (Connor, 5 Dec 2026). Moving to a new major version is a
+  PR of its own: the test database and Compose together, with a note on carrying existing
+  data across (pg_upgrade, or a dump and restore). Dependabot holds back the majors.
+
+**Follow-ups noted for later** (Connor, 5 Dec 2026):
+- **Release 2: an idempotency key on starting a session.** The app sends a key with
+  `POST /sessions`, and the server returns the existing session for a repeated key. Then a
+  reload in the moment between starting tonight's session and the server's reply can't log
+  a second one. It matters more once the app works offline and retries requests.
+- **The date report for the plan as planned.** The engine works out a date's extra items as
+  if the length suggestion were taken. When the piper declines a longer night, the tunes
+  only the declined items held aren't offered. The engine should report for the plan as
+  planned too, and the app use whichever the piper chose.
 
 ## 10. Open questions
 
