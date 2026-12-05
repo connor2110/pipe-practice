@@ -11,6 +11,7 @@ import { Swap } from './Swap'
 import { swapTune } from './swapTune'
 import { Tick } from './Tick'
 import { clearInProgress, readInProgress, saveInProgress } from './tonightInProgress'
+import { InstalledBlocks } from './Installed'
 import { useSessionLog, type Resume, type SessionLog } from './useSessionLog'
 
 const LENGTHS = [20, 30, 45, 60]
@@ -259,6 +260,8 @@ function TonightSession({ date, recommendation, items: planned, dropped, choices
         {gap !== null && <span className="secondary">Last played {gap} days ago</span>}
       </header>
       <h1 className="title">Tonight</h1>
+      {/* At the top of the overview, never mid-session (DESIGN.md, "Installed on a phone"). */}
+      {!log.started && <InstalledBlocks />}
       {gap !== null && !log.started && context.lastPlayed && (
         <section className="choice" aria-label="Welcome back">
           <p className="tune-name">Welcome back.</p>

@@ -10,7 +10,10 @@
 //
 // Only a good answer is kept: an error (a 404 mid-deploy, a proxy's 502) is passed on once, never
 // kept, so it can't stand in for the real file later.
-const CACHE = 'birl-app-v2'
+// Stamped with each build's own version (vite.config.ts), so every release's worker is new: the
+// browser installs it, it waits, and the app offers "A new version of Birl is ready".
+const VERSION = '__BIRL_BUILD__'
+const CACHE = `birl-app-${VERSION}`
 const SHELL = ['/', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png']
 // A kept file answers whatever headers the request carries: a module script asks with an Origin
 // header, and a server that answers "Vary: Origin" would otherwise never match the kept copy.
@@ -64,7 +67,7 @@ async function keepBuilt(cache, page) {
 // before this worker was in charge.
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then(async (cache) => {
-    await cache.addAll(SHELL)
+    await cache.addAll(SHELL.map((path) => new Request(path, { cache: 'reload' })))
     await keepBuilt(cache, await (await cache.match('/', MATCH)).text())
   }))
 })
@@ -75,6 +78,12 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(caches.keys()
     .then((names) => Promise.all(names.filter((name) => name !== CACHE).map((name) => caches.delete(name))))
     .then(() => self.clients.claim()))
+})
+
+// "Update now": the waiting worker takes charge; the app reloads once it has. Never by itself,
+// so a session being played is never interrupted.
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'SKIP_WAITING') self.skipWaiting()
 })
 
 self.addEventListener('fetch', (event) => {
