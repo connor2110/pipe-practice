@@ -153,6 +153,29 @@ class SessionsDatabaseTest {
     }
 
     @Test
+    void aSessionCanStillBeCorrectedAfterItsTuneAndSetAreDeleted() {
+        long set = id(post("/fixed-sets", "{\"name\": \"Practice Medley\", \"tuneIds\": [" + reel1 + ", " + strathspey1 + "]}"));
+        long session = id(post("/sessions", """
+                {"date": "2026-12-05", "items": [{"fixedSetId": %d, "tunes": [{"tuneId": %d, "played": true},
+                  {"tuneId": %d, "played": true}]}, {"tunes": [{"tuneId": %d, "played": false}]}]}
+                """.formatted(set, reel1, strathspey1, piobaireachd)));
+        assertThat(mvc.delete().uri("/fixed-sets/" + set).exchange()).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(mvc.delete().uri("/tunes/" + piobaireachd).exchange()).hasStatus(HttpStatus.NO_CONTENT);
+
+        // The end-of-night correction sends every item back, deleted tune and set included.
+        var corrected = mvc.put().uri("/sessions/" + session + "/items").contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        [{"fixedSetId": %d, "tunes": [{"tuneId": %d, "played": true}, {"tuneId": %d, "played": false}]},
+                         {"tunes": [{"tuneId": %d, "played": true}]}]
+                        """.formatted(set, reel1, strathspey1, piobaireachd)).exchange();
+        assertThat(corrected).hasStatusOk();
+        // A deleted tune can't be brought into another session.
+        assertThat(post("/sessions", """
+                {"date": "2026-12-06", "items": [{"tunes": [{"tuneId": %d, "played": true}]}]}
+                """.formatted(piobaireachd))).hasStatus(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
     void aDeletedSetLeavesTheRepertoireButItsNightsStillCount() {
         long set = id(post("/fixed-sets", "{\"name\": \"Practice Medley\", \"tuneIds\": [" + reel1 + "]}"));
         post("/sessions", """
