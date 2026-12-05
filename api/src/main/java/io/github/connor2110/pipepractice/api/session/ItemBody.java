@@ -40,10 +40,16 @@ public record ItemBody(@NotNull Kind kind, String format, TuneType type, Long fi
             case PracticeItem.Combination combination -> new ItemBody(Kind.FORMAT, combination.format().id(), null, null,
                     combination.format().name(), tunes, length);
             case PracticeItem.Group group -> new ItemBody(Kind.TYPE, null, group.type(), null,
-                    group.type().displayName(), tunes, length);
+                    groupName(group), tunes, length);
             case PracticeItem.FixedSetItem set -> new ItemBody(Kind.FIXED_SET, null, null,
                     Long.parseLong(set.fixedSet().id()), set.fixedSet().name(), tunes, length);
         };
+    }
+
+    /** In sentence case: "Piobaireachd" for one tune, "3/4 marches" for a set. */
+    static String groupName(PracticeItem.Group group) {
+        String name = group.tunes().size() == 1 ? group.type().displayName() : group.type().pluralName();
+        return Character.toUpperCase(name.charAt(0)) + name.substring(1);
     }
 
     /** The engine's item, its tunes and set looked up in the repertoire. */

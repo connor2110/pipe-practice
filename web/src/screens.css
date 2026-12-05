@@ -31,6 +31,11 @@
   padding: 12px 0;
 }
 
+/* The block's own hairline closes it; its last tune doesn't draw a second. */
+.running-order .hairline-list > li:last-child {
+  border-bottom: none;
+}
+
 .item-heading {
   display: flex;
   align-items: center;
