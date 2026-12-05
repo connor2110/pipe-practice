@@ -18,8 +18,9 @@ everything gets played at least once in the fortnight before it.
 scheduling rules, the data model and the release order. [`docs/DESIGN.md`](docs/DESIGN.md)
 is the design for release 1, signed off by Connor: follow it for anything visual.
 
-**Where things stand (4 Dec 2026):** release 0 (the engine and its command line) is built,
-not yet committed. The open questions left in PLAN.md §10 don't block it. When Connor
+**Where things stand (5 Dec 2026):** release 0 (the engine and its command line) is on
+`main`. Release 1 (the API and the web app) is in pull requests that merge in order; PLAN.md
+§9 records decisions that some of those PRs carry out. The open questions left in PLAN.md §10 don't block it. When Connor
 answers one, record it in §9 (Decided) and delete the question. Items marked PROVISIONAL
 in §9 are the planning agent's calls, not yet confirmed by Connor.
 
