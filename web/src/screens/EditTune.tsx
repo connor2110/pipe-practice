@@ -5,18 +5,13 @@ import { minutesAndSeconds, sinceLastPlayed } from '../format'
 import { useLoad } from '../useLoad'
 import { NameField } from './NameField'
 
-/** The parts a tune of each type usually has (PLAN.md §9); its usual length assumes them. */
-const USUAL_PARTS: Partial<Record<TuneType, number>> = {
-  MARCH_2_4: 4, MARCH_6_8: 4, STRATHSPEY: 4, REEL: 4, HORNPIPE: 4, JIG: 4,
-  MARCH_3_4: 2, MARCH_9_8: 2, SLOW_AIR: 2,
-}
-
 type Size = 'SHORT' | 'MEDIUM' | 'LONG'
 const SIZE_NAMES: Record<Size, string> = { SHORT: 'Short', MEDIUM: 'Medium', LONG: 'Long' }
 
 /**
  * Add or edit a tune: its name (with suggestions as it's typed), type, parts and so its length (or
- * a length set by hand), whether it's in rotation, and deleting it.
+ * a length set by hand), whether it's in rotation, and deleting it. The tune remembers its parts
+ * (Connor, 5 Dec 2026); one added before that has them worked out from its length.
  */
 export function EditTune({ tuneId, types, recent, date, onClose }: {
   tuneId: number | null
@@ -64,20 +59,22 @@ function TuneForm({ tune, types, recent, date, onClose }: {
   const [name, setName] = useState(tune?.name ?? '')
   const [type, setType] = useState<TuneType>(tune?.type ?? 'MARCH_2_4')
   const info = types.find((t) => t.type === type)
+  const usualParts = (t: TuneType) => types.find((i) => i.type === t)?.usualParts ?? null
   const perPart = (t: TuneType) => {
     const usual = types.find((i) => i.type === t)?.defaultLengthSeconds ?? null
-    const parts = USUAL_PARTS[t]
-    return usual !== null && parts !== undefined ? usual / parts : null
+    const parts = usualParts(t)
+    return usual !== null && parts !== null ? usual / parts : null
   }
   const [parts, setParts] = useState(() => {
+    if (tune?.parts) return tune.parts
     const part = tune ? perPart(tune.type) : null
-    return tune && part ? Math.max(1, Math.round(tune.lengthSeconds / part)) : (USUAL_PARTS[type] ?? 4)
+    return tune && part ? Math.max(1, Math.round(tune.lengthSeconds / part)) : (usualParts(type) ?? 4)
   })
   const [byHand, setByHand] = useState<number | null>(() => {
     if (!tune) return null
     const part = perPart(tune.type)
     const sizes = info?.lengthChoices ?? []
-    const fits = part ? Math.round(part * Math.round(tune.lengthSeconds / part)) === tune.lengthSeconds
+    const fits = part ? Math.round(part * parts) === tune.lengthSeconds
       : sizes.some((choice) => choice.lengthSeconds === tune.lengthSeconds)
     return fits ? null : tune.lengthSeconds
   })
@@ -94,7 +91,7 @@ function TuneForm({ tune, types, recent, date, onClose }: {
 
   function chooseType(next: TuneType) {
     setType(next)
-    setParts(USUAL_PARTS[next] ?? 4)
+    setParts(usualParts(next) ?? 4)
   }
 
   async function save() {
@@ -103,6 +100,9 @@ function TuneForm({ tune, types, recent, date, onClose }: {
       change.piobaireachdLength = size
     } else {
       change.lengthSeconds = length
+    }
+    if (!piobaireachd) {
+      change.parts = parts
     }
     try {
       await (tune ? api.changeTune(tune.id, change) : api.addTune(change))

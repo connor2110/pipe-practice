@@ -31,6 +31,9 @@ public class TuneEntity {
     @Column(name = "length_seconds", nullable = false)
     private int lengthSeconds;
 
+    /** Empty for a piobaireachd, and for a tune added before parts were stored. */
+    private Integer parts;
+
     @Column(nullable = false)
     private String notes;
 
@@ -41,14 +44,16 @@ public class TuneEntity {
     protected TuneEntity() {
     }
 
-    public TuneEntity(String name, TuneType type, int lengthSeconds, String notes, boolean inRotation) {
-        update(name, type, lengthSeconds, notes, inRotation);
+    public TuneEntity(String name, TuneType type, int lengthSeconds, Integer parts, String notes, boolean inRotation) {
+        update(name, type, lengthSeconds, parts, notes, inRotation);
     }
 
-    public final void update(String name, TuneType type, int lengthSeconds, String notes, boolean inRotation) {
+    public final void update(String name, TuneType type, int lengthSeconds, Integer parts, String notes,
+            boolean inRotation) {
         this.name = name;
         this.type = type;
         this.lengthSeconds = lengthSeconds;
+        this.parts = parts;
         this.notes = notes;
         this.inRotation = inRotation;
     }
@@ -72,6 +77,10 @@ public class TuneEntity {
 
     public int getLengthSeconds() {
         return lengthSeconds;
+    }
+
+    public Integer getParts() {
+        return parts;
     }
 
     public String getNotes() {

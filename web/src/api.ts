@@ -79,6 +79,8 @@ export interface TuneTypeInfo {
   /** The usual length a new tune starts with; null for a piobaireachd. */
   defaultLengthSeconds: number | null
   /** A piobaireachd's short, medium and long. */
+  /** The parts its usual length assumes; null for a piobaireachd. */
+  usualParts?: number | null
   lengthChoices?: { size: string; lengthSeconds: number }[]
 }
 
@@ -109,6 +111,8 @@ export interface Tune {
   name: string
   type: TuneType
   lengthSeconds: number
+  /** Null for a piobaireachd, and for a tune added before parts were stored. */
+  parts: number | null
   notes: string
   inRotation: boolean
 }
@@ -119,6 +123,7 @@ export interface TuneChange {
   type: TuneType
   lengthSeconds?: number
   piobaireachdLength?: 'SHORT' | 'MEDIUM' | 'LONG'
+  parts?: number
   notes?: string
   inRotation?: boolean
 }

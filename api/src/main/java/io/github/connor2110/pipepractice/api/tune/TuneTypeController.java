@@ -22,9 +22,11 @@ class TuneTypeController {
     /**
      * @param defaultLengthSeconds the type's usual length (the piper's own, or the default); empty
      *     for a piobaireachd, which has {@code lengthChoices} instead
+     * @param usualParts the parts its usual length assumes; empty for a piobaireachd
      * @param lengthChoices a piobaireachd's short, medium and long (the piper's own, or the defaults)
      */
-    record TuneTypeResponse(TuneType type, String name, Integer defaultLengthSeconds, List<LengthChoice> lengthChoices) {
+    record TuneTypeResponse(TuneType type, String name, Integer defaultLengthSeconds, Integer usualParts,
+            List<LengthChoice> lengthChoices) {
     }
 
     record LengthChoice(PiobaireachdLength size, int lengthSeconds) {
@@ -41,6 +43,7 @@ class TuneTypeController {
 
     private static TuneTypeResponse describe(TuneType type, Integer usualLength, List<LengthChoice> sizes) {
         List<LengthChoice> choices = type == TuneType.PIOBAIREACHD ? sizes : List.of();
-        return new TuneTypeResponse(type, type.displayName(), usualLength, choices);
+        Integer parts = type.usualParts().isPresent() ? type.usualParts().getAsInt() : null;
+        return new TuneTypeResponse(type, type.displayName(), usualLength, parts, choices);
     }
 }
