@@ -250,7 +250,7 @@ function TonightSession({ date, recommendation, items: planned, dropped, choices
   }
 
   return (
-    <main className="screen">
+    <main className="screen tonight">
       <header className="tonight-header">
         <span className="secondary">{longDate(date)}</span>
         {recommendation.streaks.current > 0 && (
@@ -312,15 +312,18 @@ function TonightSession({ date, recommendation, items: planned, dropped, choices
         ))}
       </ol>
 
-      <p className="secondary figures total">
-        {minutesAndSeconds(total)} of {minutesAndSeconds(recommendation.lengthSeconds)} planned
-      </p>
-      {log.error && <p role="alert">Couldn't save that: {log.error}</p>}
-      {items.length > 0 && upNext >= 0 && (
-        <button type="button" className={primaryTaken ? 'chip wide-chip' : 'primary-button'} onClick={startPlaying}>
-          Start playing
-        </button>
-      )}
+      {/* On a wide screen these, with the streak, make a column on the right (DESIGN.md). */}
+      <div className="tonight-actions">
+        <p className="secondary figures total">
+          {minutesAndSeconds(total)} of {minutesAndSeconds(recommendation.lengthSeconds)} planned
+        </p>
+        {log.error && <p role="alert">Couldn't save that: {log.error}</p>}
+        {items.length > 0 && upNext >= 0 && (
+          <button type="button" className={primaryTaken ? 'chip wide-chip' : 'primary-button'} onClick={startPlaying}>
+            Start playing
+          </button>
+        )}
+      </div>
     </main>
   )
 }
