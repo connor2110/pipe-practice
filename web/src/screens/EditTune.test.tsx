@@ -63,7 +63,7 @@ test('typing a name suggests well-known tunes, and picking one fills in the name
   await userEvent.click(await screen.findByRole('option', { name: /The Glen Example/ }))
 
   expect(screen.getByRole('combobox', { name: 'Name' })).toHaveValue('The Glen Example')
-  expect(screen.getByRole('button', { name: 'reel' })).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByRole('button', { name: 'Reel' })).toHaveAttribute('aria-pressed', 'true')
   expect(sent.some((call) => call.path === '/api/tune-names?search=glen&limit=8')).toBe(true)
 
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -149,7 +149,7 @@ test('a piobaireachd is short, medium or long', async () => {
   render(<EditTune tuneId={null} types={types} date="2026-12-05" onClose={vi.fn()} />)
 
   await userEvent.type(screen.getByRole('combobox', { name: 'Name' }), 'Piobaireachd A')
-  await userEvent.click(screen.getByRole('button', { name: 'piobaireachd' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Piobaireachd' }))
   await userEvent.click(screen.getByRole('button', { name: 'Long, 20:00' }))
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 

@@ -118,7 +118,7 @@ test('"Add item" asks the engine to fill one in, counting what\'s already tonigh
   render(<App date="2026-12-05" />)
   await userEvent.click(await screen.findByRole('button', { name: 'Add item' }))
   await userEvent.click(await screen.findByRole('button', { name: 'Tunes of one type' }))
-  await userEvent.click(screen.getByRole('button', { name: 'reel' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Reel' }))
   await userEvent.click(screen.getByRole('button', { name: 'Add' }))
 
   expect(await screen.findByText('Reel C')).toBeInTheDocument()
@@ -185,7 +185,7 @@ test('an item added before starting stays when a suggestion is answered after it
   render(<App date="2026-12-05" />)
   await userEvent.click(await screen.findByRole('button', { name: 'Add item' }))
   await userEvent.click(await screen.findByRole('button', { name: 'Tunes of one type' }))
-  await userEvent.click(screen.getByRole('button', { name: 'reel' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Reel' }))
   await userEvent.click(screen.getByRole('button', { name: 'Add' }))
   await screen.findByText('Reel C')
 

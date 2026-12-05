@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Minus, Plus } from 'lucide-react'
 import { api, ApiError, type FillKind, type Item, type TuneType } from '../api'
+import { typeChip } from '../format'
 import { useLoad } from '../useLoad'
 
 /**
@@ -57,7 +58,7 @@ export function AddItem({ date, items, onAdd, onCancel }: {
         <>
           <div className="chips" role="group" aria-label="Tune type">
             {types.map((t) => (
-              <button key={t.type} type="button" className="chip" aria-pressed={type === t.type} onClick={() => setType(t.type)}>{t.name}</button>
+              <button key={t.type} type="button" className="chip" aria-pressed={type === t.type} onClick={() => setType(t.type)}>{typeChip(t)}</button>
             ))}
           </div>
           <div className="stepper-row">

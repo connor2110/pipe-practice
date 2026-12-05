@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import { api, ApiError, type FixedSet, type TuneProgress, type TuneTypeInfo } from '../api'
-import { minutesAndSeconds, sinceLastPlayed } from '../format'
+import { minutesAndSeconds, sinceLastPlayed, typeHeading } from '../format'
 
 /**
  * Add or edit a fixed set (DESIGN.md "Edit a fixed set"): its name, its tunes in playing order
@@ -140,8 +140,8 @@ function ChooseTune({ tunes, types, date, onChoose }: {
       {types.map((type) => {
         const ofType = tunes.filter((tune) => tune.type === type.type).sort((a, b) => a.plays - b.plays)
         return ofType.length === 0 ? null : (
-          <section key={type.type} aria-label={type.name}>
-            <h2 className="block-label group-heading">{type.name}</h2>
+          <section key={type.type} aria-label={typeHeading(type)}>
+            <h2 className="block-label group-heading">{typeHeading(type)}</h2>
             <ul className="hairline-list">
               {ofType.map((tune) => (
                 <li key={tune.id}>
