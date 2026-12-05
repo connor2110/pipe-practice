@@ -49,17 +49,31 @@ jobs:
   # The images build, and the whole stack starts and answers: the app, and the API through it.
   image:
     runs-on: ubuntu-latest
+    env:
+      DB_PASSWORD: ci-only-throwaway
     steps:
       - uses: actions/checkout@v7
 
       - name: Build the image and start the stack
-        env:
-          DB_PASSWORD: ci-only-throwaway
         run: |
           docker compose up -d --build --wait
           curl --fail --retry 20 --retry-delay 3 --retry-all-errors http://localhost:8080/tune-types
           curl --fail --silent http://localhost:3000/ | grep -q '<title>Birl</title>'
           curl --fail --silent http://localhost:3000/api/tune-types | grep -q PIOBAIREACHD
+
+      # A new piper's first night through the real stack, on a phone-sized browser.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: End-to-end tests
+        working-directory: web
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npx playwright test
 
       - name: Show the API's log if it failed
         if: failure()
