@@ -275,10 +275,9 @@ Same layouts, with the tokens swapped. Four screens are drawn as examples.
   the app name under it in Fraunces.
 - **Name.** Decided by Connor (4 Dec 2026): the app is called **Birl**. It is a piping
   movement, and in Scots it means to spin round, which is what the app does with a
-  piper's tunes. The intended domain is `birlpractice.com`; Connor will register it
-  himself, and it was unregistered when checked on 4 Dec 2026. "Pipe practice" stays
-  as the repo and folder name unless Connor says otherwise. Not yet checked: whether
-  another product or trademark already uses the name.
+  piper's tunes. The domain is `birlpractice.com`, registered by Connor on 5 Dec 2026.
+  "Pipe practice" stays as the repo and folder name unless Connor says otherwise. Connor
+  is content with the name as it stands (5 Dec 2026).
 
 ## Smaller screens and the wide layout
 
