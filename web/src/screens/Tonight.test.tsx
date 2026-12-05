@@ -313,3 +313,23 @@ test('Tonight waits to know what was played tonight before offering a session to
   expect(await screen.findByRole('heading', { name: 'Done for tonight' })).toBeInTheDocument()
   expect(writes()).toEqual([])
 })
+
+test('in the correction sheet, focus stays on the tick just pressed; "None of it" and "All three" work', async () => {
+  render(<App date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Start playing' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Played' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Skip' }))
+
+  await userEvent.click(screen.getByRole('button', { name: 'MSR: played. Tap to change' }))
+  const sheet = screen.getByRole('dialog', { name: 'MSR' })
+  const reel = within(sheet).getByRole('button', { name: 'Reel A: played' })
+  reel.focus()
+  await userEvent.keyboard(' ')
+  await waitFor(() => expect(writes()).toContain('PATCH /api/sessions/42/items/0/tunes/2 {"played":false}'))
+  expect(within(sheet).getByRole('button', { name: 'Reel A: not played' })).toHaveFocus()
+
+  await userEvent.click(within(sheet).getByRole('button', { name: 'None of it' }))
+  expect(within(sheet).getByRole('status')).toHaveTextContent('Logged as not played.')
+  await userEvent.click(within(sheet).getByRole('button', { name: 'All three' }))
+  expect(within(sheet).getByRole('status')).toHaveTextContent('Logged as played.')
+})
