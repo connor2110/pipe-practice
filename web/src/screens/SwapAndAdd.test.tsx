@@ -1,0 +1,95 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { vi } from 'vitest'
+import { App } from '../App'
+import type { Item, Progress, Recommendation, Tune } from '../api'
+import { swapTune } from './swapTune'
+
+// Made-up session: an MSR and two single reels, from a repertoire of three reels.
+const t = (id: number, name: string, type: Item['tunes'][number]['type'], lengthSeconds: number) => ({ id, name, type, lengthSeconds })
+const msr: Item = {
+  kind: 'FORMAT', format: 'msr', type: null, fixedSetId: null, name: 'MSR', lengthSeconds: 225,
+  tunes: [t(1, '2/4 March A', 'MARCH_2_4', 110), t(2, 'Strathspey A', 'STRATHSPEY', 65), t(3, 'Reel A', 'REEL', 50)],
+}
+const reel = (tune: Item['tunes'][number]): Item =>
+  ({ kind: 'TYPE', format: null, type: 'REEL', fixedSetId: null, name: 'Reel', lengthSeconds: tune.lengthSeconds, tunes: [tune] })
+const recommendation: Recommendation = {
+  plan: { id: 1, name: 'Plan A' }, lengthSeconds: 1800, totalSeconds: 330,
+  items: [msr, reel(t(4, 'Reel B', 'REEL', 55))],
+  notices: [], suggestion: null, longerThanSession: [], dateReport: null, streaks: { current: 0, longest: 0 },
+}
+const tunes: Tune[] = [
+  { id: 3, name: 'Reel A', type: 'REEL', lengthSeconds: 50, notes: '', inRotation: true },
+  { id: 4, name: 'Reel B', type: 'REEL', lengthSeconds: 55, notes: '', inRotation: true },
+  { id: 5, name: 'Reel C', type: 'REEL', lengthSeconds: 60, notes: '', inRotation: true },
+  { id: 6, name: 'Reel D', type: 'REEL', lengthSeconds: 45, notes: '', inRotation: false },
+]
+const progress: Progress = {
+  streaks: { current: 0, longest: 0 }, nextPlan: null, fixedSets: [],
+  tunes: tunes.map((tune) => ({ id: tune.id, name: tune.name, type: tune.type, inRotation: tune.inRotation,
+    plays: tune.id === 5 ? 0 : 2, lastPlayed: null, behind: false })),
+}
+
+let writes: { method: string; path: string; body: unknown }[]
+
+beforeEach(() => {
+  writes = []
+  vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
+    const method = init?.method ?? 'GET'
+    if (path === '/api/sessions/recommend') return Response.json(recommendation)
+    if (path === '/api/sessions/recommend/fill') return Response.json({ item: reel(t(5, 'Reel C', 'REEL', 60)) })
+    if (method !== 'GET') {
+      writes.push({ method, path, body: JSON.parse(String(init?.body)) })
+      return Response.json({ id: 42 }, { status: method === 'POST' ? 201 : 200 })
+    }
+    if (path.startsWith('/api/progress')) return Response.json(progress)
+    if (path === '/api/tunes') return Response.json(tunes)
+    if (path === '/api/formats') return Response.json([{ id: 'msr', name: 'MSR', slots: [], builtIn: true }])
+    if (path === '/api/tune-types') return Response.json([{ type: 'REEL', name: 'reel', defaultLengthSeconds: 50 }])
+    return Response.json([])
+  }))
+})
+
+test('picking a tune already in tonight\'s session trades the two places', () => {
+  const played = [[true, false, false], [false]]
+  const swapped = swapTune(recommendation.items, played, 0, 2, t(4, 'Reel B', 'REEL', 55))
+
+  expect(swapped.items[0]?.tunes.map((tune) => tune.name)).toEqual(['2/4 March A', 'Strathspey A', 'Reel B'])
+  expect(swapped.items[1]?.tunes.map((tune) => tune.name)).toEqual(['Reel A'])
+  expect(swapped.items[0]?.lengthSeconds).toBe(230)
+  expect(swapped.played).toEqual(played)
+})
+
+test('swapping a tune while playing: other tunes of the type, fewest plays first; the log gets it', async () => {
+  render(<App date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Start playing' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Swap a tune' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Reel A' }))
+
+  const choices = (await screen.findAllByRole('button')).filter((b) => b.className.includes('row-button'))
+  expect(choices.map((b) => b.textContent)).toEqual([
+    'Reel C0, not played yet',
+    "Reel BIn tonight's session: they'll trade places2, not played yet",
+    'Reel DPaused',
+  ])
+  expect(screen.getByRole('button', { name: /Reel D/ })).toBeDisabled()
+  await userEvent.click(screen.getByRole('button', { name: /Reel C/ }))
+
+  const now = screen.getByRole('region', { name: 'Now playing' })
+  expect(within(now).getByText('Reel C')).toBeInTheDocument()
+  await waitFor(() => expect(writes.map((w) => `${w.method} ${w.path}`)).toEqual(['POST /api/sessions', 'PUT /api/sessions/42/items']))
+  expect((writes[1]?.body as { tunes: { tuneId: number }[] }[])[0]?.tunes.map((tune) => tune.tuneId)).toEqual([1, 2, 5])
+})
+
+test('"Add item" asks the engine to fill one in, counting what\'s already tonight', async () => {
+  render(<App date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Add item' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Tunes of one type' }))
+  await userEvent.click(screen.getByRole('button', { name: 'reel' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+
+  expect(await screen.findByText('Reel C')).toBeInTheDocument()
+  expect(screen.getByText('5:40 of 30:00 planned')).toBeInTheDocument()
+  // Nothing is logged until the session starts.
+  expect(writes).toEqual([])
+})
