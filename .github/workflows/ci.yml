@@ -61,6 +61,20 @@ jobs:
           curl --fail --silent http://localhost:3000/ | grep -q '<title>Birl</title>'
           curl --fail --silent http://localhost:3000/api/tune-types | grep -q PIOBAIREACHD
 
+      # A new piper's first night through the real stack, on a phone-sized browser.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: End-to-end tests
+        working-directory: web
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npx playwright test
+
       - name: Show the API's log if it failed
         if: failure()
         run: docker compose logs api web
