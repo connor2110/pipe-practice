@@ -69,7 +69,7 @@ public class PlanBlock {
 
     /**
      * The engine's block. Formats and fixed sets are referred to by id as text, as the engine knows
-     * them. A TYPE block is saved as one item of {@code size} tunes (V13 and the controller make it
+     * them. A TYPE block is saved as one item of {@code size} tunes (V15 and the controller make it
      * so), played as one and dropped or kept whole on a short night.
      */
     public Block toEngine() {

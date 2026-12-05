@@ -569,7 +569,7 @@ Decided by Connor on 5 Dec 2026, going through the builder's questions:
   It is one item everywhere: played one after another, dropped or kept whole on a short night,
   and a rest comes after it, never between its tunes. A TYPE block is stored as one item of
   `size` tunes with a count of 1: the API takes "2 sets of 3" as one block of 6 (at most 20),
-  migration V13 changed blocks saved before as several sets, and the CLI reads its files the
+  migration V15 changed blocks saved before as several sets, and the CLI reads its files the
   same way, so a plan gives the same night in both.
 
 **Follow-ups noted on 5 Dec 2026, both done in release 2:**
