@@ -30,13 +30,23 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    # Healthy once /health answers 200 (the API is up and reaches the database). The image has no
+    # curl, so bash's /dev/tcp asks.
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health HTTP/1.0\r\n\r\n' >&3 && head -n 1 <&3 | grep -q ' 200 '"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 20s
 
   web:
     build: ./web
     ports:
       - "127.0.0.1:3000:80"
+    # Starts once the API is ready, so the first page doesn't meet a 502.
     depends_on:
-      - api
+      api:
+        condition: service_healthy
 
 volumes:
   db-data:

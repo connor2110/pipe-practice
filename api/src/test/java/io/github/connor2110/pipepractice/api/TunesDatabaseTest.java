@@ -229,4 +229,9 @@ class TunesDatabaseTest {
                 .content("{\"name\": \"Reel B\", \"type\": \"REEL\"}").exchange()).bodyJson()
                 .extractingPath("$.focus").isEqualTo(false);
     }
+
+    @Test
+    void healthAnswersOnceTheDatabaseDoes() {
+        assertThat(mvc.get().uri("/health").exchange()).hasStatusOk().bodyText().isEqualTo("ok");
+    }
 }
