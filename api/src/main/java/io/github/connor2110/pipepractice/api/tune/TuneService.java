@@ -4,6 +4,7 @@ import io.github.connor2110.pipepractice.api.ConflictException;
 import io.github.connor2110.pipepractice.api.NotFoundException;
 import io.github.connor2110.pipepractice.api.fixedset.FixedSetEntity;
 import io.github.connor2110.pipepractice.api.fixedset.FixedSetRepository;
+import io.github.connor2110.pipepractice.api.name.UnlistedTuneNames;
 import io.github.connor2110.pipepractice.api.session.PracticeSessionRepository;
 import io.github.connor2110.pipepractice.api.settings.UsualLengths;
 import java.util.List;
@@ -17,13 +18,15 @@ public class TuneService {
     private final FixedSetRepository fixedSets;
     private final UsualLengths usualLengths;
     private final PracticeSessionRepository sessions;
+    private final UnlistedTuneNames unlisted;
 
     TuneService(TuneRepository tunes, FixedSetRepository fixedSets, UsualLengths usualLengths,
-            PracticeSessionRepository sessions) {
+            PracticeSessionRepository sessions, UnlistedTuneNames unlisted) {
         this.tunes = tunes;
         this.fixedSets = fixedSets;
         this.usualLengths = usualLengths;
         this.sessions = sessions;
+        this.unlisted = unlisted;
     }
 
     @Transactional(readOnly = true)
@@ -41,12 +44,17 @@ public class TuneService {
         TuneEntity tune = new TuneEntity(request.name().strip(), request.type(),
                 request.resolvedLengthSeconds(usualLengths::of, usualLengths::ofSize), request.resolvedParts(),
                 request.resolvedNotes(), request.resolvedInRotation());
+        unlisted.noteAdded(tune.getName(), tune.getType());
         return TuneResponse.of(tunes.save(tune));
     }
 
     @Transactional
     public TuneResponse change(long id, TuneRequest request) {
         TuneEntity tune = find(id);
+        // A new name or type counts as adding it; a change of length, notes or rotation doesn't.
+        if (!tune.getName().equals(request.name().strip()) || tune.getType() != request.type()) {
+            unlisted.noteAdded(request.name(), request.type());
+        }
         tune.update(request.name().strip(), request.type(),
                 request.resolvedLengthSeconds(usualLengths::of, usualLengths::ofSize), request.resolvedParts(),
                 request.resolvedNotes(), request.resolvedInRotation());
