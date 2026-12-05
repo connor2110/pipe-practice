@@ -57,9 +57,11 @@ export interface SessionLog {
  * the error stays until nothing is waiting. Writes run one at a time, in order. If starting the
  * session fails, the next write tries that again too.
  *
- * A change of items rewrites the session's items in the log, with what's played in each, so it
- * carries every tick made before it: the ticks waiting then are dropped, since they name places
- * in the old items. Until it reaches the log it waits too (`itemsUnsent`), and goes first.
+ * Ticks name places in tonight's items, so none waits across a change of them. A change of items
+ * (a swap, an added item) rewrites the session's items in the log with what's played in each, so
+ * it carries every tick made before it, and the ticks waiting then are dropped at once. Until it
+ * reaches the log it waits too (`itemsUnsent`), and goes first. Starting the session sends what's
+ * played already, so a start after a change carries the ticks made before that change.
  */
 export function useSessionLog(date: string, planId: number, lengthSeconds: number, initial: Item[],
   resume?: Resume): SessionLog {
@@ -92,6 +94,22 @@ export function useSessionLog(date: string, planId: number, lengthSeconds: numbe
     }))
   }
 
+  /**
+   * After a write that carried the items (and ticks) of `now`: the change of items no longer
+   * waits, and with `ticksToo` neither do the ticks.
+   */
+  function carried(now: { items: Item[]; played: Played }, ticksToo: boolean) {
+    if (current.current.items !== now.items) return // Changed again meanwhile: that change still waits.
+    itemsChanged.current = false
+    setItemsWaiting(false)
+    if (ticksToo && current.current === now) {
+      // Nothing ticked meanwhile, so every tick waiting was carried. (A tick made meanwhile keeps
+      // the ones waiting: re-sending them is harmless, as the places haven't changed.)
+      unsent.current.clear()
+      setWaiting([])
+    }
+  }
+
   async function ensureStarted(): Promise<number> {
     if (sessionId.current === null) {
       const now = current.current
@@ -99,15 +117,12 @@ export function useSessionLog(date: string, planId: number, lengthSeconds: numbe
         date,
         lengthMinutes: Math.round(lengthSeconds / 60),
         sessionPlanId: planId,
-        items: asLogged(now.items, now.played.map((row) => row.map(() => false))),
+        items: asLogged(now.items, now.played),
       })
       sessionId.current = session.id
       setLoggedId(session.id)
-      // Started with the items as they are now: no change of them is left to send.
-      if (current.current.items === now.items) {
-        itemsChanged.current = false
-        setItemsWaiting(false)
-      }
+      // The ticks still go one by one after it; repeating what the start carried is harmless.
+      carried(now, false)
     }
     return sessionId.current
   }
@@ -119,13 +134,7 @@ export function useSessionLog(date: string, planId: number, lengthSeconds: numbe
     if (itemsChanged.current) {
       const now = current.current
       await api.replaceSessionItems(id, asLogged(now.items, now.played))
-      if (current.current === now) {
-        itemsChanged.current = false
-        setItemsWaiting(false)
-        // The items as written carry every tick made before them.
-        unsent.current.clear()
-        setWaiting([])
-      }
+      carried(now, true)
     }
     for (const [key, tick] of unsent.current) {
       await api.markPlayed(id, tick.item, tick.tune, tick.played)
@@ -178,6 +187,9 @@ export function useSessionLog(date: string, planId: number, lengthSeconds: numbe
       current.current = { items: nextItems, played: nextPlayed }
       setItems(nextItems)
       setPlayed(nextPlayed)
+      // The ticks waiting name places in the old items; the change carries what they said.
+      unsent.current.clear()
+      setWaiting([])
       if (wanted.current) {
         itemsChanged.current = true
         setItemsWaiting(true)

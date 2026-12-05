@@ -59,12 +59,16 @@ function Answers({ date, recommendation, onMinutes, onFocus, resume }: {
   // never undoes the other: the length answer picks the items, the date answer adds its extras.
   const [lengthTaken, setLengthTaken] = useState<boolean | null>(null)
   const [dateTaken, setDateTaken] = useState<boolean | null>(null)
+  // Items added before the session starts: kept here, beside the answers, so that answering a
+  // suggestion afterwards keeps them. (Once it starts, the session log keeps tonight's items.)
+  const [added, setAdded] = useState<Item[]>([])
   const suggestion = recommendation.suggestion
   const shorter = suggestion !== null && suggestion.totalSeconds < recommendation.totalSeconds
   const lengthAnswered = lengthTaken !== null
   const dateAnswered = dateTaken !== null
   const planned = lengthTaken && suggestion ? suggestion.items : recommendation.items
-  const items = dateTaken ? [...planned, ...extrasNotIn(planned, recommendation.dateReport?.offeredAdditions ?? [])] : planned
+  const base = [...planned, ...added]
+  const items = dateTaken ? [...base, ...extrasNotIn(base, recommendation.dateReport?.offeredAdditions ?? [])] : base
   const dropped = shorter && !lengthAnswered ? itemsNotIn(recommendation.items, suggestion.items) : new Set<number>()
   const lengthPending = suggestion !== null && !lengthAnswered
 
@@ -81,7 +85,7 @@ function Answers({ date, recommendation, onMinutes, onFocus, resume }: {
           onDecline={() => setLengthTaken(false)} />
       )}
       {!dateAnswered && recommendation.dateReport && (
-        <DateComing recommendation={recommendation} items={planned}
+        <DateComing recommendation={recommendation} items={base}
           onAdd={() => setDateTaken(true)}
           onDecline={() => setDateTaken(false)} />
       )}
@@ -92,13 +96,15 @@ function Answers({ date, recommendation, onMinutes, onFocus, resume }: {
   return (
     <TonightSession key={items.map((item) => item.tunes.map((tune) => tune.id).join('.')).join('|')}
       date={date} recommendation={recommendation} items={items} dropped={dropped} choices={choices}
-      primaryTaken={lengthPending} onMinutes={onMinutes} onFocus={onFocus} resume={resume} />
+      primaryTaken={lengthPending} onMinutes={onMinutes} onFocus={onFocus} resume={resume}
+      onAddBeforeStart={(item) => setAdded([...added, item])} />
   )
 }
 
 type Mode = 'overview' | 'playing' | 'swap' | 'done'
 
-function TonightSession({ date, recommendation, items: planned, dropped, choices, primaryTaken, onMinutes, onFocus, resume }: {
+function TonightSession({ date, recommendation, items: planned, dropped, choices, primaryTaken, onMinutes, onFocus, resume,
+  onAddBeforeStart }: {
   date: string
   recommendation: Recommendation
   items: Item[]
@@ -108,6 +114,8 @@ function TonightSession({ date, recommendation, items: planned, dropped, choices
   onMinutes: (minutes: number | undefined) => void
   onFocus: (focused: boolean) => void
   resume?: Resume
+  /** An item added before the session starts, for the answers to keep. */
+  onAddBeforeStart: (item: Item) => void
 }) {
   const log = useSessionLog(date, recommendation.plan.id, recommendation.lengthSeconds, planned, resume)
   // Tonight's items as they are now: the plan's, then any swap or added item.
@@ -184,7 +192,11 @@ function TonightSession({ date, recommendation, items: planned, dropped, choices
       </div>
       {adding && (
         <AddItem date={date} items={items} onCancel={() => setAdding(false)} onAdd={(item) => {
-          log.change([...items, item], [...log.played, item.tunes.map(() => false)])
+          if (log.started) {
+            log.change([...items, item], [...log.played, item.tunes.map(() => false)])
+          } else {
+            onAddBeforeStart(item)
+          }
           setAdding(false)
         }} />
       )}

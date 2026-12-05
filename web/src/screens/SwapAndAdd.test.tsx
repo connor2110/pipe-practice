@@ -33,13 +33,24 @@ const progress: Progress = {
 let writes: { method: string; path: string; body: unknown }[]
 /** How many of the next item changes fail, as the network might. */
 let failingReplaces: number
+/** How many of the next session starts fail. */
+let failingStarts: number
+/** What the engine recommends tonight. */
+let answer: Recommendation
 
 beforeEach(() => {
   writes = []
   failingReplaces = 0
+  failingStarts = 0
+  answer = recommendation
   vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET'
-    if (path === '/api/sessions/recommend') return Response.json(recommendation)
+    if (path === '/api/sessions/recommend') return Response.json(answer)
+    if (method === 'POST' && path === '/api/sessions' && failingStarts > 0) {
+      failingStarts--
+      writes.push({ method, path: `${path} (failed)`, body: JSON.parse(String(init?.body)) })
+      return Response.json({ detail: 'The server is busy' }, { status: 503 })
+    }
     if (path === '/api/sessions/recommend/fill') return Response.json({ item: reel(t(5, 'Reel C', 'REEL', 60)) })
     if (method === 'PUT' && path === '/api/sessions/42/items' && failingReplaces > 0) {
       failingReplaces--
@@ -136,4 +147,69 @@ test("a swap that didn't reach the log goes again with the next tick", async () 
   // their own as well.
   expect((writes[2]?.body as { tunes: { tuneId: number; played: boolean }[] }[])[0]?.tunes.map((tune) => tune.played))
     .toEqual([true, true, true])
+})
+
+test('a tick made before a failed start and then a swap: the log gets each tune as the screen has it', async () => {
+  failingStarts = 1
+  render(<App date="2026-12-05" />)
+  // Reel B, the second item, is ticked; the session's start fails.
+  await userEvent.click(await screen.findByRole('button', { name: 'Reel B: not played' }))
+  await waitFor(() => expect(writes.map((w) => w.path)).toEqual(['/api/sessions (failed)']))
+  // Then, playing the MSR, its Reel A is swapped for Reel B: they trade places, tick and all.
+  await userEvent.click(screen.getByRole('button', { name: 'Start playing' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Swap a tune' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Reel A' }))
+  await userEvent.click(await screen.findByRole('button', { name: /Reel B/ }))
+
+  // "Start playing" tried the start again, with Reel B ticked where it was, and sent its tick while
+  // that place still held Reel B; the swap then rewrote the items. Nothing was sent against the old
+  // places after the swap.
+  await waitFor(() => expect(writes.map((w) => `${w.method} ${w.path}`)).toEqual([
+    'POST /api/sessions (failed)',
+    'POST /api/sessions',
+    'PATCH /api/sessions/42/items/1/tunes/0',
+    'PUT /api/sessions/42/items',
+  ]))
+  const shown = (items: { tunes: { tuneId: number; played: boolean }[] }[]) =>
+    items.map((item) => item.tunes.map((tune) => `${tune.tuneId}:${tune.played}`))
+  expect(shown((writes[1]?.body as { items: { tunes: { tuneId: number; played: boolean }[] }[] }).items))
+    .toEqual([['1:false', '2:false', '3:false'], ['4:true']])
+  expect(shown(writes[3]?.body as { tunes: { tuneId: number; played: boolean }[] }[]))
+    .toEqual([['1:false', '2:false', '4:true'], ['3:false']])
+})
+
+test('an item added before starting stays when a suggestion is answered after it', async () => {
+  answer = { ...recommendation, lengthSeconds: 2400,
+    suggestion: { changes: [{ blockIndex: 1, from: 1, to: 2 }], totalSeconds: 385,
+      items: [...recommendation.items, reel(t(6, 'Reel D', 'REEL', 45))] } }
+  render(<App date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Add item' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Tunes of one type' }))
+  await userEvent.click(screen.getByRole('button', { name: 'reel' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+  await screen.findByText('Reel C')
+
+  await userEvent.click(screen.getByRole('button', { name: 'No thanks' }))
+
+  expect(screen.getByText('Reel C')).toBeInTheDocument()
+})
+
+test('a swap while the session still can’t start: the start carries the swapped tunes and ticks', async () => {
+  failingStarts = 2
+  render(<App date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Reel B: not played' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Start playing' }))
+  await waitFor(() => expect(writes.map((w) => w.path)).toEqual(['/api/sessions (failed)', '/api/sessions (failed)']))
+  await userEvent.click(screen.getByRole('button', { name: 'Swap a tune' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Reel A' }))
+  await userEvent.click(await screen.findByRole('button', { name: /Reel B/ }))
+
+  await waitFor(() => expect(writes.map((w) => `${w.method} ${w.path}`)).toEqual([
+    'POST /api/sessions (failed)',
+    'POST /api/sessions (failed)',
+    'POST /api/sessions',
+  ]))
+  const logged = (writes[2]?.body as { items: { tunes: { tuneId: number; played: boolean }[] }[] }).items
+  expect(logged.map((item) => item.tunes.map((tune) => `${tune.tuneId}:${tune.played}`)))
+    .toEqual([['1:false', '2:false', '4:true'], ['3:false']])
 })
