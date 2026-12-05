@@ -19,3 +19,13 @@ createRoot(root).render(
     <App />
   </StrictMode>,
 )
+
+// The service worker keeps the app itself, so an installed app opens without a connection.
+// Not in development, where it would serve stale files.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {
+      // Without it the app still works; it just needs a connection to open.
+    })
+  })
+}
