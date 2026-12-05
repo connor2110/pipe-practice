@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { api, type Item, type Recommendation } from '../api'
 import { longDate, minutesAndSeconds, nightsInARow } from '../format'
 import { useLoad } from '../useLoad'
+import { DateComing, itemsNotIn, LongerNight, ShorterNight } from './Choices'
 import { Done } from './Done'
 import { Playing } from './Playing'
 import { SLOT_NAMES } from './slots'
@@ -9,14 +10,19 @@ import { Tick } from './Tick'
 import { clearInProgress, readInProgress, saveInProgress } from './tonightInProgress'
 import { useSessionLog, type Resume, type SessionLog } from './useSessionLog'
 
+const LENGTHS = [20, 30, 45, 60]
+
 /**
  * Tonight: the recommended session as a running order, ticked off as it's played, then the
  * playing screen and the end of the session. `onFocus` hides the tabs while playing and at the end.
  */
 export function Tonight({ date, onFocus }: { date: string; onFocus: (focused: boolean) => void }) {
+  // Tonight's length: the usual one unless the piper picks another.
+  const [minutes, setMinutes] = useState<number | undefined>(undefined)
+  const key = `${date}/${minutes ?? 'usual'}`
   // A session already under way in this tab (before a reload) carries on, rather than a new one.
   const [resumed] = useState(() => readInProgress(date))
-  const tonight = useLoad(() => (resumed ? Promise.resolve(resumed.recommendation) : api.recommend(date)), date)
+  const tonight = useLoad(() => (resumed ? Promise.resolve(resumed.recommendation) : api.recommend(date, minutes)), key)
 
   if (tonight.state === 'loading') {
     return <main className="screen" aria-busy="true" />
@@ -29,28 +35,97 @@ export function Tonight({ date, onFocus }: { date: string; onFocus: (focused: bo
       </main>
     )
   }
-  return <TonightSession date={date} recommendation={tonight.value} onFocus={onFocus}
+  return <Answers key={key} date={date} recommendation={tonight.value} onMinutes={setMinutes} onFocus={onFocus}
     resume={resumed ? { sessionId: resumed.sessionId, played: resumed.played, unsent: resumed.unsent ?? [] } : undefined} />
+}
+
+/**
+ * The piper's answers to tonight's suggestions: fewer or more items for the length, extra items
+ * before a date. Nothing changes until they answer, and once the session is in the log the items
+ * are settled and the suggestions go.
+ */
+function Answers({ date, recommendation, onMinutes, onFocus, resume }: {
+  date: string
+  recommendation: Recommendation
+  onMinutes: (minutes: number | undefined) => void
+  onFocus: (focused: boolean) => void
+  resume?: Resume
+}) {
+  const [items, setItems] = useState<Item[]>(recommendation.items)
+  const [lengthAnswered, setLengthAnswered] = useState(false)
+  const [dateAnswered, setDateAnswered] = useState(false)
+  const suggestion = recommendation.suggestion
+  const shorter = suggestion !== null && suggestion.totalSeconds < recommendation.totalSeconds
+  const dropped = shorter && !lengthAnswered ? itemsNotIn(recommendation.items, suggestion.items) : new Set<number>()
+  const lengthPending = suggestion !== null && !lengthAnswered
+
+  const choices = (
+    <>
+      {lengthPending && shorter && (
+        <ShorterNight recommendation={recommendation} dropped={dropped}
+          onDrop={() => {
+            setItems(suggestion.items)
+            setLengthAnswered(true)
+          }}
+          onKeep={() => setLengthAnswered(true)} />
+      )}
+      {lengthPending && !shorter && (
+        <LongerNight recommendation={recommendation}
+          onAdd={() => {
+            setItems(suggestion.items)
+            setLengthAnswered(true)
+          }}
+          onDecline={() => setLengthAnswered(true)} />
+      )}
+      {!dateAnswered && recommendation.dateReport && (
+        <DateComing recommendation={recommendation}
+          onAdd={() => {
+            setItems([...items, ...(recommendation.dateReport?.offeredAdditions ?? [])])
+            setDateAnswered(true)
+          }}
+          onDecline={() => setDateAnswered(true)} />
+      )}
+    </>
+  )
+  // The session is keyed on its items: an answer that changes them starts it afresh (it can only
+  // come before anything is logged).
+  return (
+    <TonightSession key={items.map((item) => item.tunes.map((tune) => tune.id).join('.')).join('|')}
+      date={date} recommendation={recommendation} items={items} dropped={dropped} choices={choices}
+      primaryTaken={lengthPending} onMinutes={onMinutes} onFocus={onFocus} resume={resume} />
+  )
 }
 
 type Mode = 'overview' | 'playing' | 'done'
 
-function TonightSession({ date, recommendation, onFocus, resume }: {
+function TonightSession({ date, recommendation, items, dropped, choices, primaryTaken, onMinutes, onFocus, resume }: {
   date: string
   recommendation: Recommendation
+  items: Item[]
+  dropped: Set<number>
+  choices: ReactNode
+  primaryTaken: boolean
+  onMinutes: (minutes: number | undefined) => void
   onFocus: (focused: boolean) => void
   resume?: Resume
 }) {
-  const items = recommendation.items
   const log = useSessionLog(date, recommendation.plan.id, recommendation.lengthSeconds, items, resume)
-  // Once the session is in the log, this tab remembers it and what's ticked, for a reload.
+  // Once the session is in the log, this tab remembers it and what's ticked, for a reload. It keeps
+  // tonight's items as answered, and no suggestions: once the session is in the log they're settled.
   useEffect(() => {
     if (log.sessionId !== null) {
-      saveInProgress({ date, recommendation, sessionId: log.sessionId, played: log.played, unsent: log.unsent })
+      saveInProgress({
+        date,
+        recommendation: { ...recommendation, items, suggestion: null, dateReport: null },
+        sessionId: log.sessionId,
+        played: log.played,
+        unsent: log.unsent,
+      })
     }
-  }, [date, recommendation, log.sessionId, log.played, log.unsent])
+  }, [date, recommendation, items, log.sessionId, log.played, log.unsent])
   const [mode, setMode] = useState<Mode>('overview')
   const [current, setCurrent] = useState(0)
+  const [choosingLength, setChoosingLength] = useState(false)
 
   function show(next: Mode) {
     setMode(next)
@@ -69,6 +144,7 @@ function TonightSession({ date, recommendation, onFocus, resume }: {
   }
 
   const upNext = items.findIndex((_, i) => log.played[i]?.some((played) => !played))
+  const total = items.reduce((sum, item) => sum + item.lengthSeconds, 0)
   function startPlaying() {
     log.start()
     setCurrent(Math.max(0, upNext))
@@ -87,8 +163,22 @@ function TonightSession({ date, recommendation, onFocus, resume }: {
 
       <div className="chips">
         <span className="chip">{recommendation.plan.name}</span>
-        <span className="chip figures">{minutesAndSeconds(recommendation.lengthSeconds)}</span>
+        <button type="button" className="chip figures" aria-expanded={choosingLength} disabled={log.started}
+          onClick={() => setChoosingLength(!choosingLength)}>
+          {minutesAndSeconds(recommendation.lengthSeconds)}
+        </button>
       </div>
+      {choosingLength && !log.started && (
+        <div className="chips" role="group" aria-label="Tonight's length">
+          {LENGTHS.map((length) => (
+            <button key={length} type="button" className="chip" aria-pressed={length * 60 === recommendation.lengthSeconds}
+              onClick={() => onMinutes(length)}>{length} min</button>
+          ))}
+          <button type="button" className="chip" onClick={() => onMinutes(undefined)}>Usual</button>
+        </div>
+      )}
+
+      {!log.started && choices}
 
       {recommendation.notices.map((notice) => (
         <p key={notice} className="notice">{notice}</p>
@@ -96,27 +186,37 @@ function TonightSession({ date, recommendation, onFocus, resume }: {
 
       <ol className="running-order hairline-list">
         {items.map((item, index) => (
-          <ItemBlock key={index} item={item} index={index} log={log} upNext={index === upNext} />
+          <ItemBlock key={index} item={item} index={index} log={log} upNext={index === upNext && !dropped.has(index)}
+            dropped={dropped.has(index)} />
         ))}
       </ol>
 
       <p className="secondary figures total">
-        {minutesAndSeconds(recommendation.totalSeconds)} of {minutesAndSeconds(recommendation.lengthSeconds)} planned
+        {minutesAndSeconds(total)} of {minutesAndSeconds(recommendation.lengthSeconds)} planned
       </p>
       {log.error && <p role="alert">Couldn't save that: {log.error}</p>}
       {items.length > 0 && upNext >= 0 && (
-        <button type="button" className="primary-button" onClick={startPlaying}>Start playing</button>
+        <button type="button" className={primaryTaken ? 'chip wide-chip' : 'primary-button'} onClick={startPlaying}>
+          Start playing
+        </button>
       )}
     </main>
   )
 }
 
-function ItemBlock({ item, index, log, upNext }: { item: Item; index: number; log: SessionLog; upNext: boolean }) {
+function ItemBlock({ item, index, log, upNext, dropped }: {
+  item: Item
+  index: number
+  log: SessionLog
+  upNext: boolean
+  dropped: boolean
+}) {
   return (
-    <li className="item-block">
+    <li className={`item-block${dropped ? ' dropped' : ''}`}>
       <div className="item-heading">
         <span className="block-label">{item.name}</span>
         {upNext && <span className="tag tag-gold">Up next</span>}
+        {dropped && <span className="visually-hidden">(suggested for dropping)</span>}
         <span className="secondary figures item-time">{minutesAndSeconds(item.lengthSeconds)}</span>
       </div>
       <ul className="hairline-list">

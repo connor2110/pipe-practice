@@ -33,6 +33,8 @@ export interface SessionLog {
   saved: () => Promise<void>
   /** Why the log is behind the screen, while it is. */
   error: string | null
+  /** Whether tonight's session is in the log yet: once it is, tonight's items are settled. */
+  started: boolean
 }
 
 /**
@@ -49,6 +51,7 @@ export function useSessionLog(date: string, planId: number, lengthSeconds: numbe
   const [played, setPlayed] = useState<Played>(() => resume?.played ?? items.map((item) => item.tunes.map(() => false)))
   const [error, setError] = useState<string | null>(null)
   const [loggedId, setLoggedId] = useState<number | null>(resume?.sessionId ?? null)
+  const [started, setStarted] = useState(resume !== undefined)
   const sessionId = useRef<number | null>(resume?.sessionId ?? null)
   const queue = useRef<Promise<void>>(Promise.resolve())
   // Ticks the log doesn't have yet, by "item/tune", with the value to write. A Map keeps the order
@@ -110,12 +113,15 @@ export function useSessionLog(date: string, planId: number, lengthSeconds: numbe
     sessionId: loggedId,
     unsent: waiting,
     error,
+    started,
     start: () => {
+      setStarted(true)
       wanted.current = true
       flush()
     },
     mark: (item, tune, value) => {
       setPlayed((now) => now.map((row, i) => (i === item ? row.map((flag, t) => (t === tune ? value : flag)) : row)))
+      setStarted(true)
       wanted.current = true
       unsent.current.set(`${item}/${tune}`, { item, tune, played: value })
       setWaiting([...unsent.current.values()])
