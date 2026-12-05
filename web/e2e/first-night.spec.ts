@@ -35,7 +35,7 @@ test('first run, then tonight\'s session played through, then the streak', async
 
   // Playing: each item played in turn.
   for (let item = 0; item < 3; item++) {
-    await expect(page.getByText('Now playing')).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Now playing' })).toBeVisible()
     await page.getByRole('button', { name: 'Played', exact: true }).click()
   }
 
