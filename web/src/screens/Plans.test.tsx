@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 import type { FixedSet, Format, SessionPlan, TuneTypeInfo } from '../api'
@@ -85,6 +85,69 @@ test('a block can be moved with its grip', async () => {
   expect((saved[0]?.body as { blocks: { kind: string }[] }).blocks.map((block) => block.kind)).toEqual(['FORMAT', 'TYPE'])
 })
 
+/** Rows 60px tall, one under another, as a phone would lay them out. */
+function laidOut() {
+  return vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    const index = this.parentElement ? [...this.parentElement.children].indexOf(this) : 0
+    return { top: index * 60, height: 60, bottom: index * 60 + 60, left: 0, right: 300, width: 300, x: 0, y: index * 60 } as DOMRect
+  })
+}
+
+test('a block can be dragged by its grip to a new place', async () => {
+  const layout = laidOut()
+  render(<Plans date="2026-12-05" />)
+  const grip = await screen.findByRole('button', { name: 'Move 3/4 marches' })
+
+  fireEvent.pointerDown(grip, { button: 0, pointerId: 1, clientY: 30 })
+  fireEvent.pointerMove(grip, { pointerId: 1, clientY: 60 })
+  // While dragging, the row lifts; the one below moves aside once the row is past its middle.
+  const rows = within(screen.getByRole('region', { name: 'Plan A' })).getAllByRole('listitem')
+  expect(rows[0]).toHaveAttribute('data-dragging', 'true')
+  expect(rows[1]).not.toHaveStyle({ transform: 'translateY(-60px)' })
+  fireEvent.pointerMove(grip, { pointerId: 1, clientY: 100 })
+  expect(rows[1]).toHaveStyle({ transform: 'translateY(-60px)' })
+  fireEvent.pointerUp(grip, { pointerId: 1, clientY: 100 })
+  fireEvent.click(grip)
+
+  // A drag isn't a tap: the stepper stays, rather than the arrows.
+  expect(screen.getByRole('group', { name: 'How many: 3/4 marches' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Move 3/4 marches down' })).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(saved).toHaveLength(1))
+  expect((saved[0]?.body as { blocks: { kind: string }[] }).blocks.map((block) => block.kind)).toEqual(['FORMAT', 'TYPE'])
+  layout.mockRestore()
+})
+
+test('a small wobble on the grip is a tap, not a drag', async () => {
+  const layout = laidOut()
+  render(<Plans date="2026-12-05" />)
+  const grip = await screen.findByRole('button', { name: 'Move 3/4 marches' })
+
+  fireEvent.pointerDown(grip, { button: 0, pointerId: 1, clientY: 30 })
+  fireEvent.pointerMove(grip, { pointerId: 1, clientY: 33 })
+  fireEvent.pointerUp(grip, { pointerId: 1, clientY: 33 })
+  fireEvent.click(grip)
+
+  expect(screen.getByRole('button', { name: 'Move 3/4 marches down' })).toBeInTheDocument()
+  layout.mockRestore()
+})
+
+test("without a pointer, the grip's arrow keys move the block, and the move is read out", async () => {
+  render(<Plans date="2026-12-05" />)
+  const grip = await screen.findByRole('button', { name: 'Move 3/4 marches' })
+  grip.focus()
+
+  await userEvent.keyboard('{ArrowDown}')
+
+  expect(screen.getByText('3/4 marches: moved to 2 of 2')).toBeInTheDocument()
+  // The focus stays with the block that moved.
+  expect(screen.getByRole('button', { name: 'Move 3/4 marches' })).toHaveFocus()
+  await userEvent.keyboard('{ArrowDown}')
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(saved).toHaveLength(1))
+  expect((saved[0]?.body as { blocks: { kind: string }[] }).blocks.map((block) => block.kind)).toEqual(['FORMAT', 'TYPE'])
+})
+
 test('a block can be taken out', async () => {
   render(<Plans date="2026-12-05" />)
 
@@ -146,9 +209,37 @@ test('the rotation order can be changed', async () => {
 
   await userEvent.click(await screen.findByRole('button', { name: 'Change the order' }))
   await userEvent.click(screen.getByRole('button', { name: 'Move Plan B up' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Save the order' }))
 
+  // Each move is saved straight away.
   await waitFor(() => expect(saved).toEqual([{ method: 'PUT', path: '/api/session-plans/order', body: { planIds: [2, 1] } }]))
+  await userEvent.click(screen.getByRole('button', { name: 'Done' }))
+  expect(screen.queryByRole('region', { name: 'Rotation order' })).not.toBeInTheDocument()
+})
+
+test("a plan dragged in the rotation goes back if the order can't be saved", async () => {
+  const planB: SessionPlan = { ...planA, id: 2, name: 'Plan B', rotationOrder: 2 }
+  vi.mocked(fetch).mockImplementation(async (path, init) => {
+    if ((init?.method ?? 'GET') !== 'GET') return Response.json({ detail: 'The server is busy' }, { status: 503 })
+    if (path === '/api/session-plans') return Response.json([planA, planB])
+    if (String(path).startsWith('/api/progress')) return Response.json({ streaks: { current: 0, longest: 0 }, nextPlan: { id: 1, name: 'Plan A' }, tunes: [], fixedSets: [] })
+    if (path === '/api/tune-types') return Response.json(types)
+    if (path === '/api/formats') return Response.json(formats)
+    if (path === '/api/fixed-sets') return Response.json(fixedSets)
+    return Response.json({ usualMinutes: 30, targetDate: null, targetName: null, usualLengths: {} })
+  })
+  const layout = laidOut()
+  render(<Plans date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Change the order' }))
+  const grip = screen.getByRole('button', { name: 'Move Plan A' })
+
+  fireEvent.pointerDown(grip, { button: 0, pointerId: 1, clientY: 30 })
+  fireEvent.pointerMove(grip, { pointerId: 1, clientY: 100 })
+  fireEvent.pointerUp(grip, { pointerId: 1, clientY: 100 })
+
+  expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save the new order, so Plan A is back where it was.")
+  const rotation = screen.getByRole('region', { name: 'Rotation order' })
+  expect(within(rotation).getAllByRole('listitem').map((row) => row.textContent)).toEqual(['1. Plan A', '2. Plan B'])
+  layout.mockRestore()
 })
 
 test('a block of several tunes of one type: how many in each is set in the sheet', async () => {
