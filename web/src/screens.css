@@ -702,3 +702,17 @@
 .steps li {
   padding: 8px 0;
 }
+
+/* ── Tune names to review ── */
+
+.review-row {
+  padding: 12px 0;
+}
+
+.review-row .field {
+  margin-bottom: 8px;
+}
+
+.review-row p {
+  margin: 4px 0 8px;
+}

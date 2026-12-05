@@ -1,0 +1,82 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { vi } from 'vitest'
+import type { UnlistedName } from '../api'
+import { Settings } from './Settings'
+import { TuneNameReview } from './TuneNameReview'
+
+// Made-up names pipers added.
+let unlisted: UnlistedName[]
+let writes: string[]
+
+beforeEach(() => {
+  unlisted = [
+    { name: 'Made-up Farewel', type: 'MARCH_2_4', times: 3, lastAdded: '2026-12-04' },
+    { name: 'Not A Tune', type: 'JIG', times: 1, lastAdded: '2026-12-05' },
+  ]
+  writes = []
+  vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
+    const method = init?.method ?? 'GET'
+    if (method !== 'GET') {
+      writes.push(`${method} ${path} ${String(init?.body)}`)
+      const body = JSON.parse(String(init?.body)) as { name: string; type: string }
+      if (method === 'DELETE') unlisted = unlisted.filter((row) => row.name !== body.name || row.type !== body.type)
+      return new Response(null, { status: method === 'POST' ? 201 : 204 })
+    }
+    if (path.startsWith('/api/tune-names/unlisted')) return Response.json(unlisted)
+    if (path === '/api/tune-types') {
+      return Response.json([{ type: 'MARCH_2_4', name: '2/4 march' }, { type: 'MARCH_6_8', name: '6/8 march' }, { type: 'JIG', name: 'jig' }])
+    }
+    if (path === '/api/settings') {
+      return Response.json({ usualMinutes: 30, targetDate: null, targetName: null, usualLengths: {}, piobaireachdLengths: { SHORT: 420, MEDIUM: 720, LONG: 1200 } })
+    }
+    return Response.json([])
+  }))
+})
+
+test('the names to review, most added first, with how often and when last', async () => {
+  render(<TuneNameReview onClose={() => {}} />)
+
+  expect(await screen.findAllByRole('listitem')).toHaveLength(2)
+  const first = screen.getByRole('listitem', { name: 'Made-up Farewel, 2/4 march' })
+  expect(within(first).getByRole('textbox', { name: 'Name' })).toHaveValue('Made-up Farewel')
+  expect(first).toHaveTextContent('Added 3 times, last on Friday 4 December')
+  expect(screen.getByRole('link', { name: 'Download the names added here' })).toHaveAttribute('href', '/api/tune-names/reviewed.csv')
+})
+
+test('a name is added to the catalogue spelt right and with its type, and taken off the list', async () => {
+  render(<TuneNameReview onClose={() => {}} />)
+  const row = await screen.findByRole('listitem', { name: 'Made-up Farewel, 2/4 march' })
+
+  const name = within(row).getByRole('textbox', { name: 'Name' })
+  await userEvent.clear(name)
+  await userEvent.type(name, 'Made-up Farewell')
+  await userEvent.selectOptions(within(row).getByRole('combobox', { name: 'Type' }), 'MARCH_6_8')
+  await userEvent.click(within(row).getByRole('button', { name: 'Add to catalogue' }))
+
+  expect(writes).toEqual([
+    'POST /api/tune-names {"name":"Made-up Farewell","type":"MARCH_6_8"}',
+    'DELETE /api/tune-names/unlisted {"name":"Made-up Farewel","type":"MARCH_2_4"}',
+  ])
+  expect(screen.queryByRole('listitem', { name: 'Made-up Farewel, 2/4 march' })).not.toBeInTheDocument()
+  expect(screen.getByRole('listitem', { name: 'Not A Tune, jig' })).toBeInTheDocument()
+})
+
+test('a name can be dismissed; with none left, nothing to review', async () => {
+  unlisted = unlisted.filter((row) => row.name === 'Not A Tune')
+  render(<TuneNameReview onClose={() => {}} />)
+
+  await userEvent.click(within(await screen.findByRole('listitem')).getByRole('button', { name: 'Dismiss' }))
+
+  expect(writes).toEqual(['DELETE /api/tune-names/unlisted {"name":"Not A Tune","type":"JIG"}'])
+  expect(await screen.findByText('Nothing to review.')).toBeInTheDocument()
+})
+
+test('Settings opens the review, and the review goes back to Settings', async () => {
+  render(<Settings date="2026-12-05" onClose={() => {}} />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Tune names to review' }))
+  expect(await screen.findByRole('heading', { name: 'Tune names to review' })).toBeInTheDocument()
+
+  await userEvent.click(screen.getByRole('button', { name: 'Back to Settings' }))
+  expect(await screen.findByRole('heading', { name: 'Settings' })).toBeInTheDocument()
+})

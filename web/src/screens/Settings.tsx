@@ -4,6 +4,7 @@ import { longDate, minutesAndSeconds } from '../format'
 import { useLoad } from '../useLoad'
 import { useInstall } from '../install'
 import { AddToHomeScreen } from './Installed'
+import { TuneNameReview } from './TuneNameReview'
 
 // Dates here are calendar days with no time of day, so the arithmetic is all in UTC: a local time
 // read back as UTC can land on the next or previous day, far enough east or west.
@@ -32,6 +33,11 @@ export function Settings({ date, backTo = 'Progress', onClose }: {
   onClose: () => void
 }) {
   const loaded = useLoad(() => Promise.all([api.settings(), api.tuneTypes()]), 'settings')
+  // The review of tune names pipers added, opened from the foot of Settings.
+  const [reviewing, setReviewing] = useState(false)
+  if (reviewing) {
+    return <TuneNameReview onClose={() => setReviewing(false)} />
+  }
   if (loaded.state === 'loading') {
     return <main className="screen" aria-busy="true" />
   }
@@ -44,15 +50,18 @@ export function Settings({ date, backTo = 'Progress', onClose }: {
     )
   }
   const [settings, types] = loaded.value
-  return <SettingsForm settings={settings} types={types} date={date} backTo={backTo} onClose={onClose} />
+  return <SettingsForm settings={settings} types={types} date={date} backTo={backTo} onClose={onClose}
+    onReview={() => setReviewing(true)} />
 }
 
-function SettingsForm({ settings, types, date, backTo, onClose }: {
+function SettingsForm({ settings, types, date, backTo, onClose, onReview }: {
   settings: SettingsData
   types: TuneTypeInfo[]
   date: string
   backTo: string
   onClose: () => void
+  /** Opens the review of tune names pipers added (an admin's, from release 3). */
+  onReview: () => void
 }) {
   const [usualMinutes, setUsualMinutes] = useState(settings.usualMinutes)
   const [targetName, setTargetName] = useState(settings.targetName ?? '')
@@ -161,6 +170,7 @@ function SettingsForm({ settings, types, date, backTo, onClose }: {
       {problem && <p role="alert">{problem}</p>}
       {saved && <p role="status">Saved.</p>}
       <button type="button" className="primary-button" disabled={!ready} onClick={save}>Save</button>
+      <button type="button" className="link-button" onClick={onReview}>Tune names to review</button>
     </main>
   )
 }
