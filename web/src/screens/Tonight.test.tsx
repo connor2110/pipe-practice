@@ -475,8 +475,29 @@ test('Done with something unsaved keeps the phone\'s copy, which is sent when th
   failingStarts = 0
   const before = writes().length
   render(<App date="2026-12-05" />)
-  await waitFor(() => expect(stored()).toMatchObject({ sessionId: 42 }))
-  expect(writes().slice(before)[0]).toBe('POST /api/sessions')
+  await waitFor(() => expect(writes().slice(before)[0]).toBe('POST /api/sessions'))
+  // Once the log has it all, the copy of a finished night goes.
+  await waitFor(() => expect(stored()).toBeNull())
+})
+
+test('Done offline, then back online: the copy goes, and reopening shows "Done for tonight"', async () => {
+  failingStarts = 99
+  const first = render(<App date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Start playing' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Played' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Played' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Done' }))
+  expect(stored()).toMatchObject({ sessionId: null, finished: true })
+
+  failingStarts = 0
+  act(() => goOnline(true))
+  await waitFor(() => expect(writes()).toContain('POST /api/sessions'))
+  await waitFor(() => expect(stored()).toBeNull())
+  first.unmount()
+  loggedTonight = [{ id: 42, date: '2026-12-05', items: [{ fixedSetId: null, tunes: [{ tuneId: 1, played: true }] }] }]
+
+  render(<App date="2026-12-05" />)
+  expect(await screen.findByRole('heading', { name: 'Done for tonight' })).toBeInTheDocument()
 })
 
 test("an earlier night is sent once, even if the connection returns while it's being sent", async () => {

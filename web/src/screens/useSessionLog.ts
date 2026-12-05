@@ -23,6 +23,8 @@ export interface Resume {
   itemsUnsent?: boolean
   /** The key the session is started with, so a start repeated after a reload finds it. */
   startKey?: string
+  /** Whether the piper had pressed Done (kept by Tonight, not used here). */
+  finished?: boolean
 }
 
 export interface SessionLog {

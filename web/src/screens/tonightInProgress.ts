@@ -22,6 +22,8 @@ export interface InProgress {
   itemsUnsent?: boolean
   /** When something was first left unsaved (ISO date and time); null when it's all saved. */
   unsavedSince?: string | null
+  /** Whether the piper had pressed Done: once the log has everything, the copy goes. */
+  finished?: boolean
 }
 
 const KEY = 'birl.tonight'
@@ -107,8 +109,11 @@ export function leftovers(today: string): InProgress[] {
  */
 export function sendLeftovers(today: string): Promise<InProgress[]> {
   // One send at a time: a second (the app opening just as the connection returns) waits for the
-  // first rather than logging the same night again.
-  sending ??= sendEach(today).finally(() => {
+  // first rather than logging the same night again. The phone's copy is shared by every tab and
+  // the installed app, so across them a lock does the same: each reads the list only once it
+  // holds it, by when another's sends are off the list.
+  const locks = typeof navigator === 'undefined' ? undefined : navigator.locks
+  sending ??= (locks === undefined ? sendEach(today) : locks.request(LEFT_KEY, () => sendEach(today))).finally(() => {
     sending = null
   })
   return sending

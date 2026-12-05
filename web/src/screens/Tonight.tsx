@@ -74,7 +74,7 @@ export function Tonight({ date, onFocus }: { date: string; onFocus: (focused: bo
   return <Answers key={key} date={date} recommendation={tonight.value} onMinutes={setMinutes} onFocus={onFocus}
     context={{ progress, lastPlayed: lastPlayed(progress), leftUnsavedSince: left[0]?.unsavedSince ?? null, anyLeft }}
     resume={resumed ? { sessionId: resumed.sessionId, played: resumed.played, unsent: resumed.unsent ?? [],
-      itemsUnsent: resumed.itemsUnsent ?? false, startKey: resumed.startKey } : undefined} />
+      itemsUnsent: resumed.itemsUnsent ?? false, startKey: resumed.startKey, finished: resumed.finished } : undefined} />
 }
 
 /** What Tonight knows besides the recommendation: for "Last played", and why a tune repeats. */
@@ -217,8 +217,14 @@ function TonightSession({ date, recommendation, items: planned, dropped, choices
   // reload, the app closed, or no connection. It keeps tonight's items as answered, and no
   // suggestions: once the session is started they're settled. It notes when something was first
   // left unsaved, for "Not saved for 3 days".
+  // Once the piper has pressed Done, the copy goes as soon as the log has everything (at once, if
+  // it already does), so a reload shows "Done for tonight" rather than the session again.
+  const [finished, setFinished] = useState(resume?.finished ?? false)
+  const settled = finished && !log.pending
   useEffect(() => {
-    if (log.started) {
+    if (settled) {
+      clearInProgress()
+    } else if (log.started) {
       const since = readInProgress(date)?.unsavedSince ?? null
       saveInProgress({
         date,
@@ -229,9 +235,11 @@ function TonightSession({ date, recommendation, items: planned, dropped, choices
         unsent: log.unsent,
         itemsUnsent: log.itemsUnsent,
         unsavedSince: log.pending ? since ?? new Date().toISOString() : null,
+        finished,
       })
     }
-  }, [date, recommendation, items, log.started, log.sessionId, log.startKey, log.played, log.unsent, log.itemsUnsent, log.pending])
+  }, [date, recommendation, items, log.started, log.sessionId, log.startKey, log.played, log.unsent, log.itemsUnsent,
+    log.pending, finished, settled])
   const [mode, setMode] = useState<Mode>('overview')
   const [current, setCurrent] = useState(0)
   const [choosingLength, setChoosingLength] = useState(false)
@@ -257,9 +265,9 @@ function TonightSession({ date, recommendation, items: planned, dropped, choices
   }
   if (mode === 'done') {
     return <Done date={date} items={items} log={log} onBack={() => show('playing')} onFinish={() => {
-      // The phone's copy goes only once the log has everything: offline, it's what outlasts the
-      // app being closed, and is sent from it later.
-      if (!log.pending) clearInProgress()
+      // The phone's copy goes only once the log has everything (above): offline, it's what
+      // outlasts the app being closed, and is sent from it later.
+      setFinished(true)
       show('overview')
     }} />
   }
