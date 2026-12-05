@@ -28,8 +28,9 @@ order of preference:
 4. The longest since last played, then the order of the repertoire, so the result is repeatable.
 
 Tunes picked tonight count as played, so a tune comes round twice in one session only when every
-other tune of its type is already in it. A fixed set (a medley, a band set) is balanced against
-other sets, and playing it counts for each of its tunes too.
+other tune of its type is already in it. A fixed set (a medley, or another group of the piper's
+own tunes always played together) is balanced against other sets, and playing it counts for each
+of its tunes too. Band practice is left out of release 1; it will be a space of its own.
 
 If tonight is shorter than the plan, it suggests whole items to drop, keeping at least one MSR,
 piobaireachd and fixed set while anything else can go. If tonight is longer than usual, it suggests
