@@ -2,7 +2,11 @@ package io.github.connor2110.pipepractice.api.name;
 
 import io.github.connor2110.pipepractice.engine.model.TuneType;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -18,8 +22,18 @@ public class UnlistedTuneNames {
 
     static final int MAX_RESULTS = 200;
 
-    /** A name not in the catalogue: as first typed, its type, how many times added, and when last. */
-    public record Unlisted(String name, TuneType type, int times, LocalDate lastAdded) {
+    /**
+     * A name not in the catalogue: as typed, its type, how many times added, and when last.
+     *
+     * @param name the spelling added most (the first typed, on a tie)
+     * @param times how many times, all its spellings together
+     * @param alsoTyped the other spellings pipers used for it, most added first
+     */
+    public record Unlisted(String name, TuneType type, int times, LocalDate lastAdded, List<String> alsoTyped) {
+
+        public Unlisted {
+            alsoTyped = List.copyOf(alsoTyped);
+        }
     }
 
     /** Curly apostrophes and a backtick, each made a plain apostrophe by {@link #key}. */
@@ -88,7 +102,24 @@ public class UnlistedTuneNames {
     /** Takes a name off the list to review (dismissed, or added under another spelling). */
     @Transactional
     public void dismiss(String name, TuneType type) {
-        jdbc.update("DELETE FROM unlisted_tune_name WHERE name_key = ? AND type = ?", key(name), type.name());
+        // Every spelling of it goes (PLAN.md: spellings of one tune are grouped).
+        String loose = looseKey(name);
+        List<String> keys = jdbc.queryForList("SELECT name_key FROM unlisted_tune_name WHERE type = ?", String.class,
+                type.name());
+        keys.stream().filter(nameKey -> looseKey(nameKey).equals(loose)).forEach(nameKey -> jdbc.update(
+                "DELETE FROM unlisted_tune_name WHERE name_key = ? AND type = ?", nameKey, type.name()));
+    }
+
+    /**
+     * Looser than {@link #key}, for grouping spellings of one tune: no possessive 's or other
+     * apostrophes, punctuation as spaces, no "The" at either end, and no spaces at all. So "The
+     * 79th's Farewell", "79th Farewell, The" and "79th farewell" are one.
+     */
+    static String looseKey(String name) {
+        String loose = key(name).replaceAll("'s\\b", "").replace("'", "")
+                .replaceAll("[^\\p{L}\\p{N}]+", " ").strip();
+        loose = loose.replaceAll("^the ", "").replaceAll(" the$", "");
+        return loose.replace(" ", "");
     }
 
     /** The names added to the catalogue from the review, alphabetically, to keep in the private file. */
@@ -104,14 +135,26 @@ public class UnlistedTuneNames {
      */
     @Transactional(readOnly = true)
     public List<Unlisted> mostAdded(int limit) {
-        return jdbc.query("""
+        List<Unlisted> rows = jdbc.query("""
                 SELECT u.name, u.type, u.times, u.last_added FROM unlisted_tune_name u
                 WHERE NOT EXISTS (SELECT 1 FROM tune_name n WHERE %s = u.name_key AND n.type = u.type)
                 ORDER BY u.times DESC, u.last_added DESC, u.name_key
-                LIMIT ?
                 """.formatted(CATALOGUE_KEY),
                 (row, i) -> new Unlisted(row.getString("name"), TuneType.valueOf(row.getString("type")),
-                        row.getInt("times"), row.getObject("last_added", LocalDate.class)),
-                CURLY, PLAIN, Math.clamp(limit, 1, MAX_RESULTS));
+                        row.getInt("times"), row.getObject("last_added", LocalDate.class), List.of()),
+                CURLY, PLAIN);
+        // Spellings of one tune (same type, same loose key) as one row: the most added spelling
+        // first (the rows come most added first), the others listed with it.
+        Map<String, List<Unlisted>> groups = new LinkedHashMap<>();
+        rows.forEach(row -> groups.computeIfAbsent(row.type() + "/" + looseKey(row.name()), k -> new ArrayList<>()).add(row));
+        return groups.values().stream()
+                .map(group -> new Unlisted(group.getFirst().name(), group.getFirst().type(),
+                        group.stream().mapToInt(Unlisted::times).sum(),
+                        group.stream().map(Unlisted::lastAdded).max(Comparator.naturalOrder()).orElseThrow(),
+                        group.stream().skip(1).map(Unlisted::name).toList()))
+                .sorted(Comparator.comparingInt(Unlisted::times).reversed()
+                        .thenComparing(Unlisted::lastAdded, Comparator.reverseOrder()))
+                .limit(Math.clamp(limit, 1, MAX_RESULTS))
+                .toList();
     }
 }

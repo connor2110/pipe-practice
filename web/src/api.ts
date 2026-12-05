@@ -168,8 +168,11 @@ export const TUNE_KEYS: { key: TuneKey; name: string }[] = [
 export interface UnlistedName {
   name: string
   type: TuneType
+  /** All its spellings together. */
   times: number
   lastAdded: string
+  /** Other spellings pipers used for the same tune, most added first. */
+  alsoTyped?: string[]
 }
 
 export interface FixedSet {
