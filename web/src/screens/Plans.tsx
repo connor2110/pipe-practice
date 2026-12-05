@@ -270,6 +270,7 @@ function RotationOrder({ plans, order, onChange, onDone }: {
     count: order.length,
     onMove: (from, to) => void move(from, to),
     describe: (index) => name(order[index] ?? -1),
+    disabled: saving,
   })
   return (
     <section className="choice" aria-label="Rotation order">
@@ -294,7 +295,8 @@ function RotationOrder({ plans, order, onChange, onDone }: {
       </ol>
       {reorder.announcer}
       {problem && <p role="alert">{problem}</p>}
-      <button type="button" className="chip" onClick={onDone}>Done</button>
+      {/* Done waits for a move being saved, so a failure is still here to be read. */}
+      <button type="button" className="chip" disabled={saving} onClick={onDone}>Done</button>
     </section>
   )
 }

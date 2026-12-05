@@ -338,10 +338,15 @@ test('the rotation saves one move at a time: a second move waits for the first s
 
   screen.getByRole('button', { name: 'Move Plan C' }).focus()
   await userEvent.keyboard('{ArrowUp}')
+  expect(screen.getByText('Plan C: moved to 2 of 3')).toBeInTheDocument()
   await userEvent.keyboard('{ArrowUp}')
-  // The second waited: the arrows are off while the first is saved.
+  // The second waited: the arrows and Done are off while the first is saved, the ignored key
+  // isn't read out, and the focus stays with Plan C.
   expect(saved.map((s) => s.body)).toEqual([{ planIds: [1, 3, 2] }])
   expect(screen.getByRole('button', { name: 'Move Plan C up' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Done' })).toBeDisabled()
+  expect(screen.queryByText('Plan C: moved to 1 of 3')).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Move Plan C' })).toHaveFocus()
 
   await act(async () => finish?.())
   await userEvent.click(screen.getByRole('button', { name: 'Move Plan C up' }))

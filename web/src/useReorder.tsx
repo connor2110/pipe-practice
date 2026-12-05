@@ -26,11 +26,13 @@ interface Press {
  * grip takes focus and the up and down arrow keys move the row, and the move is announced.
  * A tap on the grip, with no drag, is still a click.
  */
-export function useReorder({ count, onMove, describe }: {
+export function useReorder({ count, onMove, describe, disabled = false }: {
   count: number
   onMove: (from: number, to: number) => void
   /** The row's name, for what's announced. */
   describe: (index: number) => string
+  /** While true (a move being saved), nothing can be picked up or moved, and nothing is announced. */
+  disabled?: boolean
 }) {
   const rows = useRef<(HTMLElement | null)[]>([])
   const grips = useRef<(HTMLElement | null)[]>([])
@@ -78,7 +80,7 @@ export function useReorder({ count, onMove, describe }: {
         grips.current[index] = element
       },
       onPointerDown: (event: PointerEvent<HTMLElement>) => {
-        if (event.button !== 0) return
+        if (disabled || event.button !== 0) return
         const rects = rows.current.slice(0, count).map((row) => {
           const rect = row?.getBoundingClientRect()
           return { top: rect?.top ?? 0, height: rect?.height ?? 0 }
@@ -124,6 +126,11 @@ export function useReorder({ count, onMove, describe }: {
         const by = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0
         const to = index + by
         if (by === 0 || to < 0 || to >= count) return
+        if (disabled) {
+          // Nothing moves, so nothing is read out and the focus stays put; the arrow key doesn't scroll.
+          event.preventDefault()
+          return
+        }
         event.preventDefault()
         focusAfter.current = to
         setAnnouncement(`${describe(index)}: moved to ${to + 1} of ${count}`)
