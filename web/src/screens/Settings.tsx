@@ -23,7 +23,12 @@ export function daysBefore(date: string, days: number): string {
  * length of each tune type and of a short, medium and long piobaireachd (what a new tune starts
  * with), and the version. Opened from Progress.
  */
-export function Settings({ date, onClose }: { date: string; onClose: () => void }) {
+export function Settings({ date, backTo = 'Progress', onClose }: {
+  date: string
+  /** The screen "Back" returns to: Progress, where a phone opens Settings, or the sidebar's last. */
+  backTo?: string
+  onClose: () => void
+}) {
   const loaded = useLoad(() => Promise.all([api.settings(), api.tuneTypes()]), 'settings')
   if (loaded.state === 'loading') {
     return <main className="screen" aria-busy="true" />
@@ -31,19 +36,20 @@ export function Settings({ date, onClose }: { date: string; onClose: () => void 
   if (loaded.state === 'failed') {
     return (
       <main className="screen">
-        <button type="button" className="link-button" onClick={onClose}>Back to Progress</button>
+        <button type="button" className="link-button" onClick={onClose}>Back to {backTo}</button>
         <p role="alert">{loaded.message}</p>
       </main>
     )
   }
   const [settings, types] = loaded.value
-  return <SettingsForm settings={settings} types={types} date={date} onClose={onClose} />
+  return <SettingsForm settings={settings} types={types} date={date} backTo={backTo} onClose={onClose} />
 }
 
-function SettingsForm({ settings, types, date, onClose }: {
+function SettingsForm({ settings, types, date, backTo, onClose }: {
   settings: SettingsData
   types: TuneTypeInfo[]
   date: string
+  backTo: string
   onClose: () => void
 }) {
   const [usualMinutes, setUsualMinutes] = useState(settings.usualMinutes)
@@ -90,7 +96,7 @@ function SettingsForm({ settings, types, date, onClose }: {
 
   return (
     <main className="screen">
-      <button type="button" className="link-button" onClick={onClose}>Back to Progress</button>
+      <button type="button" className="link-button" onClick={onClose}>Back to {backTo}</button>
       <h1 className="title">Settings</h1>
 
       <section className="settings-row" aria-label="Usual session length">

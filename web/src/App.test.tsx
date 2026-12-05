@@ -49,6 +49,7 @@ function answer(path: string): unknown {
   if (path.startsWith('/api/tune-types')) return tuneTypes
   if (path.startsWith('/api/session-plans')) return [{ id: 1, name: 'Plan A', rotationOrder: 1, blocks: [] }]
   if (path === '/api/fixed-sets' || path === '/api/tunes') return []
+  if (path === '/api/settings') return { usualMinutes: 30, targetDate: null, targetName: null, usualLengths: {}, piobaireachdLengths: {} }
   throw new Error(`Unexpected call to ${path}`)
 }
 
@@ -105,4 +106,28 @@ test('A refusal from the API is shown in plain words', async () => {
   render(<App date="2026-12-05" />)
 
   expect(await screen.findByRole('alert')).toHaveTextContent('A request needs at least one session plan')
+})
+
+test('on a wide screen the tabs are a sidebar, with the name above and Settings at the bottom', async () => {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query === '(min-width: 900px)', addEventListener: () => {}, removeEventListener: () => {},
+  }))
+  render(<App date="2026-12-05" />)
+
+  const sidebar = await screen.findByRole('navigation', { name: 'Screens' })
+  expect(within(sidebar).getByText('Birl')).toBeInTheDocument()
+  await userEvent.click(within(sidebar).getByRole('button', { name: 'Settings' }))
+
+  expect(await screen.findByRole('heading', { name: 'Settings' })).toBeInTheDocument()
+  expect(within(sidebar).getByRole('button', { name: 'Settings' })).toHaveAttribute('aria-current', 'page')
+  await userEvent.click(screen.getByRole('button', { name: 'Back to Tonight' }))
+  expect(await screen.findByRole('heading', { name: 'Tonight' })).toBeInTheDocument()
+})
+
+test('on a phone there is no sidebar name or Settings tab: Settings opens from Progress', async () => {
+  render(<App date="2026-12-05" />)
+
+  const tabs = await screen.findByRole('navigation', { name: 'Screens' })
+  expect(within(tabs).queryByText('Birl')).not.toBeInTheDocument()
+  expect(within(tabs).queryByRole('button', { name: 'Settings' })).not.toBeInTheDocument()
 })

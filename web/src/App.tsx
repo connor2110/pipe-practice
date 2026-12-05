@@ -1,14 +1,16 @@
 import { useState } from 'react'
-import { ChartBar, List, Moon, Music } from 'lucide-react'
+import { ChartBar, List, Moon, Music, Settings as SettingsIcon } from 'lucide-react'
 import { api } from './api'
 import { today } from './format'
 import { FirstRun } from './screens/FirstRun'
 import { Plans } from './screens/Plans'
 import { Progress } from './screens/Progress'
 import { Repertoire } from './screens/Repertoire'
+import { Settings } from './screens/Settings'
 import { Tonight } from './screens/Tonight'
 import { readInProgress } from './screens/tonightInProgress'
 import { useLoad } from './useLoad'
+import { useWide } from './useWide'
 
 const TABS = [
   { name: 'Tonight', Icon: Moon },
@@ -39,9 +41,15 @@ export function App({ date: given }: { date?: string }) {
   return <Tabs date={date} first={firstRun === 'plans' ? 'Plans' : 'Tonight'} />
 }
 
-/** The four tabs along the bottom, each a line icon above its word. */
+/**
+ * The four tabs along the bottom, each a line icon above its word. On a wide screen (DESIGN.md,
+ * "Wide screens") they're a left sidebar, with the app's name above and Settings at the bottom.
+ */
 function Tabs({ date, first }: { date: string; first: TabName }) {
   const [tab, setTab] = useState<TabName>(first)
+  const wide = useWide()
+  // Settings, opened from the sidebar (on a phone it opens from Progress).
+  const [settings, setSettings] = useState(false)
   // While playing, and at the end of a session, the tabs stay out of the way.
   const [focused, setFocused] = useState(false)
   // Tonight stays mounted while another tab is open, so a session under way isn't lost. With none
@@ -49,26 +57,37 @@ function Tabs({ date, first }: { date: string; first: TabName }) {
   const [visit, setVisit] = useState(0)
 
   function open(name: TabName) {
-    if (name === 'Tonight' && tab !== 'Tonight' && readInProgress(date) === null) {
+    if (name === 'Tonight' && (tab !== 'Tonight' || settings) && readInProgress(date) === null) {
       setVisit(visit + 1)
     }
+    setSettings(false)
     setTab(name)
   }
+  const showing = (name: TabName) => !settings && tab === name
 
   return (
     <>
-      <div hidden={tab !== 'Tonight'}><Tonight key={visit} date={date} onFocus={setFocused} /></div>
-      {tab === 'Repertoire' && <Repertoire date={date} />}
-      {tab === 'Plans' && <Plans date={date} />}
-      {tab === 'Progress' && <Progress date={date} />}
+      <div hidden={!showing('Tonight')}><Tonight key={visit} date={date} onFocus={setFocused} /></div>
+      {showing('Repertoire') && <Repertoire date={date} />}
+      {showing('Plans') && <Plans date={date} />}
+      {showing('Progress') && <Progress date={date} />}
+      {settings && <Settings date={date} backTo={tab} onClose={() => setSettings(false)} />}
       <nav className="tabs" aria-label="Screens" hidden={focused}>
+        {wide && <span className="sidebar-name">Birl</span>}
         {TABS.map(({ name, Icon }) => (
-          <button key={name} type="button" className="tab" aria-current={tab === name ? 'page' : undefined}
+          <button key={name} type="button" className="tab" aria-current={showing(name) ? 'page' : undefined}
             onClick={() => open(name)}>
             <Icon size={24} strokeWidth={1.75} aria-hidden="true" />
             {name}
           </button>
         ))}
+        {wide && (
+          <button type="button" className="tab sidebar-settings" aria-current={settings ? 'page' : undefined}
+            onClick={() => setSettings(true)}>
+            <SettingsIcon size={24} strokeWidth={1.75} aria-hidden="true" />
+            Settings
+          </button>
+        )}
       </nav>
     </>
   )
