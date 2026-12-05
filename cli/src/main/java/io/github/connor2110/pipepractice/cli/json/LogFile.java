@@ -1,5 +1,6 @@
 package io.github.connor2110.pipepractice.cli.json;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import io.github.connor2110.pipepractice.engine.log.LoggedSession;
 import io.github.connor2110.pipepractice.engine.log.PlayedItem;
@@ -20,6 +21,8 @@ public record LogFile(List<SessionJson> sessions) {
 
     /** {@code tunes}, each played or not, with a {@code fixedSet} id when they were a fixed set. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
+    // "complete" is the old way a set was logged: known, so the read gets to the message saying how to fix it.
+    @JsonIgnoreProperties("complete")
     public record ItemJson(String fixedSet, List<PlayedTuneJson> tunes) {
     }
 
@@ -46,6 +49,12 @@ public record LogFile(List<SessionJson> sessions) {
     }
 
     private static PlayedItem toItem(ItemJson item) {
+        if (item.tunes() == null && item.fixedSet() != null) {
+            // Before the log recorded a set's tunes, a set was {"fixedSet": ..., "complete": ...}.
+            throw new IllegalArgumentException("The log has the fixed set " + item.fixedSet() + " without its tunes. "
+                    + "Logs now record each tune of a set, played or not: give it \"tunes\": "
+                    + "[{\"id\": ..., \"played\": true}, ...] in the set's order.");
+        }
         if (item.tunes() == null) {
             throw new IllegalArgumentException("A logged item needs its tunes: " + item);
         }

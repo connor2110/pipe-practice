@@ -88,6 +88,16 @@ class JsonFilesTest {
     }
 
     @Test
+    void aLogFromBeforeSetsRecordedTheirTunesSaysHowToFixIt() throws IOException {
+        Path file = write("""
+                { "sessions": [ { "date": "2026-12-01", "items": [ { "fixedSet": "medley-1", "complete": true } ] } ] }
+                """);
+
+        assertThatIllegalArgumentException().isThrownBy(() -> JsonFiles.readLog(file))
+                .withMessageContaining("fixed set medley-1 without its tunes");
+    }
+
+    @Test
     void aPiobaireachdNeedsALength() throws IOException {
         Path file = write("""
                 { "settings": { "usualMinutes": 30 },

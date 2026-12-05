@@ -26,7 +26,7 @@ in §9 are the planning agent's calls, not yet confirmed by Connor.
 
 **Building:** `./gradlew build` runs everything (Gradle 9.9, Java 25 toolchain). JUnit
 stays on 5.x while jqwik 1.x needs JUnit Platform 1.x. The order for dropping and adding
-items lives in one class behind `LengthFitter` (`ReduceThenDropFitter`), so it is easy to
+items lives in one class behind `LengthFitter` (`ProtectedKindsFitter`), so it is easy to
 change once Connor has tried it.
 
 ## Who this is for
