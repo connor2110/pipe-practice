@@ -173,6 +173,11 @@ select {
   padding-bottom: env(safe-area-inset-bottom);
 }
 
+/* The grid would otherwise override the hidden attribute. */
+.tabs[hidden] {
+  display: none;
+}
+
 .tab {
   display: flex;
   flex-direction: column;
