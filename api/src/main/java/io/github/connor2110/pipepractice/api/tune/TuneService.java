@@ -2,6 +2,7 @@ package io.github.connor2110.pipepractice.api.tune;
 
 import io.github.connor2110.pipepractice.api.ConflictException;
 import io.github.connor2110.pipepractice.api.NotFoundException;
+import io.github.connor2110.pipepractice.api.fixedset.FixedSetEntity;
 import io.github.connor2110.pipepractice.api.fixedset.FixedSetRepository;
 import io.github.connor2110.pipepractice.api.session.PracticeSessionRepository;
 import io.github.connor2110.pipepractice.api.settings.UsualLengths;
@@ -53,22 +54,29 @@ public class TuneService {
     }
 
     /**
-     * Deletes a tune, unless a fixed set has it (take it out first) or it has been played (pause it
-     * instead, which keeps its history).
+     * Deletes a tune (Connor's decision): it leaves the repertoire and any fixed set it is in, but
+     * the log keeps its entries, so the nights it was played on still count towards the streak. A
+     * tune the log mentions is marked deleted rather than removed. A set can't be left empty: if
+     * the tune is the only one in a set, delete the set first.
      */
     @Transactional
     public void delete(long id) {
         TuneEntity tune = find(id);
-        List<String> sets = fixedSets.namesContainingTune(id);
-        if (!sets.isEmpty()) {
-            throw new ConflictException(tune.getName() + " is in " + String.join(", ", sets)
-                    + ": take it out of the set first, or pause it instead");
+        List<FixedSetEntity> sets = fixedSets.containingTune(id);
+        List<String> onlyTuneOf = sets.stream()
+                .filter(set -> set.getTuneIds().stream().allMatch(tuneId -> tuneId == id))
+                .map(FixedSetEntity::getName)
+                .toList();
+        if (!onlyTuneOf.isEmpty()) {
+            throw new ConflictException(tune.getName() + " is the only tune in " + String.join(", ", onlyTuneOf)
+                    + ": delete the set first, or pause the tune instead");
         }
+        sets.forEach(set -> set.removeTune(id));
         if (sessions.hasPlayedTune(id)) {
-            throw new ConflictException(tune.getName() + " has been played, so its history is in the log: "
-                    + "pause it instead");
+            tune.markDeleted();
+        } else {
+            tunes.delete(tune);
         }
-        tunes.delete(tune);
     }
 
     private TuneEntity find(long id) {

@@ -137,13 +137,82 @@ class SessionsDatabaseTest {
     }
 
     @Test
-    void aPlayedTuneCantBeDeletedButCanBePaused() {
+    void aDeletedTuneLeavesTheRepertoireButItsNightsStillCount() {
         post("/sessions", """
                 {"date": "2026-12-05", "items": [{"tunes": [{"tuneId": %d, "played": true}]}]}
                 """.formatted(piobaireachd));
 
-        assertThat(mvc.delete().uri("/tunes/" + piobaireachd).exchange()).hasStatus(HttpStatus.CONFLICT)
-                .bodyJson().extractingPath("$.detail").asString().contains("pause it instead");
+        assertThat(mvc.delete().uri("/tunes/" + piobaireachd).exchange()).hasStatus(HttpStatus.NO_CONTENT);
+
+        assertThat(mvc.get().uri("/tunes/" + piobaireachd).exchange()).hasStatus(HttpStatus.NOT_FOUND);
+        var progress = mvc.get().uri("/progress").param("date", "2026-12-05").exchange();
+        assertThat(progress).bodyJson().extractingPath("$.tunes[*].id").asArray().doesNotContain((int) piobaireachd);
+        assertThat(progress).bodyJson().extractingPath("$.streaks.current").isEqualTo(1);
+        assertThat(mvc.get().uri("/sessions").param("from", "2026-12-05").param("to", "2026-12-05").exchange())
+                .bodyJson().extractingPath("$.length()").isEqualTo(1);
+    }
+
+    @Test
+    void aSessionCanStillBeCorrectedAfterItsTuneAndSetAreDeleted() {
+        long set = id(post("/fixed-sets", "{\"name\": \"Practice Medley\", \"tuneIds\": [" + reel1 + ", " + strathspey1 + "]}"));
+        long session = id(post("/sessions", """
+                {"date": "2026-12-05", "items": [{"fixedSetId": %d, "tunes": [{"tuneId": %d, "played": true},
+                  {"tuneId": %d, "played": true}]}, {"tunes": [{"tuneId": %d, "played": false}]}]}
+                """.formatted(set, reel1, strathspey1, piobaireachd)));
+        assertThat(mvc.delete().uri("/fixed-sets/" + set).exchange()).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(mvc.delete().uri("/tunes/" + piobaireachd).exchange()).hasStatus(HttpStatus.NO_CONTENT);
+
+        // The end-of-night correction sends every item back, deleted tune and set included.
+        var corrected = mvc.put().uri("/sessions/" + session + "/items").contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        [{"fixedSetId": %d, "tunes": [{"tuneId": %d, "played": true}, {"tuneId": %d, "played": false}]},
+                         {"tunes": [{"tuneId": %d, "played": true}]}]
+                        """.formatted(set, reel1, strathspey1, piobaireachd)).exchange();
+        assertThat(corrected).hasStatusOk();
+        // A deleted tune can't be brought into another session.
+        assertThat(post("/sessions", """
+                {"date": "2026-12-06", "items": [{"tunes": [{"tuneId": %d, "played": true}]}]}
+                """.formatted(piobaireachd))).hasStatus(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void aTuneOrSetTheLogNeverMentionsIsRemovedOutright() {
+        long reel = tune("Reel B", "REEL", "");
+        long set = id(post("/fixed-sets", "{\"name\": \"Practice Medley\", \"tuneIds\": [" + reel + "]}"));
+
+        assertThat(mvc.delete().uri("/fixed-sets/" + set).exchange()).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(mvc.delete().uri("/tunes/" + reel).exchange()).hasStatus(HttpStatus.NO_CONTENT);
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM tune WHERE id = ?", Integer.class, reel)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM fixed_set WHERE id = ?", Integer.class, set)).isZero();
+    }
+
+    @Test
+    void aTuneStillInADeletedSetCanBeDeleted() {
+        long reel = tune("Reel B", "REEL", "");
+        long set = id(post("/fixed-sets", "{\"name\": \"Practice Medley\", \"tuneIds\": [" + reel1 + ", " + reel + "]}"));
+        // The set is played, with only its first tune: the log never mentions Reel B.
+        post("/sessions", """
+                {"date": "2026-12-05", "items": [{"fixedSetId": %d, "tunes": [{"tuneId": %d, "played": true}]}]}
+                """.formatted(set, reel1));
+        assertThat(mvc.delete().uri("/fixed-sets/" + set).exchange()).hasStatus(HttpStatus.NO_CONTENT);
+
+        assertThat(mvc.delete().uri("/tunes/" + reel).exchange()).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(mvc.get().uri("/tunes/" + reel).exchange()).hasStatus(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void aDeletedSetLeavesTheRepertoireButItsNightsStillCount() {
+        long set = id(post("/fixed-sets", "{\"name\": \"Practice Medley\", \"tuneIds\": [" + reel1 + "]}"));
+        post("/sessions", """
+                {"date": "2026-12-05", "items": [{"fixedSetId": %d, "tunes": [{"tuneId": %d, "played": true}]}]}
+                """.formatted(set, reel1));
+
+        assertThat(mvc.delete().uri("/fixed-sets/" + set).exchange()).hasStatus(HttpStatus.NO_CONTENT);
+
+        assertThat(mvc.get().uri("/fixed-sets").exchange()).bodyJson().extractingPath("$.length()").isEqualTo(0);
+        assertThat(mvc.get().uri("/progress").param("date", "2026-12-05").exchange()).bodyJson()
+                .extractingPath("$.streaks.current").isEqualTo(1);
     }
 
     @Test

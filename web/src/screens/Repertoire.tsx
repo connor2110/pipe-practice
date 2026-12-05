@@ -12,7 +12,7 @@ type Editing = { kind: 'tune'; id: number | null } | { kind: 'set'; id: number |
 
 /**
  * Repertoire: tunes grouped by type, each with its plays in the last 4 weeks and when it was last
- * played. "Behind" (gold) marks a tune short of the top of its type; a paused tune is grey. The
+ * played. "Behind" (gold) marks a tune two or more plays short of the top of its type; a paused tune is grey. The
  * "Fixed sets" chip shows the sets, compared only with each other.
  */
 export function Repertoire({ date }: { date: string }) {
@@ -43,7 +43,10 @@ export function Repertoire({ date }: { date: string }) {
   }
   if (editing?.kind === 'tune') {
     const recent = progress.tunes.find((tune) => tune.id === editing.id)
-    return <EditTune tuneId={editing.id} types={types} recent={recent} date={date} onClose={close} />
+    // The sets it's in, for the delete sheet; null if they didn't load.
+    const inSets = fixedSets === null ? null
+      : fixedSets.filter((set) => editing.id !== null && set.tuneIds.includes(editing.id)).map((set) => set.name)
+    return <EditTune tuneId={editing.id} types={types} recent={recent} inSets={inSets} date={date} onClose={close} />
   }
   const setsMissing = (
     <p role="alert">Couldn't load your fixed sets just now. Your tunes are all here; try again in a moment.</p>

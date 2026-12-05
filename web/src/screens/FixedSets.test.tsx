@@ -36,6 +36,7 @@ beforeEach(() => {
     if (path === '/api/tune-types') return Response.json(types)
     if (path === '/api/fixed-sets') return Response.json([medley])
     if (path === '/api/tunes') return Response.json(tunes)
+    if (path.startsWith('/api/tunes/')) return Response.json(tunes.find((tune) => path === `/api/tunes/${tune.id}`))
     throw new Error(`Unexpected call to ${path}`)
   }))
 })
@@ -96,4 +97,39 @@ test('if the fixed sets don’t load, the tunes still show and only the sets say
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Fixed sets' }))
   expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load your fixed sets")
+})
+
+test('deleting a set asks first in a sheet, which offers to pause it instead', async () => {
+  render(<Repertoire date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Fixed sets' }))
+  await userEvent.click(screen.getByRole('button', { name: /Practice Medley/ }))
+
+  await userEvent.click(screen.getByRole('button', { name: 'Delete this set' }))
+  const sheet = screen.getByRole('dialog', { name: 'Delete Practice Medley?' })
+  expect(sheet).toHaveTextContent('its tunes stay')
+  await userEvent.click(within(sheet).getByRole('button', { name: 'Pause it instead' }))
+
+  await waitFor(() => expect(saved).toEqual([{ method: 'PUT', path: '/api/fixed-sets/9',
+    body: { name: 'Practice Medley', tuneIds: [3, 1], inRotation: false } }]))
+})
+
+test('a tune\'s delete sheet names the sets it leaves', async () => {
+  render(<Repertoire date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: /Reel A/ }))
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Delete this tune' }))
+
+  expect(screen.getByRole('dialog', { name: 'Delete Reel A?' })).toHaveTextContent('It leaves your repertoire and Practice Medley.')
+})
+
+test("if the fixed sets didn't load, a tune's delete sheet still says it leaves any set it's in", async () => {
+  const served = fetch
+  vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) =>
+    path === '/api/fixed-sets' ? Response.json({ detail: 'The server is busy' }, { status: 503 }) : served(path, init)))
+  render(<Repertoire date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: /Reel A/ }))
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Delete this tune' }))
+
+  expect(screen.getByRole('dialog', { name: 'Delete Reel A?' })).toHaveTextContent("It leaves your repertoire and any fixed set it's in.")
 })

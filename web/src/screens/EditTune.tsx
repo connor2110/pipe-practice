@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Minus, Plus } from 'lucide-react'
 import { api, ApiError, type Tune, type TuneChange, type TuneType, type TuneTypeInfo } from '../api'
 import { minutesAndSeconds, sinceLastPlayed, typeChip } from '../format'
+import { Sheet } from '../Sheet'
 import { useLoad } from '../useLoad'
 import { NameField } from './NameField'
 
@@ -13,24 +14,27 @@ const SIZE_NAMES: Record<Size, string> = { SHORT: 'Short', MEDIUM: 'Medium', LON
  * a length set by hand), whether it's in rotation, and deleting it. The tune remembers its parts
  * (Connor, 5 Dec 2026); one added before that has them worked out from its length.
  */
-export function EditTune({ tuneId, types, recent, date, onClose }: {
+export function EditTune({ tuneId, types, recent, inSets = [], date, onClose }: {
   tuneId: number | null
   types: TuneTypeInfo[]
   recent?: { plays: number; lastPlayed: string | null }
+  /** The names of the fixed sets the tune is in, which deleting it takes it out of. */
+  inSets?: string[] | null
   date: string
   onClose: (changed: boolean) => void
 }) {
   if (tuneId === null) {
-    return <TuneForm tune={null} types={types} date={date} onClose={onClose} />
+    return <TuneForm tune={null} types={types} inSets={[]} date={date} onClose={onClose} />
   }
-  return <LoadedTune tuneId={tuneId} types={types} recent={recent} date={date} onClose={onClose} />
+  return <LoadedTune tuneId={tuneId} types={types} recent={recent} inSets={inSets} date={date} onClose={onClose} />
 }
 
 /** An existing tune: loaded, then its form. */
-function LoadedTune({ tuneId, types, recent, date, onClose }: {
+function LoadedTune({ tuneId, types, recent, inSets, date, onClose }: {
   tuneId: number
   types: TuneTypeInfo[]
   recent?: { plays: number; lastPlayed: string | null }
+  inSets: string[] | null
   date: string
   onClose: (changed: boolean) => void
 }) {
@@ -46,13 +50,14 @@ function LoadedTune({ tuneId, types, recent, date, onClose }: {
       </main>
     )
   }
-  return <TuneForm tune={existing.value} types={types} recent={recent} date={date} onClose={onClose} />
+  return <TuneForm tune={existing.value} types={types} recent={recent} inSets={inSets} date={date} onClose={onClose} />
 }
 
-function TuneForm({ tune, types, recent, date, onClose }: {
+function TuneForm({ tune, types, recent, inSets, date, onClose }: {
   tune: Tune | null
   types: TuneTypeInfo[]
   recent?: { plays: number; lastPlayed: string | null }
+  inSets: string[] | null
   date: string
   onClose: (changed: boolean) => void
 }) {
@@ -128,6 +133,21 @@ function TuneForm({ tune, types, recent, date, onClose }: {
     if (!tune) return
     try {
       await api.deleteTune(tune.id)
+      onClose(true)
+    } catch (error) {
+      setConfirming(false)
+      setProblem(error instanceof ApiError ? error.message : String(error))
+    }
+  }
+
+  /** "Pause it instead": the tune as it was saved, out of rotation. */
+  async function pause() {
+    if (!tune) return
+    try {
+      await api.changeTune(tune.id, {
+        name: tune.name, type: tune.type, lengthSeconds: tune.lengthSeconds, notes: tune.notes, inRotation: false,
+        ...(tune.parts === null ? {} : { parts: tune.parts }),
+      })
       onClose(true)
     } catch (error) {
       setConfirming(false)
@@ -226,14 +246,22 @@ function TuneForm({ tune, types, recent, date, onClose }: {
         </button>
       )}
       {tune && confirming && (
-        <div className="confirm" role="group" aria-label="Delete this tune?">
-          <p>Delete {tune.name}? This can't be undone. Pausing it keeps its history instead.</p>
+        <Sheet title={`Delete ${tune.name}?`} onClose={() => setConfirming(false)}>
+          <p>It leaves your repertoire{inSets === null ? " and any fixed set it's in"
+            : inSets.length > 0 && <> and {joinNames(inSets)}</>}. The nights you've
+            already played it on still count towards your streak.</p>
+          {tune.inRotation && <button type="button" className="primary-button" onClick={pause}>Pause it instead</button>}
           <div className="outlined-pair">
-            <button type="button" className="chip" onClick={remove}>Delete it</button>
-            <button type="button" className="chip" onClick={() => setConfirming(false)}>Keep it</button>
+            <button type="button" className="chip" onClick={remove}>Delete</button>
+            <button type="button" className="chip" onClick={() => setConfirming(false)}>Cancel</button>
           </div>
-        </div>
+        </Sheet>
       )}
     </main>
   )
+}
+
+/** "Medley A", "Medley A and Medley B", "Medley A, Medley B and Medley C". */
+function joinNames(names: string[]): string {
+  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
 }

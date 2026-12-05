@@ -14,6 +14,8 @@
   /* Gold has one job: "this needs your attention". Always a filled shape with navy text. */
   --gold: #f2b84b;
   --text-on-gold: #0e1626;
+  /* Behind a sheet: the screen, dimmed. */
+  --scrim: rgba(14, 22, 38, 0.45);
 
   --font-tune: 'Fraunces', Georgia, serif;
   --font-body: 'Instrument Sans', 'Segoe UI', sans-serif;
@@ -32,6 +34,7 @@
     --hairline: #1e2a3d;
     --border: #33425a;
     --border-strong: #6c7a8f;
+    --scrim: rgba(0, 0, 0, 0.6);
     color-scheme: dark;
   }
 }

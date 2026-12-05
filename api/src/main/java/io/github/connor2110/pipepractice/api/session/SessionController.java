@@ -83,7 +83,7 @@ class SessionController {
     ResponseEntity<SessionBody> start(@Valid @RequestBody SessionRequest request) {
         PracticeSessionEntity session = new PracticeSessionEntity(request.date(), request.lengthMinutes(),
                 request.sessionPlanId());
-        session.replaceItems(items(request.items()));
+        session.replaceItems(items(request.items(), Set.of(), Set.of()));
         PracticeSessionEntity saved = sessions.save(session);
         return ResponseEntity.created(URI.create("/sessions/" + saved.getId())).body(SessionBody.of(saved));
     }
@@ -108,7 +108,17 @@ class SessionController {
     SessionBody replaceItems(@PathVariable long id, @Valid @RequestBody @NotNull @Size(max = 50)
             List<@Valid @NotNull PlayedItemBody> items) {
         PracticeSessionEntity session = find(id);
-        session.replaceItems(items(items));
+        // What this session already holds may since have been deleted (deleting keeps the log), and
+        // a correction sends it all back: those ids stay allowed here, and only here.
+        Set<Long> loggedTunes = new HashSet<>();
+        Set<Long> loggedSets = new HashSet<>();
+        session.getItems().forEach(item -> {
+            item.getTunes().forEach(tune -> loggedTunes.add(tune.getTuneId()));
+            if (item.getFixedSetId() != null) {
+                loggedSets.add(item.getFixedSetId());
+            }
+        });
+        session.replaceItems(items(items, loggedTunes, loggedSets));
         return SessionBody.of(session);
     }
 
@@ -133,10 +143,15 @@ class SessionController {
         return sessions.findById(id).orElseThrow(() -> new NotFoundException("session", id));
     }
 
-    /** The items, checked: every tune and set exists. */
-    private List<PracticeSessionEntity.NewItem> items(List<PlayedItemBody> items) {
+    /**
+     * The items, checked: every tune and set exists (and isn't deleted), or is one of those already
+     * logged in the session being corrected ({@code loggedTunes}, {@code loggedSets}).
+     */
+    private List<PracticeSessionEntity.NewItem> items(List<PlayedItemBody> items, Set<Long> loggedTunes,
+            Set<Long> loggedSets) {
         Set<Long> tuneIds = new HashSet<>();
         items.forEach(item -> item.tunes().forEach(tune -> tuneIds.add(tune.tuneId())));
+        tuneIds.removeAll(loggedTunes);
         Set<Long> found = new HashSet<>();
         tunes.findAllById(tuneIds).forEach(tune -> found.add(tune.getId()));
         for (Long id : tuneIds) {
@@ -145,7 +160,8 @@ class SessionController {
             }
         }
         for (PlayedItemBody item : items) {
-            if (item.fixedSetId() != null && !fixedSets.existsById(item.fixedSetId())) {
+            if (item.fixedSetId() != null && !loggedSets.contains(item.fixedSetId())
+                    && !fixedSets.existsById(item.fixedSetId())) {
                 throw new IllegalArgumentException("No fixed set with id " + item.fixedSetId());
             }
         }
