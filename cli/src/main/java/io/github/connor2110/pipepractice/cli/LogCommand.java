@@ -16,32 +16,31 @@ import picocli.CommandLine.Option;
 import picocli.CommandLine.Spec;
 
 @Command(name = "log", mixinStandardHelpOptions = true,
-        description = "Adds tonight's recommended session to the log as played.")
+        description = "Adds tonight's session, with any edits, to the log as played.")
 final class LogCommand implements Callable<Integer> {
 
     @Mixin
     SessionOptions options;
 
-    @Option(names = "--accept-length-change", description = "Log the version with the suggested drops or additions.")
-    boolean acceptLengthChange;
+    @Mixin
+    EditOptions edits;
 
     @Option(names = "--with-date-additions", description = "Also log the items offered for the target date.")
     boolean withDateAdditions;
 
     @Option(names = "--not-played", split = ",", paramLabel = "TUNE_ID",
             description = "Tunes in the session you didn't play, for a partial run. Comma-separated ids.")
-    List<String> notPlayed = List.of();
+    List<String> notPlayed = new ArrayList<>();
 
     @Spec
     CommandSpec spec;
 
     @Override
     public Integer call() {
-        Tonight tonight = options.recommend();
+        Tonight tonight = options.recommend(edits);
         Recommendation recommendation = tonight.recommendation();
 
-        List<PracticeItem> items = new ArrayList<>(
-                (acceptLengthChange ? recommendation.sessionIfAccepted() : recommendation.session()).items());
+        List<PracticeItem> items = new ArrayList<>(tonight.toPlay().items());
         if (withDateAdditions) {
             recommendation.dateReport().ifPresent(report -> items.addAll(report.offeredAdditions()));
         }

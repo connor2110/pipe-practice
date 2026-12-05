@@ -4,6 +4,7 @@ import io.github.connor2110.pipepractice.engine.log.PlayedItem;
 import io.github.connor2110.pipepractice.engine.log.PlayedTune;
 import io.github.connor2110.pipepractice.engine.model.FixedSet;
 import io.github.connor2110.pipepractice.engine.model.Format;
+import io.github.connor2110.pipepractice.engine.model.ItemKind;
 import io.github.connor2110.pipepractice.engine.model.Tune;
 import io.github.connor2110.pipepractice.engine.model.TuneType;
 import java.time.Duration;
@@ -21,6 +22,12 @@ public sealed interface PracticeItem {
         return tunes().stream().map(Tune::length).reduce(Duration.ZERO, Duration::plus);
     }
 
+    /**
+     * What kind of item this is, for a replacement or another like it. A fixed set's kind is "any
+     * fixed set", so its replacement is another set.
+     */
+    ItemKind kind();
+
     /** The item as a log entry, with each tune marked played if {@code played} says so. */
     PlayedItem asPlayed(Predicate<Tune> played);
 
@@ -36,6 +43,11 @@ public sealed interface PracticeItem {
         }
 
         @Override
+        public ItemKind kind() {
+            return new ItemKind.OfFormat(format.id());
+        }
+
+        @Override
         public PlayedItem asPlayed(Predicate<Tune> played) {
             return playedTunes(tunes, played);
         }
@@ -48,6 +60,11 @@ public sealed interface PracticeItem {
         }
 
         @Override
+        public ItemKind kind() {
+            return new ItemKind.OfType(type, tunes.size());
+        }
+
+        @Override
         public PlayedItem asPlayed(Predicate<Tune> played) {
             return playedTunes(tunes, played);
         }
@@ -57,6 +74,11 @@ public sealed interface PracticeItem {
     record FixedSetItem(FixedSet fixedSet, List<Tune> tunes) implements PracticeItem {
         public FixedSetItem {
             tunes = List.copyOf(tunes);
+        }
+
+        @Override
+        public ItemKind kind() {
+            return new ItemKind.AnyFixedSet();
         }
 
         @Override

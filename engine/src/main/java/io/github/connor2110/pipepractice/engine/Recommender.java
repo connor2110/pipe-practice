@@ -1,12 +1,16 @@
 package io.github.connor2110.pipepractice.engine;
 
 import io.github.connor2110.pipepractice.engine.model.Block;
+import io.github.connor2110.pipepractice.engine.model.ItemKind;
 import io.github.connor2110.pipepractice.engine.model.SessionPlan;
+import io.github.connor2110.pipepractice.engine.model.Tune;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * The recommendation engine. Given the repertoire, the session plans, the log, tonight's date and
@@ -47,6 +51,39 @@ public final class Recommender {
         Optional<DateReport> dateReport = DateCoverage.report(request, plan.blocks(), suggested, ifAccepted);
 
         return new Recommendation(plan, session, lengthSuggestion, longerThanSession, dateReport);
+    }
+
+    /**
+     * "Fill in": tunes for an item the piper adds to tonight's session, such as another MSR or a
+     * set of 3/4 marches. Picked by the same rules as a recommendation, with everything already in
+     * {@code tonight} counting as played.
+     *
+     * @param tonight the session as the piper has it now, edits included
+     * @return empty if nothing in rotation can fill it
+     */
+    public Optional<PracticeItem> fill(RecommendationRequest request, List<PracticeItem> tonight, ItemKind kind) {
+        RecommendationRequest.requireKnown(kind, request.repertoire(), "Can't fill");
+        return new SessionBuilder(request, List.of()).fillAfter(tonight, kind, Set.of());
+    }
+
+    /**
+     * "Suggest a replacement": another item of the same kind for the one the piper removed, picked
+     * as {@link #fill} would, avoiding the tunes (or fixed set) just removed while others are left.
+     *
+     * @param tonight the session as the piper has it now, still including the item to replace
+     * @param index the position in {@code tonight} of the item to replace
+     * @return empty if nothing different can take its place
+     */
+    public Optional<PracticeItem> replace(RecommendationRequest request, List<PracticeItem> tonight, int index) {
+        PracticeItem removed = tonight.get(index);
+        List<PracticeItem> rest = new ArrayList<>(tonight);
+        rest.remove(index);
+        Set<String> avoid = removed instanceof PracticeItem.FixedSetItem set
+                ? Set.of(set.fixedSet().id())
+                : removed.tunes().stream().map(Tune::id).collect(Collectors.toSet());
+        return new SessionBuilder(request, List.of())
+                .fillAfter(rest, removed.kind(), avoid)
+                .filter(replacement -> !replacement.equals(removed));
     }
 
     /**

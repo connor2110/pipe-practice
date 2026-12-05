@@ -15,6 +15,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -30,7 +31,8 @@ final class SessionPrinter {
         this.repertoire = repertoire;
     }
 
-    static String print(Recommendation recommendation, Repertoire repertoire, LocalDate date, Duration length) {
+    static String print(Recommendation recommendation, Optional<Session> edited, Repertoire repertoire, LocalDate date,
+            Duration length) {
         SessionPrinter printer = new SessionPrinter(repertoire);
         printer.line("%s for %s, %s available".formatted(
                 recommendation.plan().name(), DAY.format(date), Lengths.format(length)));
@@ -42,7 +44,17 @@ final class SessionPrinter {
                     describe(item), Lengths.format(item.length()), Lengths.format(length)));
         }
         recommendation.dateReport().ifPresent(printer::dateReport);
+        edited.ifPresent(session -> printer.edited(session, length));
         return printer.text.toString();
+    }
+
+    private void edited(Session session, Duration length) {
+        line("With your edits:");
+        session(session);
+        Duration over = session.total().minus(length);
+        if (over.isPositive()) {
+            line("That is %s over tonight's %s.".formatted(Lengths.format(over), Lengths.format(length)));
+        }
     }
 
     private void session(Session session) {
