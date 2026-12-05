@@ -1,12 +1,22 @@
 import { useState } from 'react'
 import { Minus, Plus } from 'lucide-react'
-import { api, ApiError, type FillKind, type Item, type TuneType } from '../api'
-import { typeChip } from '../format'
+import { api, ApiError, type FillKind, type Item, type TuneProgress, type TuneType } from '../api'
+import { minutesAndSeconds, typeChip, typeHeading } from '../format'
+import { Sheet } from '../Sheet'
 import { useLoad } from '../useLoad'
 
+/** One kind of item to add, and what the engine would pick for it tonight. */
+interface Choice {
+  label: string
+  fill: FillKind
+}
+
 /**
- * "Add item" on the Tonight overview: a format (an MSR), tunes of one type (a set of 3/4s), or a
- * fixed set. The engine fills in the tunes, counting what's already in tonight's session.
+ * Add to tonight (DESIGN.md): a sheet listing the kinds of item (each format, a piobaireachd, a
+ * fixed set, a tune of each type), each row showing what the app would pick, furthest behind
+ * first, and its length. Below them, several tunes of one type, and one tune of the piper's
+ * choosing. The engine fills in the tunes counting what's already tonight; only tonight changes,
+ * never the plan.
  */
 export function AddItem({ date, items, onAdd, onCancel }: {
   date: string
@@ -14,51 +24,93 @@ export function AddItem({ date, items, onAdd, onCancel }: {
   onAdd: (item: Item) => void
   onCancel: () => void
 }) {
-  const loaded = useLoad(() => Promise.all([api.formats(), api.tuneTypes()]), 'add-item')
-  const [kind, setKind] = useState<'FORMAT' | 'TYPE' | 'FIXED_SET'>('FORMAT')
-  const [format, setFormat] = useState('msr')
+  const loaded = useLoad(async () => {
+    const [formats, types, progress, tunes] = await Promise.all([api.formats(), api.tuneTypes(), api.progress(date), api.tunes()])
+    const inRotation = new Set(progress.tunes.filter((tune) => tune.inRotation).map((tune) => tune.type))
+    const choices: Choice[] = [
+      ...formats.map((format): Choice => ({ label: format.name, fill: { kind: 'FORMAT', format: format.id } })),
+      ...(inRotation.has('PIOBAIREACHD') ? [{ label: 'A piobaireachd', fill: { kind: 'TYPE', type: 'PIOBAIREACHD', size: 1 } } as Choice] : []),
+      ...(progress.fixedSets.some((set) => set.inRotation) ? [{ label: 'A fixed set', fill: { kind: 'FIXED_SET' } } as Choice] : []),
+      ...types.filter((type) => type.type !== 'PIOBAIREACHD' && inRotation.has(type.type))
+        .map((type): Choice => ({ label: `A ${type.name}`, fill: { kind: 'TYPE', type: type.type, size: 1 } })),
+    ]
+    // What the engine would pick for each, counting what's already tonight. A kind nothing in
+    // rotation can fill shows as such.
+    const picks = await Promise.all(choices.map((choice) => api.fill(date, items, choice.fill)
+      .then((answer) => answer.item).catch(() => null)))
+    return { choices, picks, types, progress, lengths: new Map(tunes.map((tune) => [tune.id, tune.lengthSeconds])) }
+  }, `add-${date}`)
+  const [several, setSeveral] = useState(false)
+  const [choosing, setChoosing] = useState(false)
   const [type, setType] = useState<TuneType>('MARCH_3_4')
-  const [size, setSize] = useState(1)
+  const [size, setSize] = useState(2)
   const [problem, setProblem] = useState<string | null>(null)
 
-  if (loaded.state !== 'ready') {
-    return loaded.state === 'failed' ? <p role="alert">{loaded.message}</p> : null
-  }
-  const [formats, types] = loaded.value
-
-  async function add() {
-    const fill: FillKind = kind === 'FORMAT' ? { kind, format } : kind === 'TYPE' ? { kind, type, size } : { kind }
+  async function addSeveral() {
     try {
-      const answer = await api.fill(date, items, fill)
-      if (answer.item === null) {
-        setProblem('Nothing in rotation can fill that.')
-      } else {
-        onAdd(answer.item)
-      }
+      const answer = await api.fill(date, items, { kind: 'TYPE', type, size })
+      if (answer.item === null) setProblem('Nothing in rotation can fill that.')
+      else onAdd(answer.item)
     } catch (error) {
       setProblem(error instanceof ApiError ? error.message : String(error))
     }
   }
 
+  if (loaded.state === 'loading') {
+    return <Sheet title="Add to tonight" onClose={onCancel}><p className="secondary" aria-busy="true">Working out what to offer…</p></Sheet>
+  }
+  if (loaded.state === 'failed') {
+    return <Sheet title="Add to tonight" onClose={onCancel}><p role="alert">{loaded.message}</p></Sheet>
+  }
+  const { choices, picks, types, progress, lengths } = loaded.value
+  const tonight = new Set(items.flatMap((item) => item.tunes.map((tune) => tune.id)))
+
+  if (choosing) {
+    return (
+      <Sheet title="A tune of your choosing" onClose={onCancel}>
+        <button type="button" className="link-button" onClick={() => setChoosing(false)}>Back</button>
+        <TuneChoice progress={progress.tunes} types={types} tonight={tonight} onPick={(tune) => onAdd({
+          kind: 'TYPE', format: null, type: tune.type, fixedSetId: null, name: typeChip(types.find((t) => t.type === tune.type) ?? { name: tune.type }),
+          tunes: [{ id: tune.id, name: tune.name, type: tune.type, lengthSeconds: lengths.get(tune.id) ?? 0 }],
+          lengthSeconds: lengths.get(tune.id) ?? 0,
+        })} />
+      </Sheet>
+    )
+  }
+
   return (
-    <section className="choice" aria-label="Add an item">
-      <div className="chips" role="group" aria-label="Kind of item">
-        <button type="button" className="chip" aria-pressed={kind === 'FORMAT'} onClick={() => setKind('FORMAT')}>A format</button>
-        <button type="button" className="chip" aria-pressed={kind === 'TYPE'} onClick={() => setKind('TYPE')}>Tunes of one type</button>
-        <button type="button" className="chip" aria-pressed={kind === 'FIXED_SET'} onClick={() => setKind('FIXED_SET')}>A fixed set</button>
-      </div>
-      {kind === 'FORMAT' && (
-        <div className="chips" role="group" aria-label="Format">
-          {formats.map((f) => (
-            <button key={f.id} type="button" className="chip" aria-pressed={format === f.id} onClick={() => setFormat(f.id)}>{f.name}</button>
-          ))}
-        </div>
-      )}
-      {kind === 'TYPE' && (
-        <>
+    <Sheet title="Add to tonight" onClose={onCancel}>
+      <p className="secondary">Only tonight changes, never the plan.</p>
+      <ul className="hairline-list">
+        {choices.map((choice, i) => {
+          const pick = picks[i] ?? null
+          return (
+            <li key={choice.label}>
+              <button type="button" className="tune-row row-button" disabled={pick === null}
+                onClick={() => pick && onAdd(pick)}>
+                <span className="block-text">
+                  <span className="tune-name">{choice.label}</span>
+                  <span className="secondary block-detail">
+                    {pick === null ? 'Nothing in rotation for this' : pick.tunes.map((tune) => tune.name).join(', ')}
+                  </span>
+                </span>
+                {pick && <span className="secondary figures tune-figures">{minutesAndSeconds(pick.lengthSeconds)}</span>}
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+
+      <button type="button" className="link-button" aria-expanded={several} onClick={() => setSeveral(!several)}>
+        Several of one type
+      </button>
+      {several && (
+        <div className="choice">
           <div className="chips" role="group" aria-label="Tune type">
-            {types.map((t) => (
-              <button key={t.type} type="button" className="chip" aria-pressed={type === t.type} onClick={() => setType(t.type)}>{typeChip(t)}</button>
+            {types.filter((t) => progress.tunes.some((tune) => tune.inRotation && tune.type === t.type)).map((t) => (
+              <button key={t.type} type="button" className="chip" aria-pressed={type === t.type} onClick={() => setType(t.type)}>
+                {typeChip(t)}
+              </button>
             ))}
           </div>
           <div className="stepper-row">
@@ -73,14 +125,49 @@ export function AddItem({ date, items, onAdd, onCancel }: {
               </button>
             </span>
           </div>
-        </>
+          <button type="button" className="chip" onClick={addSeveral}>Add {size} {size === 1 ? 'tune' : 'tunes'}</button>
+        </div>
       )}
-      {kind === 'FIXED_SET' && <p className="secondary">The set most behind.</p>}
+      <button type="button" className="link-button" onClick={() => setChoosing(true)}>One tune of my choosing</button>
       {problem && <p role="alert">{problem}</p>}
-      <div className="outlined-pair">
-        <button type="button" className="chip" onClick={add}>Add</button>
-        <button type="button" className="chip" onClick={onCancel}>Cancel</button>
-      </div>
-    </section>
+      <button type="button" className="chip wide-chip" onClick={onCancel}>Cancel</button>
+    </Sheet>
+  )
+}
+
+/**
+ * The piper's tunes in rotation, by type, fewest plays first. One already in tonight's session
+ * can't be picked again: that would play it twice tonight.
+ */
+function TuneChoice({ progress, types, tonight, onPick }: {
+  progress: TuneProgress[]
+  types: { type: TuneType; name: string }[]
+  tonight: Set<number>
+  onPick: (tune: TuneProgress) => void
+}) {
+  return (
+    <>
+      {types.map((type) => {
+        const ofType = progress.filter((tune) => tune.inRotation && tune.type === type.type).sort((a, b) => a.plays - b.plays)
+        return ofType.length === 0 ? null : (
+          <section key={type.type} aria-label={typeHeading(type)}>
+            <h2 className="block-label group-heading">{typeHeading(type)}</h2>
+            <ul className="hairline-list">
+              {ofType.map((tune) => (
+                <li key={tune.id}>
+                  <button type="button" className="tune-row row-button" disabled={tonight.has(tune.id)} onClick={() => onPick(tune)}>
+                    <span className="block-text">
+                      <span className="tune-name">{tune.name}</span>
+                      {tonight.has(tune.id) && <span className="secondary block-detail">In tonight's session</span>}
+                    </span>
+                    <span className="secondary figures tune-figures">{tune.plays}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )
+      })}
+    </>
   )
 }

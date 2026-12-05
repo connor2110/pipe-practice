@@ -117,9 +117,11 @@ test('swapping a tune while playing: other tunes of the type, fewest plays first
 test('"Add item" asks the engine to fill one in, counting what\'s already tonight', async () => {
   render(<App date="2026-12-05" />)
   await userEvent.click(await screen.findByRole('button', { name: 'Add item' }))
-  await userEvent.click(await screen.findByRole('button', { name: 'Tunes of one type' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Reel' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+  // Each row shows what the engine would pick; the reel row offers Reel C.
+  const sheet = await screen.findByRole('dialog', { name: 'Add to tonight' })
+  const reelRow = await within(sheet).findByRole('button', { name: /^A reel/ })
+  expect(reelRow).toHaveTextContent('Reel C')
+  await userEvent.click(reelRow)
 
   expect(await screen.findByText('Reel C')).toBeInTheDocument()
   expect(screen.getByText('5:40 of 30:00 planned')).toBeInTheDocument()
@@ -184,9 +186,11 @@ test('an item added before starting stays when a suggestion is answered after it
       items: [...recommendation.items, reel(t(6, 'Reel D', 'REEL', 45))] } }
   render(<App date="2026-12-05" />)
   await userEvent.click(await screen.findByRole('button', { name: 'Add item' }))
-  await userEvent.click(await screen.findByRole('button', { name: 'Tunes of one type' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Reel' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+  // Each row shows what the engine would pick; the reel row offers Reel C.
+  const sheet = await screen.findByRole('dialog', { name: 'Add to tonight' })
+  const reelRow = await within(sheet).findByRole('button', { name: /^A reel/ })
+  expect(reelRow).toHaveTextContent('Reel C')
+  await userEvent.click(reelRow)
   await screen.findByText('Reel C')
 
   await userEvent.click(screen.getByRole('button', { name: 'No thanks' }))
@@ -212,4 +216,21 @@ test('a swap while the session still can’t start: the start carries the swappe
   const logged = (writes[2]?.body as { items: { tunes: { tuneId: number; played: boolean }[] }[] }).items
   expect(logged.map((item) => item.tunes.map((tune) => `${tune.tuneId}:${tune.played}`)))
     .toEqual([['1:false', '2:false', '4:true'], ['3:false']])
+})
+
+test('"One tune of my choosing": tunes already tonight can\'t be picked; another is added on its own', async () => {
+  render(<App date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Add item' }))
+  const sheet = await screen.findByRole('dialog', { name: 'Add to tonight' })
+  await userEvent.click(await within(sheet).findByRole('button', { name: 'One tune of my choosing' }))
+
+  const choose = screen.getByRole('dialog', { name: 'A tune of your choosing' })
+  expect(within(choose).getByRole('button', { name: /^Reel A/ })).toBeDisabled()
+  expect(within(choose).getByRole('button', { name: /^Reel B/ })).toBeDisabled()
+  expect(within(choose).queryByRole('button', { name: /^Reel D/ })).not.toBeInTheDocument()
+  await userEvent.click(within(choose).getByRole('button', { name: /^Reel C/ }))
+
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(screen.getByText('Reel C')).toBeInTheDocument()
+  expect(screen.getByText('5:40 of 30:00 planned')).toBeInTheDocument()
 })
