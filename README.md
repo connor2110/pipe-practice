@@ -12,8 +12,9 @@ favourites over and over.
 
 *Screenshots use made-up tune names.*
 
-**Status: release 1.** The engine, a REST API with PostgreSQL, and the web app, running together
-in Docker Compose. See [`docs/PLAN.md`](docs/PLAN.md) for the plan and the rules, and
+**Status: release 2.** The engine, a REST API with PostgreSQL, and the web app, running together
+in Docker Compose. The app installs on a phone and works offline: tonight's session is kept on the
+phone and sent when there's a signal. See [`docs/PLAN.md`](docs/PLAN.md) for the plan and the rules, and
 [`docs/DESIGN.md`](docs/DESIGN.md) for the design.
 
 ## How it decides
@@ -26,6 +27,17 @@ order of preference:
 2. Fewest plays in the last 4 weeks, compared only with tunes of the same type.
 3. Among tunes with equal plays, the one paired least often with the tunes already in the item.
 4. The longest since last played, then the order of the repertoire, so the result is repeatable.
+
+With **Advanced** on in Settings, three more things come in, for pipers who want them:
+
+- **Focus tunes**: a tune being polished comes up about twice as often as the rest of its type
+  (its plays count half).
+- **Timed blocks**: a warm-up or technique block in a plan, named by the piper. It counts towards
+  the session's time with a countdown while playing, but isn't logged.
+- **Tune keys**: tunes can have a key (A, D, B minor or G). In a set of one type, such as two 6/8
+  marches, a tune in a key the set hasn't got comes first among tunes equally behind. MSRs and
+  other formats are left as they are. Keys are learnt from what pipers enter, and suggested for a
+  tune name once they agree.
 
 Tunes picked tonight count as played, so a tune comes round twice in one session only when every
 other tune of its type is already in it. A fixed set (a medley, or another group of the piper's
