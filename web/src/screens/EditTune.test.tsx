@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 import type { TuneTypeInfo } from '../api'
@@ -30,7 +30,10 @@ beforeEach(() => {
       ])
     }
     if (path === '/api/tunes/7' && method === 'DELETE') {
-      return Response.json({ detail: 'Reel A has been played, so its history is in the log: pause it instead' },
+      return new Response(null, { status: 204 })
+    }
+    if (path === '/api/tunes/8' && method === 'DELETE') {
+      return Response.json({ detail: 'Reel B is the only tune in Practice Medley: delete the set first, or pause the tune instead' },
         { status: 409 })
     }
     if (path === '/api/tunes/8') {
@@ -158,11 +161,40 @@ test('a piobaireachd is short, medium or long', async () => {
     { name: 'Piobaireachd A', type: 'PIOBAIREACHD', inRotation: true, notes: '', piobaireachdLength: 'LONG' })
 })
 
-test('a tune with history is paused rather than deleted, and the app says so', async () => {
-  render(<EditTune tuneId={7} types={types} date="2026-12-05" onClose={vi.fn()} />)
+test('deleting a tune asks first in a sheet, which offers to pause it instead', async () => {
+  const onClose = vi.fn()
+  render(<EditTune tuneId={7} types={types} inSets={['Practice Medley']} date="2026-12-05" onClose={onClose} />)
 
   await userEvent.click(await screen.findByRole('button', { name: 'Delete this tune' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Delete it' }))
+  const sheet = screen.getByRole('dialog', { name: 'Delete Reel A?' })
+  expect(sheet).toHaveTextContent('It leaves your repertoire and Practice Medley.')
+  expect(sheet).toHaveTextContent('still count towards your streak')
+  await userEvent.click(within(sheet).getByRole('button', { name: 'Pause it instead' }))
 
-  expect(await screen.findByRole('alert')).toHaveTextContent('pause it instead')
+  await waitFor(() => expect(onClose).toHaveBeenCalledWith(true))
+  expect(saves()).toEqual([{ method: 'PUT', path: '/api/tunes/7',
+    body: { name: 'Reel A', type: 'REEL', lengthSeconds: 50, notes: '', inRotation: false } }])
+})
+
+test('"Delete" in the sheet deletes the tune; "Cancel" closes it', async () => {
+  const onClose = vi.fn()
+  render(<EditTune tuneId={7} types={types} date="2026-12-05" onClose={onClose} />)
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Delete this tune' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+  await userEvent.click(screen.getByRole('button', { name: 'Delete this tune' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+  await waitFor(() => expect(onClose).toHaveBeenCalledWith(true))
+  expect(sent.some((call) => call.method === 'DELETE' && call.path === '/api/tunes/7')).toBe(true)
+})
+
+test("when a tune can't be deleted, the app says why", async () => {
+  render(<EditTune tuneId={8} types={types} date="2026-12-05" onClose={vi.fn()} />)
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Delete this tune' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('only tune in Practice Medley')
 })
