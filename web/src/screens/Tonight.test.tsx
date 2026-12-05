@@ -174,9 +174,32 @@ test("if the session can't be started, the next tick tries again", async () => {
 
   await userEvent.click(screen.getByRole('button', { name: 'Reel A: not played' }))
 
+  // The first tick, which never reached the log, goes with the second.
   await waitFor(() => expect(writes()).toEqual([
     'POST /api/sessions',
     'POST /api/sessions',
+    'PATCH /api/sessions/42/items/0/tunes/1 {"played":true}',
+    'PATCH /api/sessions/42/items/0/tunes/2 {"played":true}',
+  ]))
+  await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+})
+
+test("a tick whose write failed is sent again with the next, and the warning stays until it is", async () => {
+  render(<App date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: '2/4 March A: not played' }))
+  await waitFor(() => expect(writes()).toHaveLength(2))
+  failingTicks = true
+  await userEvent.click(screen.getByRole('button', { name: 'Strathspey A: not played' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save that")
+
+  failingTicks = false
+  await userEvent.click(screen.getByRole('button', { name: 'Reel A: not played' }))
+
+  await waitFor(() => expect(writes()).toEqual([
+    'POST /api/sessions',
+    'PATCH /api/sessions/42/items/0/tunes/0 {"played":true}',
+    'PATCH /api/sessions/42/items/0/tunes/1 {"played":true}',
+    'PATCH /api/sessions/42/items/0/tunes/1 {"played":true}',
     'PATCH /api/sessions/42/items/0/tunes/2 {"played":true}',
   ]))
   await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())

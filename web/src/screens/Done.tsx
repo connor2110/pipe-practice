@@ -18,11 +18,12 @@ export function Done({ date, items, log, onBack, onFinish }: {
   onFinish: () => void
 }) {
   // Once tonight's ticks have reached the log, the streak and the next plan include tonight. If
-  // any didn't, the figures wait rather than show a streak that leaves tonight out.
+  // any didn't, the figures wait rather than show a streak that leaves tonight out. They load
+  // again after a correction here, and once a failed write has gone through.
   const progress = useLoad(async () => {
     await log.saved()
     return api.progress(date)
-  }, date)
+  }, `${date}/${log.played.flat().map(Number).join('')}/${log.error ?? ''}`)
   const planned = items.reduce((sum, item) => sum + item.tunes.length, 0)
   const tunesPlayed = log.played.flat().filter(Boolean).length
 

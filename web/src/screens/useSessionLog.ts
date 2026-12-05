@@ -18,31 +18,37 @@ export interface SessionLog {
   mark: (item: number, tune: number, played: boolean) => void
   /** Puts the session in the log now (when "Start playing" is pressed). */
   start: () => void
-  /** Resolves once everything marked so far has reached the log; rejects if any of it didn't. */
+  /** Resolves once every tick so far has reached the log; rejects while any hasn't. */
   saved: () => Promise<void>
-  /** Why the last write failed, if it did. */
+  /** Why the log is behind the screen, while it is. */
   error: string | null
 }
 
 /**
  * Logs tonight as the piper goes (docs/PLAN.md, "log as you go"). The session goes into the log
  * when playing starts or the first tune is ticked; each tick after that is written straight away.
- * Writes are queued, so they reach the log in the order they were made. If starting the session
- * fails, the next write tries again rather than failing for good.
+ *
+ * A tick waits in `unsent` until the log has it. Every write sends whatever is waiting, in the
+ * order it was ticked, so a tick whose write failed goes again with the next one rather than
+ * being lost; the error stays until nothing is waiting. Writes run one at a time, in order. If
+ * starting the session fails, the next write tries that again too.
  */
 export function useSessionLog(date: string, planId: number, lengthSeconds: number, items: Item[],
   resume?: Resume): SessionLog {
   const [played, setPlayed] = useState<Played>(() => resume?.played ?? items.map((item) => item.tunes.map(() => false)))
   const [error, setError] = useState<string | null>(null)
   const [loggedId, setLoggedId] = useState<number | null>(resume?.sessionId ?? null)
-  const sessionId = useRef<Promise<number> | null>(resume ? Promise.resolve(resume.sessionId) : null)
+  const sessionId = useRef<number | null>(resume?.sessionId ?? null)
   const queue = useRef<Promise<void>>(Promise.resolve())
-  // The last write's failure, so saved() can say tonight isn't all in the log.
-  const failure = useRef<string | null>(null)
+  // Ticks the log doesn't have yet, by "item/tune", with the value to write. A Map keeps the order
+  // they were made, and a later tick of the same tune replaces the earlier one.
+  const unsent = useRef(new Map<string, { item: number; tune: number; played: boolean }>())
+  // Whether the session should be in the log even with nothing ticked ("Start playing").
+  const wanted = useRef(resume !== undefined)
 
-  function started(): Promise<number> {
+  async function ensureStarted(): Promise<number> {
     if (sessionId.current === null) {
-      const starting = api.startSession({
+      const session = await api.startSession({
         date,
         lengthMinutes: Math.round(lengthSeconds / 60),
         sessionPlanId: planId,
@@ -50,43 +56,49 @@ export function useSessionLog(date: string, planId: number, lengthSeconds: numbe
           fixedSetId: item.fixedSetId,
           tunes: item.tunes.map((tune) => ({ tuneId: tune.id, played: false })),
         })),
-      }).then((session) => {
-        setLoggedId(session.id)
-        return session.id
       })
-      sessionId.current = starting
-      // A failed start isn't kept: the next write asks again.
-      starting.catch(() => {
-        if (sessionId.current === starting) sessionId.current = null
-      })
+      sessionId.current = session.id
+      setLoggedId(session.id)
     }
     return sessionId.current
   }
 
-  function write(step: () => Promise<unknown>) {
+  /** Sends what's waiting; stops at the first failure, leaving the rest to wait. */
+  async function send(): Promise<void> {
+    if (!wanted.current) return
+    const id = await ensureStarted()
+    for (const [key, tick] of unsent.current) {
+      await api.markPlayed(id, tick.item, tick.tune, tick.played)
+      // Only if the tune wasn't ticked again while this write was on its way.
+      if (unsent.current.get(key) === tick) unsent.current.delete(key)
+    }
+  }
+
+  function flush() {
     queue.current = queue.current
-      .then(async () => {
-        await step()
-        failure.current = null
-        setError(null)
-      })
-      .catch((thrown: unknown) => {
-        failure.current = thrown instanceof Error ? thrown.message : String(thrown)
-        setError(failure.current)
-      })
+      .then(send)
+      .then(() => setError(null))
+      .catch((thrown: unknown) => setError(thrown instanceof Error ? thrown.message : String(thrown)))
   }
 
   return {
     played,
     sessionId: loggedId,
     error,
-    start: () => write(started),
+    start: () => {
+      wanted.current = true
+      flush()
+    },
     mark: (item, tune, value) => {
       setPlayed((now) => now.map((row, i) => (i === item ? row.map((flag, t) => (t === tune ? value : flag)) : row)))
-      write(async () => api.markPlayed(await started(), item, tune, value))
+      wanted.current = true
+      unsent.current.set(`${item}/${tune}`, { item, tune, played: value })
+      flush()
     },
     saved: () => queue.current.then(() => {
-      if (failure.current !== null) throw new Error(failure.current)
+      if (unsent.current.size > 0 || (wanted.current && sessionId.current === null)) {
+        throw new Error('Some of tonight isn\'t in the log yet')
+      }
     }),
   }
 }
