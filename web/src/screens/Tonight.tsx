@@ -11,6 +11,7 @@ import { Swap } from './Swap'
 import { swapTune } from './swapTune'
 import { Tick } from './Tick'
 import { keepNextNight, recommendTonight, usedUpTo } from './keptRecommendation'
+import { blankPlayed, isTimed } from './timed'
 import { clearInProgress, leftovers, readInProgress, saveInProgress, sendLeftovers } from './tonightInProgress'
 import { InstalledBlocks } from './Installed'
 import { NotSaved, OfflineNote } from './Offline'
@@ -332,7 +333,7 @@ function TonightSession({ date, recommendation, items: planned, dropped, choices
       {adding && (
         <AddItem date={date} items={items} onCancel={() => setAdding(false)} onAdd={(item) => {
           if (log.started) {
-            log.change([...items, item], [...log.played, item.tunes.map(() => false)])
+            log.change([...items, item], [...log.played, ...blankPlayed([item])])
           } else {
             onAddBeforeStart(item)
           }
@@ -419,6 +420,20 @@ function ItemBlock({ item, index, log, upNext, dropped, repeats, onToggleDrop }:
         )}
       </div>
       <ul className="hairline-list">
+        {isTimed(item) && (() => {
+          // A warm-up or the like: one tick for "done", kept on the phone, not logged.
+          const done = log.played[index]?.[0] ?? false
+          return (
+            <li className={`tune-row${done ? ' played' : ''}`}>
+              <span className="block-text">
+                <span className="secondary block-detail">A timed block: it counts towards tonight's time, not the log.</span>
+              </span>
+              <span className="tune-figures">
+                <Tick played={done} label={item.name} onToggle={() => log.mark(index, 0, !done)} />
+              </span>
+            </li>
+          )
+        })()}
         {item.tunes.map((tune, t) => {
           const played = log.played[index]?.[t] ?? false
           return (

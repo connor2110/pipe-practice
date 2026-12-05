@@ -7,6 +7,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import java.time.Duration;
 
 /**
  * One block of a session plan as stored: a kind, the fields that kind uses, and how many. The
@@ -15,8 +16,8 @@ import jakarta.persistence.Enumerated;
 @Embeddable
 public class PlanBlock {
 
-    /** The four kinds of block, as the engine's {@link ItemKind}. */
-    public enum Kind { FORMAT, TYPE, ANY_FIXED_SET, FIXED_SET }
+    /** The kinds of block, as the engine's {@link ItemKind}. TIMED: a warm-up or the like. */
+    public enum Kind { FORMAT, TYPE, ANY_FIXED_SET, FIXED_SET, TIMED }
 
     @Enumerated(EnumType.STRING)
     @Column(name = "kind", nullable = false)
@@ -38,11 +39,26 @@ public class PlanBlock {
     @Column(name = "count", nullable = false)
     private int count;
 
+    /** For TIMED: the piper's name for it, such as Warm-up. */
+    @Column(name = "label")
+    private String label;
+
+    /** For TIMED: how long, in minutes. */
+    @Column(name = "minutes")
+    private Integer minutes;
+
     /** For JPA. */
     protected PlanBlock() {
     }
 
     PlanBlock(Kind kind, String formatId, TuneType tuneType, Integer size, Long fixedSetId, int count) {
+        this(kind, formatId, tuneType, size, fixedSetId, count, null, null);
+    }
+
+    PlanBlock(Kind kind, String formatId, TuneType tuneType, Integer size, Long fixedSetId, int count, String label,
+            Integer minutes) {
+        this.label = label;
+        this.minutes = minutes;
         this.kind = kind;
         this.formatId = formatId;
         this.tuneType = tuneType;
@@ -58,6 +74,7 @@ public class PlanBlock {
             case TYPE -> new ItemKind.OfType(tuneType, size);
             case ANY_FIXED_SET -> new ItemKind.AnyFixedSet();
             case FIXED_SET -> new ItemKind.NamedFixedSet(String.valueOf(fixedSetId));
+            case TIMED -> new ItemKind.Timed(label, Duration.ofMinutes(minutes));
         };
         return new Block(itemKind, count);
     }
@@ -84,5 +101,13 @@ public class PlanBlock {
 
     public int getCount() {
         return count;
+    }
+
+    public String getLabel() {
+        return label;
+    }
+
+    public Integer getMinutes() {
+        return minutes;
     }
 }

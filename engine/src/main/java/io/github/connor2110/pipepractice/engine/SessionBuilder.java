@@ -8,6 +8,7 @@ import io.github.connor2110.pipepractice.engine.model.Repertoire;
 import io.github.connor2110.pipepractice.engine.model.Tune;
 import io.github.connor2110.pipepractice.engine.model.TuneType;
 import io.github.connor2110.pipepractice.engine.log.PracticeLog;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -102,6 +103,8 @@ final class SessionBuilder {
             case ItemKind.AnyFixedSet() -> "No fixed sets in rotation, so the fixed set was left out.";
             case ItemKind.NamedFixedSet(String id) ->
                     "The fixed set " + repertoire.fixedSet(id).orElseThrow().name() + " is paused, so it was left out.";
+            // A timed block needs nothing in rotation, so it's always filled.
+            case ItemKind.Timed _ -> throw new IllegalStateException("A timed block is always filled");
         };
     }
 
@@ -158,6 +161,8 @@ final class SessionBuilder {
                         pickFixedSet(repertoire.fixedSets().stream().filter(FixedSet::inRotation).toList());
                 case ItemKind.NamedFixedSet(String id) ->
                         pickFixedSet(repertoire.fixedSet(id).filter(FixedSet::inRotation).stream().toList());
+                case ItemKind.Timed(String label, Duration length) ->
+                        Optional.of(new PracticeItem.Timed(label, length));
             };
         }
 

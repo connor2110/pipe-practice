@@ -4,6 +4,7 @@ import io.github.connor2110.pipepractice.api.NotFoundException;
 import io.github.connor2110.pipepractice.api.fixedset.FixedSetRepository;
 import io.github.connor2110.pipepractice.api.format.FormatRepository;
 import io.github.connor2110.pipepractice.engine.model.Format;
+import io.github.connor2110.pipepractice.engine.model.ItemKind;
 import io.github.connor2110.pipepractice.engine.model.TuneType;
 import jakarta.persistence.EntityManager;
 import jakarta.validation.Valid;
@@ -14,6 +15,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.net.URI;
+import java.time.Duration;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -40,14 +42,18 @@ class SessionPlanController {
     /**
      * One block. Give the fields its kind needs: FORMAT a {@code format} id ("msr", or an own
      * format's number); TYPE a {@code type} and a {@code size} (default 1); ANY_FIXED_SET nothing
-     * more; FIXED_SET a {@code fixedSetId}. {@code count} defaults to 1.
+     * more; FIXED_SET a {@code fixedSetId}; TIMED (a warm-up or the like) a {@code label} and
+     * {@code minutes}. {@code count} defaults to 1.
+     *
+     * @param label for TIMED: the piper's name for it, at most 40 characters
+     * @param minutes for TIMED: how long, 1 to 60
      */
     record BlockBody(@NotNull PlanBlock.Kind kind, String format, TuneType type, @Positive @Max(20) Integer size,
-            Long fixedSetId, @Positive @Max(20) Integer count) {
+            Long fixedSetId, @Positive @Max(20) Integer count, String label, Integer minutes) {
 
         static BlockBody of(PlanBlock block) {
             return new BlockBody(block.getKind(), block.getFormatId(), block.getTuneType(), block.getSize(),
-                    block.getFixedSetId(), block.getCount());
+                    block.getFixedSetId(), block.getCount(), block.getLabel(), block.getMinutes());
         }
     }
 
@@ -154,6 +160,10 @@ class SessionPlanController {
         boolean format = body.format() != null;
         boolean type = body.type() != null || body.size() != null;
         boolean set = body.fixedSetId() != null;
+        boolean timed = body.label() != null || body.minutes() != null;
+        if (body.kind() != PlanBlock.Kind.TIMED) {
+            require(!timed, "Only a TIMED block takes a label and minutes");
+        }
         return switch (body.kind()) {
             case FORMAT -> {
                 require(format && !type && !set, "A FORMAT block needs a format, and nothing else");
@@ -173,6 +183,13 @@ class SessionPlanController {
                 require(set && !format && !type, "A FIXED_SET block needs a fixedSetId, and nothing else");
                 require(fixedSets.existsById(body.fixedSetId()), "No fixed set with id " + body.fixedSetId());
                 yield new PlanBlock(PlanBlock.Kind.FIXED_SET, null, null, null, body.fixedSetId(), count);
+            }
+            case TIMED -> {
+                require(!format && !type && !set, "A TIMED block takes a label and minutes, and nothing else");
+                require(body.minutes() != null, "A TIMED block needs minutes, 1 to 60");
+                // The engine's own checks: a name of 1 to 40 characters, and at most an hour.
+                ItemKind.Timed checked = new ItemKind.Timed(body.label(), Duration.ofMinutes(body.minutes()));
+                yield new PlanBlock(PlanBlock.Kind.TIMED, null, null, null, null, count, checked.label(), body.minutes());
             }
         };
     }

@@ -1,14 +1,16 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Item } from '../api'
 import { minutesAndSeconds } from '../format'
 import { SLOT_NAMES } from './slots'
 import { Tick } from './Tick'
+import { isTimed } from './timed'
 import type { SessionLog } from './useSessionLog'
 
-/** Seconds of the tunes marked played. */
+/** Seconds of the tunes marked played, and of the timed blocks (a warm-up) done. */
 export function secondsPlayed(items: Item[], played: boolean[][]): number {
-  return items.reduce((total, item, i) =>
-    total + item.tunes.reduce((sum, tune, t) => sum + (played[i]?.[t] ? tune.lengthSeconds : 0), 0), 0)
+  return items.reduce((total, item, i) => total + (isTimed(item)
+    ? (played[i]?.[0] ? item.lengthSeconds : 0)
+    : item.tunes.reduce((sum, tune, t) => sum + (played[i]?.[t] ? tune.lengthSeconds : 0), 0)), 0)
 }
 
 /**
@@ -30,8 +32,9 @@ export function Playing({ items, log, current, onMove, onWhole, onDone, onSwap }
   if (item === undefined) {
     return null
   }
-  const toGo = items.slice(current).reduce((total, it, offset) =>
-    total + it.tunes.reduce((sum, tune, t) => sum + (log.played[current + offset]?.[t] ? 0 : tune.lengthSeconds), 0), 0)
+  const toGo = items.slice(current).reduce((total, it, offset) => total + (isTimed(it)
+    ? (log.played[current + offset]?.[0] ? 0 : it.lengthSeconds)
+    : it.tunes.reduce((sum, tune, t) => sum + (log.played[current + offset]?.[t] ? 0 : tune.lengthSeconds), 0)), 0)
 
   function next() {
     setPartly(false)
@@ -65,6 +68,13 @@ export function Playing({ items, log, current, onMove, onWhole, onDone, onSwap }
         </span>
       </div>
 
+      {isTimed(item) ? (
+        <TimedNowPlaying key={current} item={item} onDone={() => {
+          log.mark(current, 0, true)
+          next()
+        }} onSkip={next} />
+      ) : (
+      <>
       <section className="now-playing" aria-label="Now playing">
         <div className="item-heading">
           <span className="block-label">{item.name}</span>
@@ -105,6 +115,8 @@ export function Playing({ items, log, current, onMove, onWhole, onDone, onSwap }
           </>
         )}
       </div>
+      </>
+      )}
 
       {current + 1 < items.length && (
         <section aria-label="Up next" className="up-next">
@@ -120,5 +132,51 @@ export function Playing({ items, log, current, onMove, onWhole, onDone, onSwap }
         </section>
       )}
     </main>
+  )
+}
+
+/**
+ * A timed block (a warm-up or the like) while playing: a countdown from its minutes. It starts
+ * when the piper presses Start, can be paused, and at nought marks the block done and moves on
+ * (DESIGN.md: "countdown timer, then on"; Connor, 5 Dec 2026). "Done" moves on early; "Skip"
+ * moves on without marking it done.
+ */
+function TimedNowPlaying({ item, onDone, onSkip }: { item: Item; onDone: () => void; onSkip: () => void }) {
+  const [left, setLeft] = useState(item.lengthSeconds)
+  const [running, setRunning] = useState(false)
+  useEffect(() => {
+    if (!running) return
+    const timer = setInterval(() => setLeft((seconds) => Math.max(0, seconds - 1)), 1000)
+    return () => clearInterval(timer)
+  }, [running])
+  useEffect(() => {
+    if (left === 0) {
+      if (typeof navigator.vibrate === 'function') navigator.vibrate(300)
+      onDone()
+    }
+    // Only when the countdown reaches nought.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [left])
+  return (
+    <>
+      <section className="now-playing" aria-label="Now playing">
+        <div className="item-heading">
+          <span className="block-label">{item.name}</span>
+          <span className="tag tag-gold">Now</span>
+        </div>
+        <p className="tune-name big-tune-name figures countdown" role="timer" aria-live="off"
+          aria-label={`${minutesAndSeconds(left)} left`}>{minutesAndSeconds(left)}</p>
+        <p className="secondary">It counts towards tonight's time, and isn't logged.</p>
+      </section>
+      <div className="playing-actions">
+        <button type="button" className="primary-button" onClick={() => setRunning(!running)}>
+          {running ? 'Pause' : left < item.lengthSeconds ? 'Carry on' : 'Start'}
+        </button>
+        <div className="outlined-pair">
+          <button type="button" className="chip" onClick={onDone}>Done</button>
+          <button type="button" className="chip" onClick={onSkip}>Skip</button>
+        </div>
+      </div>
+    </>
   )
 }

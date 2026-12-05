@@ -118,8 +118,8 @@ two weeks are ordinary sessions.
 - **Solo material only.** Band practice comes later as a space of its own (§9).
 
 **Out of version 1:** bands, sharing, payments, phone apps, reminders, AI-assisted
-editing, warm-up blocks, audio, sheet music and metronomes. (Focus tunes came in with the
-Advanced setting: §9.)
+editing, audio, sheet music and metronomes. (Focus tunes and warm-up blocks came in with
+the Advanced setting: §9.)
 
 ## 5. Recommendation rules (the engine)
 
@@ -345,7 +345,8 @@ Document it with OpenAPI.
    - **Focus tunes:** flag tunes being polished so they come up more often than the
      rest of their type, e.g. double the share. Built (5 Dec 2026): see §9, "Advanced".
    - **Warm-up and technique:** a timed block in a session plan ("Warm-up, 5 minutes")
-     that counts towards the session's time but isn't tracked or balanced.
+     that counts towards the session's time but isn't tracked or balanced. Built (5 Dec
+     2026): see §9, "Timed blocks".
 
 ## 9. Decided (3-5 Dec 2026)
 
@@ -370,7 +371,13 @@ Document it with OpenAPI.
   tune can't come a second time until every other tune of its type has had a turn
   (never the same tune twice in an item while another is free; use every tune of a type
   before repeating one tonight), so its share is as near twice as those nights allow.
-- **Tunes only in version 1:** no warm-up or technique blocks. Also noted for later.
+- **Timed blocks, with Advanced on** (Connor, 5 Dec 2026). A plan can have a timed block,
+  such as a warm-up or technique: the piper names it ("Warm-up" and "Technique" are
+  offered) and gives its minutes (1 to 60). It counts towards the session's time but isn't
+  logged or balanced. While playing it counts down from Start, can be paused, and at nought
+  is marked done and moves on; "Done" moves on early and "Skip" leaves it not done. On a
+  short night it may be dropped: after the other items, before the last MSR, piobaireachd
+  or fixed set. A longer night never adds another.
 - **Tune lengths default by type,** and the piper can change any tune's length.
 - **Parts per type:** 4 for a 2/4 march, 6/8 march, strathspey, reel, hornpipe and jig;
   2 for a 3/4 march, 4/4 march, 9/8 march, 12/8 march and slow air.

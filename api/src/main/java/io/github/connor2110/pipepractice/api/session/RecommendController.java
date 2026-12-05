@@ -135,6 +135,7 @@ class RecommendController {
             case FIXED_SET -> body.fixedSetId() == null
                     ? new ItemKind.AnyFixedSet()
                     : new ItemKind.NamedFixedSet(String.valueOf(body.fixedSetId()));
+            case TIMED -> throw new IllegalArgumentException("A timed block has no tunes to fill in");
         };
         List<PracticeItem> tonight = body.items().stream().map(item -> item.toEngine(snapshot.repertoire())).toList();
         return new ItemAnswer(recommender.fill(request(snapshot, body.date()), tonight, kind)
@@ -147,6 +148,9 @@ class RecommendController {
         List<PracticeItem> tonight = body.items().stream().map(item -> item.toEngine(snapshot.repertoire())).toList();
         if (body.index() >= tonight.size()) {
             throw new IllegalArgumentException("Tonight has no item " + body.index());
+        }
+        if (tonight.get(body.index()) instanceof PracticeItem.Timed) {
+            throw new IllegalArgumentException("A timed block has no tunes to swap");
         }
         return new ItemAnswer(recommender.replace(request(snapshot, body.date()), tonight, body.index())
                 .map(ItemBody::of).orElse(null));
