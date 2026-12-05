@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 import type { FixedSet, Format, SessionPlan, TuneTypeInfo } from '../api'
@@ -146,6 +146,21 @@ test("without a pointer, the grip's arrow keys move the block, and the move is r
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(saved).toHaveLength(1))
   expect((saved[0]?.body as { blocks: { kind: string }[] }).blocks.map((block) => block.kind)).toEqual(['FORMAT', 'TYPE'])
+})
+
+test('after a cancelled drag, the grip still opens the arrows from the keyboard', async () => {
+  const layout = laidOut()
+  render(<Plans date="2026-12-05" />)
+  const grip = await screen.findByRole('button', { name: 'Move 3/4 marches' })
+
+  fireEvent.pointerDown(grip, { button: 0, pointerId: 1, clientY: 30 })
+  fireEvent.pointerMove(grip, { pointerId: 1, clientY: 100 })
+  fireEvent.pointerCancel(grip, { pointerId: 1 })
+  grip.focus()
+  await userEvent.keyboard('{Enter}')
+
+  expect(screen.getByRole('button', { name: 'Move 3/4 marches down' })).toBeInTheDocument()
+  layout.mockRestore()
 })
 
 test('a block can be taken out', async () => {
@@ -297,4 +312,39 @@ test('with Advanced off, no timed block is offered', async () => {
   await userEvent.click(within(await screen.findByRole('region', { name: 'Plan A' })).getByRole('button', { name: 'Add block' }))
   expect(within(screen.getByRole('dialog', { name: 'Add a block' })).queryByRole('region', { name: 'A timed block' }))
     .not.toBeInTheDocument()
+})
+
+test('the rotation saves one move at a time: a second move waits for the first save', async () => {
+  const planB: SessionPlan = { ...planA, id: 2, name: 'Plan B', rotationOrder: 2 }
+  const planC: SessionPlan = { ...planA, id: 3, name: 'Plan C', rotationOrder: 3 }
+  let finish: (() => void) | null = null
+  vi.mocked(fetch).mockImplementation(async (path, init) => {
+    if ((init?.method ?? 'GET') !== 'GET') {
+      saved.push({ method: 'PUT', path: String(path), body: JSON.parse(String(init?.body)) })
+      await new Promise<void>((resolve) => {
+        finish = resolve
+      })
+      return Response.json([])
+    }
+    if (path === '/api/session-plans') return Response.json([planA, planB, planC])
+    if (String(path).startsWith('/api/progress')) return Response.json({ streaks: { current: 0, longest: 0 }, nextPlan: { id: 1, name: 'Plan A' }, tunes: [], fixedSets: [] })
+    if (path === '/api/tune-types') return Response.json(types)
+    if (path === '/api/formats') return Response.json(formats)
+    if (path === '/api/fixed-sets') return Response.json(fixedSets)
+    return Response.json({ usualMinutes: 30, targetDate: null, targetName: null, usualLengths: {} })
+  })
+  render(<Plans date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Change the order' }))
+
+  screen.getByRole('button', { name: 'Move Plan C' }).focus()
+  await userEvent.keyboard('{ArrowUp}')
+  await userEvent.keyboard('{ArrowUp}')
+  // The second waited: the arrows are off while the first is saved.
+  expect(saved.map((s) => s.body)).toEqual([{ planIds: [1, 3, 2] }])
+  expect(screen.getByRole('button', { name: 'Move Plan C up' })).toBeDisabled()
+
+  await act(async () => finish?.())
+  await userEvent.click(screen.getByRole('button', { name: 'Move Plan C up' }))
+  expect(saved.map((s) => s.body)).toEqual([{ planIds: [1, 3, 2] }, { planIds: [3, 1, 2] }])
+  await act(async () => finish?.())
 })

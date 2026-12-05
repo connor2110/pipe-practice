@@ -237,7 +237,9 @@ function PlanEditor({ plan, catalogue, suggestedName, onSaved, startAdding = fal
 
 /**
  * The order the plans rotate in (A, B, C, A...). Each move, by dragging the grip, its arrow keys
- * or the arrows, is saved straight away; if the save fails, the plan goes back and says so.
+ * or the arrows, is saved straight away; if the save fails, the plan goes back and says so. One
+ * move is saved at a time: while it is, the others wait, so the saved order is always the one on
+ * screen and a failure goes back to the order last saved.
  */
 function RotationOrder({ plans, order, onChange, onDone }: {
   plans: SessionPlan[]
@@ -246,17 +248,22 @@ function RotationOrder({ plans, order, onChange, onDone }: {
   onDone: () => void
 }) {
   const [problem, setProblem] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
   const name = (id: number) => plans.find((plan) => plan.id === id)?.name ?? 'A plan'
   async function move(from: number, to: number) {
-    if (to < 0 || to >= order.length || to === from) return
+    if (saving || to < 0 || to >= order.length || to === from) return
     const before = order
-    onChange(moved(order, from, to))
+    const next = moved(order, from, to)
+    onChange(next)
     setProblem(null)
+    setSaving(true)
     try {
-      await api.reorderPlans(moved(order, from, to))
+      await api.reorderPlans(next)
     } catch {
       onChange(before)
       setProblem(`Couldn't save the new order, so ${name(order[from] ?? -1)} is back where it was.`)
+    } finally {
+      setSaving(false)
     }
   }
   const reorder = useReorder({
@@ -275,10 +282,10 @@ function RotationOrder({ plans, order, onChange, onDone }: {
             </button>
             <span className="block-text">{index + 1}. {name(id)}</span>
             <span className="stepper">
-              <button type="button" className="chip" aria-label={`Move ${name(id)} up`} disabled={index === 0}
+              <button type="button" className="chip" aria-label={`Move ${name(id)} up`} disabled={saving || index === 0}
                 onClick={() => void move(index, index - 1)}><ArrowUp size={18} aria-hidden="true" /></button>
               <button type="button" className="chip" aria-label={`Move ${name(id)} down`}
-                disabled={index === order.length - 1} onClick={() => void move(index, index + 1)}>
+                disabled={saving || index === order.length - 1} onClick={() => void move(index, index + 1)}>
                 <ArrowDown size={18} aria-hidden="true" />
               </button>
             </span>

@@ -106,7 +106,11 @@ export function useReorder({ count, onMove, describe }: {
         end()
         if (p?.active && p.to !== p.index) onMove(p.index, p.to)
       },
-      onPointerCancel: end,
+      onPointerCancel: () => {
+        // No click follows a cancelled drag, so nothing is left to swallow one later.
+        dragged.current = false
+        end()
+      },
       onClick: () => {
         if (dragged.current) {
           dragged.current = false
@@ -115,6 +119,8 @@ export function useReorder({ count, onMove, describe }: {
         onClick?.()
       },
       onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
+        // A key is never the end of a drag: the click Enter or Space makes is a tap.
+        dragged.current = false
         const by = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0
         const to = index + by
         if (by === 0 || to < 0 || to >= count) return
