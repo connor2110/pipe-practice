@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 import { App } from '../App'
@@ -41,6 +41,7 @@ let asked: unknown[]
 
 beforeEach(() => {
   asked = []
+  sessionStorage.clear()
   vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
     if (path === '/api/sessions/recommend') {
       asked.push(JSON.parse(String(init?.body)))
@@ -132,6 +133,23 @@ test('once a tune is ticked, tonight is settled and the suggestions go', async (
 
   expect(screen.queryByRole('region', { name: 'Shorter night' })).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: '12:00' })).toBeDisabled()
+})
+
+test('after a reload, tonight keeps the items as answered, not as first suggested', async () => {
+  answer = shorter
+  const first = render(<App date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Drop it' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Reel 1: not played' }))
+  // Once the session is in the log, the tab keeps its copy for a reload.
+  await waitFor(() => expect(sessionStorage.getItem('birl.tonight')).not.toBeNull())
+  first.unmount()
+
+  render(<App date="2026-12-05" />)
+
+  expect(await screen.findByText('10:45 of 12:00 planned')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Reel 1: played' })).toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: 'Shorter night' })).not.toBeInTheDocument()
+  expect(asked).toHaveLength(1)
 })
 
 test('items alike: the later ones are the extra ones', () => {
