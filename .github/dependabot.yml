@@ -29,6 +29,7 @@ updates:
     schedule:
       interval: weekly
     ignore:
-      # typescript-eslint supports TypeScript up to 6.0; move to 7 when it does.
+      # typescript-eslint supports TypeScript below 6.1 (its peer range is <6.1.0), so hold
+      # minor and major updates; move on when it supports a newer TypeScript.
       - dependency-name: typescript
-        update-types: ["version-update:semver-major"]
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
