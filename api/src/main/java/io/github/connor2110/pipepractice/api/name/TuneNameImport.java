@@ -8,6 +8,9 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -21,8 +24,9 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Loads the tune-name catalogue from a file kept outside the repository (the names stay private:
  * Connor, 5 Dec 2026). When the API starts with {@code birl.tune-names.file} set (in Compose,
- * {@code BIRL_TUNE_NAMES_FILE}), it adds every name in that file it doesn't already have. Names
- * already there are left alone, so starting again with the same file changes nothing.
+ * {@code BIRL_TUNE_NAMES_FILE}), it adds every name in that file it doesn't already have, and
+ * removes names imported before that the file no longer has. Names an admin added on the review
+ * panel are kept. Starting again with the same file changes nothing.
  *
  * <p>The file is CSV, UTF-8, with a header row {@code name,type}; a name with a comma is quoted.
  * The type is one of {@link TuneType}'s names, such as {@code MARCH_2_4}. A row with a blank name, a
@@ -57,8 +61,21 @@ class TuneNameImport implements ApplicationRunner {
             added += jdbc.update("INSERT INTO tune_name (name, type) VALUES (?, ?) ON CONFLICT (name, type) DO NOTHING",
                     name.name(), name.type().name());
         }
-        LOG.info("Tune names from {}: {} read, {} added, {} already there, {} rows skipped", file,
-                read.names().size(), added, read.names().size() - added, read.skipped());
+        // The file is the list: names imported before that it no longer has (a corrected spelling,
+        // say) go. Names an admin added on the review panel stay. A file with no names takes
+        // nothing away, so a broken file can't empty the catalogue.
+        int removed = 0;
+        if (!read.names().isEmpty()) {
+            Set<String> inFile = read.names().stream().map(name -> name.name() + "\n" + name.type()).collect(Collectors.toSet());
+            List<Long> gone = jdbc.query("SELECT id, name, type FROM tune_name WHERE NOT from_review", (row, i) ->
+                    inFile.contains(row.getString("name") + "\n" + row.getString("type")) ? null : row.getLong("id"))
+                    .stream().filter(Objects::nonNull).toList();
+            for (Long id : gone) {
+                removed += jdbc.update("DELETE FROM tune_name WHERE id = ?", id);
+            }
+        }
+        LOG.info("Tune names from {}: {} read, {} added, {} already there, {} no longer in it removed, {} rows skipped",
+                file, read.names().size(), added, read.names().size() - added, removed, read.skipped());
     }
 
     /** The names in a CSV text with a {@code name,type} header. */

@@ -3,8 +3,12 @@ package io.github.connor2110.pipepractice.api.name;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import io.github.connor2110.pipepractice.engine.model.TuneKey;
 import io.github.connor2110.pipepractice.engine.model.TuneType;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
 import java.util.stream.IntStream;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -43,16 +47,30 @@ public class TuneNames {
         if (typed.isEmpty()) {
             return List.of();
         }
-        String literal = escapeLike(typed);
         int size = Math.clamp(limit, 1, MAX_RESULTS);
-        List<Suggestion> found = names.search("%" + literal + "%", literal + "%", PageRequest.of(0, size)).stream()
-                .map(name -> new Suggestion(name.getName(), name.getType()))
-                .toList();
+        // As typed; and, for text starting with "the", also without it (Connor, 5 Dec 2026): the
+        // catalogue holds "Duchess of Edinburgh", which "the duchess" must find. As typed first.
+        Map<String, Suggestion> merged = new LinkedHashMap<>();
+        List<String> searches = new ArrayList<>(List.of(typed));
+        withoutThe(typed).ifPresent(searches::add);
+        for (String search : searches) {
+            String literal = escapeLike(search);
+            names.search("%" + literal + "%", literal + "%", PageRequest.of(0, size)).forEach(name ->
+                    merged.putIfAbsent(name.getName() + "/" + name.getType(), new Suggestion(name.getName(), name.getType())));
+        }
+        List<Suggestion> found = merged.values().stream().limit(size).toList();
         // Their keys, where pipers agree, in one query.
         List<TuneKey> agreed = keys.suggested(found);
         return IntStream.range(0, found.size())
                 .mapToObj(i -> new Suggestion(found.get(i).name(), found.get(i).type(), agreed.get(i)))
                 .toList();
+    }
+
+    /** Lowercased text without a leading "the ", if it had one and anything follows. */
+    static Optional<String> withoutThe(String lowercase) {
+        return lowercase.startsWith("the ") && !lowercase.substring(4).isBlank()
+                ? Optional.of(lowercase.substring(4).strip())
+                : Optional.empty();
     }
 
     /** Typed % and _ are letters, not LIKE wildcards. */

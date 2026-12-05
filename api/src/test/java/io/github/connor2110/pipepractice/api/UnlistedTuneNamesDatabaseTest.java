@@ -124,4 +124,17 @@ class UnlistedTuneNamesDatabaseTest {
         assertThat(mvc.get().uri("/tune-names/unlisted").exchange()).bodyJson()
                 .extractingPath("$[*].type").asArray().containsExactly("MARCH_6_8");
     }
+
+    @Test
+    void aNameWithOrWithoutALeadingTheIsTheCataloguesTune() {
+        jdbc.update("INSERT INTO tune_name (name, type) VALUES ('Made-up Duchess of Somewhere', 'MARCH_2_4')");
+        jdbc.update("INSERT INTO tune_name (name, type) VALUES ('The Made-up Gathering', 'REEL')");
+        add("The Made-up Duchess of Somewhere", "MARCH_2_4");
+        add("Made-up Gathering", "REEL");
+
+        assertThat(mvc.get().uri("/tune-names/unlisted").exchange()).bodyJson().isStrictlyEqualTo("[]");
+        // And the search finds it typed with "the".
+        assertThat(mvc.get().uri("/tune-names").param("search", "the made-up duchess").exchange()).bodyJson()
+                .extractingPath("$[*].name").asArray().containsExactly("Made-up Duchess of Somewhere");
+    }
 }
