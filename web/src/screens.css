@@ -418,6 +418,11 @@
   padding-bottom: 8px;
 }
 
+/* A list at the foot of a settings row ends on the row's own hairline, not two. */
+.settings-row > .hairline-list:last-child > li:last-child {
+  border-bottom: none;
+}
+
 .usual-length {
   width: 100%;
 }
@@ -710,9 +715,16 @@
 }
 
 .review-row .field {
-  margin-bottom: 8px;
+  margin-bottom: 14px;
 }
 
 .review-row p {
   margin: 4px 0 8px;
+}
+
+/* A timed block's countdown: big and centred, to read at a glance mid-tune. */
+.countdown {
+  font-size: 72px;
+  text-align: center;
+  margin: 24px 0 8px;
 }
