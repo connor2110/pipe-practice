@@ -315,10 +315,15 @@ Document it with OpenAPI.
    and logging, syncing later.
 3. **Hosted.** AWS (Terraform, deployed by GitHub Actions), Google and Apple sign-in, a
    privacy notice (UK GDPR: names, emails and practice logs are personal data), backups.
+   One small server running the Compose stack (§9, "Hosting shape").
 4. **Reminders:** a push notification on practice days.
-5. **Later:** Stripe subscriptions, then native iOS and Android apps. Apple and Google
-   take a cut of subscriptions sold inside their apps, so check the rules when that
-   comes up.
+5. **Later:** Stripe subscriptions, then the iPhone App Store and Google Play (DESIGN.md,
+   "App stores, for a later release": researched 5 Dec 2026, not signed off, nothing to
+   build yet). Apple and Google take a cut of subscriptions sold inside their apps, and
+   Stripe alone won't be allowed inside either store app. Things that affect earlier
+   work: account deletion also needs a web page that works without the app, and Google
+   sign-in won't work in a wrapped web view, so keep sign-in code easy to swap for a
+   native version.
 6. **Later, for subscribers: edit a session by asking.** The piper types or dictates
    "make tonight 45 minutes, drop one piobaireachd, swap the 9/8s for 3/4s".
    - The AI only turns the sentence into the same edit actions the buttons use. The
@@ -561,6 +566,60 @@ Decided by Connor on 5 Dec 2026, going through the builder's questions:
   for the session with the length suggestion taken and for the plan as planned
   (`dateReportAsPlanned`), and the app uses the one for the night the piper chose. A piper
   who declines a longer night is offered the tunes only the declined items held.
+
+**From the builder notes of 5 Dec 2026 (sections 12 to 21):**
+- **The web app waits for the API on start** (no more "The app's server answered 502"
+  on first start): the API has a health check, and the web container starts once it's
+  healthy.
+- **Hosting shape for release 3** (Connor, 5 Dec 2026): one Lightsail server in London,
+  2 GB (1 GB is too tight for Java, PostgreSQL and the web server), running the Compose
+  stack, not Fargate, a load balancer and RDS (about $13 a month against $68, from AWS's
+  London prices of 25 Nov 2026). HTTPS on the server (Caddy or similar with Let's
+  Encrypt); only ports 80 and 443 open, never the database or API ports. A nightly
+  database dump copied to S3, with a restore actually tested: not optional. GitHub
+  Actions builds and pushes the images and the server pulls them, with AWS access by a
+  role (OIDC), no long-lived keys. A billing alert, and alarms from day one emailed to
+  Connor (memory, CPU, disk, response time). A load test before going live, its result
+  recorded here. Moving off one server is for a reason seen, not a user count: memory
+  above about 80% or CPU pinned in the evenings, the 4 GB server; pipers paying, the
+  database to RDS; downtime at deploys mattering, Fargate with a load balancer.
+  Connor does the AWS account, billing and the Google and Apple sign-in set-up himself.
+- **Geist throughout** (Connor, 5 Dec 2026), weights 400 to 700, replacing Fraunces and
+  Instrument Sans: tune names 600, screen titles and large figures 700.
+- **Loading and waiting** (DESIGN.md, signed off 5 Dec 2026): the "playing through"
+  loader, placeholder rows for lists, "Saving..." on buttons, "Still working..." after
+  about 5 seconds, and a plain sentence with "Try again" in place of any raw error.
+- **A rest between blocks** (Connor, 5 Dec 2026; the planning session's details
+  confirmed by him the same day): a rest between every two items of a session,
+  including either side of a timed block, none before the first or after the last; one
+  fewer rest than items, whatever is dropped, swapped or added. One length for all, in
+  plain Settings, 0 to 10 minutes in half minutes, 2 by default; 0 turns rests off.
+  Rests count towards the session's time, so the fitter includes them (30 minutes with
+  four items is 24 of playing). Never logged, no effect on balance or the streak. While
+  playing a rest counts down and moves on; "Skip rest" moves on at once. Tonight shows
+  "Rest 2:00" as a thin line between items, and the total includes rests; "time played"
+  at the end leaves them out.
+- **Tune-name catalogue** (Connor, 5 Dec 2026): a search starting with "the" also
+  searches without it, and a name with or without a leading "The" is the same tune, so
+  "The Duchess of Edinburgh" matches "Duchess of Edinburgh" and is never put up for
+  review. Nothing is added to the catalogue automatically: only what an admin approves
+  on the review panel.
+- **Drag to reorder** (Connor, 5 Dec 2026): plans in the rotation, the blocks in a plan
+  and the tunes in a fixed set drag by their grip, with a finger or a mouse, without
+  scrolling the page; the others move aside. The grip still takes focus and the arrow
+  keys move the row, announced, for keyboard and screen-reader users. A failed save
+  puts the row back and says so.
+- **Several tunes of one type are one block** (Connor, 5 Dec 2026): a plan block of two
+  or more tunes of one type is one item everywhere: one block on screen headed with the
+  plural ("6/8 marches"), its time the tunes' lengths added together, played as one item,
+  dropped or kept whole on a short night, a rest after it, never between its tunes.
+  Its rows carry no type label; "Up next" sits on the block once; each tune can still
+  be ticked and swapped on its own; a block of one tune keeps the singular heading;
+  the end-of-session log shows it as one row.
+- **Swap any tune from the Tonight overview** (Connor, 5 Dec 2026), by a swap button on
+  its row (DESIGN.md), before or during a session, as Swap works from the playing
+  screen: a ticked tune can't be swapped (untick it first), an MSR's slot keeps its
+  type, a fixed set's tunes can't be swapped, and the block's time and the total update.
 
 ## 10. Open questions
 
