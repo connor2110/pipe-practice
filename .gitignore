@@ -17,6 +17,7 @@ Thumbs.db
 # Secrets never go in the repo
 .env
 .env.*
+!.env.example
 local.properties
 
 # Your own practice files; the made-up samples are in samples/
