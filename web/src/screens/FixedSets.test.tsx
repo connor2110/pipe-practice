@@ -85,3 +85,15 @@ test('a new set needs a name and a tune before it can be saved', async () => {
   await waitFor(() => expect(saved).toEqual([{ method: 'POST', path: '/api/fixed-sets',
     body: { name: 'Band Set', tuneIds: [3], inRotation: true } }]))
 })
+
+test('if the fixed sets don’t load, the tunes still show and only the sets say so', async () => {
+  const served = fetch
+  vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) =>
+    path === '/api/fixed-sets' ? Response.json({ detail: 'The server is busy' }, { status: 503 }) : served(path, init)))
+  render(<Repertoire date="2026-12-05" />)
+
+  expect(await screen.findByText('Reel A')).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Fixed sets' }))
+  expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load your fixed sets")
+})
