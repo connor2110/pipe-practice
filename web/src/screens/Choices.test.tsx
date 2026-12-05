@@ -152,6 +152,50 @@ test('after a reload, tonight keeps the items as answered, not as first suggeste
   expect(asked).toHaveLength(1)
 })
 
+test("answering the date first and then the length keeps the date's extras", async () => {
+  answer = recommendation({
+    lengthSeconds: 900,
+    suggestion: { changes: [{ blockIndex: 0, from: 2, to: 1 }], items: [msr(1), piobaireachd], totalSeconds: 645 },
+    dateReport: {
+      targetDate: '2026-12-12', targetName: 'Winter competition', daysLeft: 7, offeredAdditions: [jigs],
+      tunesStillToPlay: [], fixedSetsStillToPlay: [], fitsInTimeLeft: true,
+    },
+  })
+  render(<App date="2026-12-05" />)
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Add the other 2' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Drop it' }))
+
+  expect(screen.getByText('Jig A')).toBeInTheDocument()
+  expect(screen.queryByText('Reel 2')).not.toBeInTheDocument()
+  expect(screen.getByText('12:55 of 15:00 planned')).toBeInTheDocument()
+})
+
+test("keeping it all: the date's extras leave out what tonight already has", async () => {
+  // Worked out as if MSR 2 were dropped, the extras include its reel; kept, it's already there.
+  const reels: Item = {
+    kind: 'TYPE', format: null, type: 'REEL', fixedSetId: null, name: 'Reels', lengthSeconds: 100,
+    tunes: [{ id: 32, name: 'Reel 2', type: 'REEL', lengthSeconds: 50 }, { id: 60, name: 'Reel X', type: 'REEL', lengthSeconds: 50 }],
+  }
+  answer = recommendation({
+    lengthSeconds: 720,
+    suggestion: { changes: [{ blockIndex: 0, from: 2, to: 1 }], items: [msr(1), piobaireachd], totalSeconds: 645 },
+    dateReport: {
+      targetDate: '2026-12-12', targetName: 'Winter competition', daysLeft: 7, offeredAdditions: [reels],
+      tunesStillToPlay: [22, 61], fixedSetsStillToPlay: [], fitsInTimeLeft: true,
+    },
+  })
+  render(<App date="2026-12-05" />)
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Keep it all' }))
+  const choice = screen.getByRole('region', { name: 'Date coming' })
+  expect(choice).toHaveTextContent("1 still needs a play and isn't in tonight's plan. 1 more comes up in the sessions before then.")
+  await userEvent.click(within(choice).getByRole('button', { name: 'Add the other 1' }))
+
+  expect(screen.getAllByText('Reel 2')).toHaveLength(1)
+  expect(screen.getByText('Reel X')).toBeInTheDocument()
+})
+
 test('items alike: the later ones are the extra ones', () => {
   expect([...itemsNotIn([msr(1), msr(2), piobaireachd], [msr(1), piobaireachd])]).toEqual([1])
   expect(listNames(['MSR'])).toBe('MSR')

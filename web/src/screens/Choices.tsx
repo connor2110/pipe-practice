@@ -21,6 +21,24 @@ export function itemsNotIn(items: Item[], others: Item[]): Set<number> {
   return extra
 }
 
+/**
+ * The date's extra items without what tonight's items already have. The engine works the extras
+ * out as if the length suggestion were taken; if the piper keeps the plan's items instead, some of
+ * their tunes (or a fixed set) may already be in tonight. A group left with no tunes goes.
+ */
+export function extrasNotIn(items: Item[], extras: Item[]): Item[] {
+  const tunes = new Set(items.flatMap((item) => item.tunes.map((tune) => tune.id)))
+  const sets = new Set(items.flatMap((item) => (item.fixedSetId === null ? [] : [item.fixedSetId])))
+  return extras.flatMap((extra) => {
+    if (extra.kind === 'FIXED_SET') {
+      return extra.fixedSetId !== null && sets.has(extra.fixedSetId) ? [] : [extra]
+    }
+    const left = extra.tunes.filter((tune) => !tunes.has(tune.id))
+    if (left.length === 0) return []
+    return [{ ...extra, tunes: left, lengthSeconds: left.reduce((sum, tune) => sum + tune.lengthSeconds, 0) }]
+  })
+}
+
 /** "MSR", "an MSR and 3/4 marches", "MSR, 3/4 marches and Piobaireachd". */
 export function listNames(names: string[]): string {
   if (names.length <= 1) return names.join('')
@@ -93,16 +111,21 @@ export function LongerNight({ recommendation, onAdd, onDecline }: {
  * The fortnight before the date to be ready for: what still needs a play and isn't in tonight's
  * plan, offered as extra items. Both buttons are outlined: "Start playing" stays the one primary.
  */
-export function DateComing({ recommendation, onAdd, onDecline }: {
+export function DateComing({ recommendation, items, onAdd, onDecline }: {
   recommendation: Recommendation
+  /** Tonight's items as answered so far: what they already have isn't offered or counted. */
+  items: Item[]
   onAdd: () => void
   onDecline: () => void
 }) {
   const report = recommendation.dateReport
   if (report === null) return null
-  const offered = report.offeredAdditions
+  const offered = extrasNotIn(items, report.offeredAdditions)
   const offeredTunes = offered.reduce((sum, item) => sum + (item.kind === 'FIXED_SET' ? 1 : item.tunes.length), 0)
-  const later = report.tunesStillToPlay.length + report.fixedSetsStillToPlay.length
+  const tonightsTunes = new Set(items.flatMap((item) => item.tunes.map((tune) => tune.id)))
+  const tonightsSets = new Set(items.map((item) => item.fixedSetId))
+  const later = report.tunesStillToPlay.filter((id) => !tonightsTunes.has(id)).length
+    + report.fixedSetsStillToPlay.filter((id) => !tonightsSets.has(id)).length
   const name = report.targetName ?? 'the date'
   const days = report.daysLeft === 0 ? `Today: ${name}` : `${report.daysLeft} ${report.daysLeft === 1 ? 'day' : 'days'} to ${name}`
   return (

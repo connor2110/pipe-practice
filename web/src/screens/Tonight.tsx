@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { api, type Item, type Recommendation } from '../api'
 import { longDate, minutesAndSeconds, nightsInARow } from '../format'
 import { useLoad } from '../useLoad'
-import { DateComing, itemsNotIn, LongerNight, ShorterNight } from './Choices'
+import { DateComing, extrasNotIn, itemsNotIn, LongerNight, ShorterNight } from './Choices'
 import { Done } from './Done'
 import { Playing } from './Playing'
 import { SLOT_NAMES } from './slots'
@@ -51,11 +51,16 @@ function Answers({ date, recommendation, onMinutes, onFocus, resume }: {
   onFocus: (focused: boolean) => void
   resume?: Resume
 }) {
-  const [items, setItems] = useState<Item[]>(recommendation.items)
-  const [lengthAnswered, setLengthAnswered] = useState(false)
-  const [dateAnswered, setDateAnswered] = useState(false)
+  // The two answers are kept apart and tonight's items worked out from both, so answering one
+  // never undoes the other: the length answer picks the items, the date answer adds its extras.
+  const [lengthTaken, setLengthTaken] = useState<boolean | null>(null)
+  const [dateTaken, setDateTaken] = useState<boolean | null>(null)
   const suggestion = recommendation.suggestion
   const shorter = suggestion !== null && suggestion.totalSeconds < recommendation.totalSeconds
+  const lengthAnswered = lengthTaken !== null
+  const dateAnswered = dateTaken !== null
+  const planned = lengthTaken && suggestion ? suggestion.items : recommendation.items
+  const items = dateTaken ? [...planned, ...extrasNotIn(planned, recommendation.dateReport?.offeredAdditions ?? [])] : planned
   const dropped = shorter && !lengthAnswered ? itemsNotIn(recommendation.items, suggestion.items) : new Set<number>()
   const lengthPending = suggestion !== null && !lengthAnswered
 
@@ -63,27 +68,18 @@ function Answers({ date, recommendation, onMinutes, onFocus, resume }: {
     <>
       {lengthPending && shorter && (
         <ShorterNight recommendation={recommendation} dropped={dropped}
-          onDrop={() => {
-            setItems(suggestion.items)
-            setLengthAnswered(true)
-          }}
-          onKeep={() => setLengthAnswered(true)} />
+          onDrop={() => setLengthTaken(true)}
+          onKeep={() => setLengthTaken(false)} />
       )}
       {lengthPending && !shorter && (
         <LongerNight recommendation={recommendation}
-          onAdd={() => {
-            setItems(suggestion.items)
-            setLengthAnswered(true)
-          }}
-          onDecline={() => setLengthAnswered(true)} />
+          onAdd={() => setLengthTaken(true)}
+          onDecline={() => setLengthTaken(false)} />
       )}
       {!dateAnswered && recommendation.dateReport && (
-        <DateComing recommendation={recommendation}
-          onAdd={() => {
-            setItems([...items, ...(recommendation.dateReport?.offeredAdditions ?? [])])
-            setDateAnswered(true)
-          }}
-          onDecline={() => setDateAnswered(true)} />
+        <DateComing recommendation={recommendation} items={planned}
+          onAdd={() => setDateTaken(true)}
+          onDecline={() => setDateTaken(false)} />
       )}
     </>
   )
