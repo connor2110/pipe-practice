@@ -63,9 +63,14 @@ public class FixedSetEntity {
         tuneIds.removeIf(id -> id == tuneId);
     }
 
-    /** Deleted, but kept for the log: no query finds it again. */
+    /**
+     * Deleted, but kept for the log: no query finds it again. It lets go of its tunes, which it will
+     * never play again (the log keeps its own record of the tunes played in it), so they can still
+     * be deleted themselves.
+     */
     void markDeleted() {
         deleted = true;
+        tuneIds.clear();
     }
 
     /** The engine's fixed set; ids are the rows' ids as text. */

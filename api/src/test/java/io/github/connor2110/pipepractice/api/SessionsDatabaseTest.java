@@ -176,6 +176,32 @@ class SessionsDatabaseTest {
     }
 
     @Test
+    void aTuneOrSetTheLogNeverMentionsIsRemovedOutright() {
+        long reel = tune("Reel B", "REEL", "");
+        long set = id(post("/fixed-sets", "{\"name\": \"Practice Medley\", \"tuneIds\": [" + reel + "]}"));
+
+        assertThat(mvc.delete().uri("/fixed-sets/" + set).exchange()).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(mvc.delete().uri("/tunes/" + reel).exchange()).hasStatus(HttpStatus.NO_CONTENT);
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM tune WHERE id = ?", Integer.class, reel)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM fixed_set WHERE id = ?", Integer.class, set)).isZero();
+    }
+
+    @Test
+    void aTuneStillInADeletedSetCanBeDeleted() {
+        long reel = tune("Reel B", "REEL", "");
+        long set = id(post("/fixed-sets", "{\"name\": \"Practice Medley\", \"tuneIds\": [" + reel1 + ", " + reel + "]}"));
+        // The set is played, with only its first tune: the log never mentions Reel B.
+        post("/sessions", """
+                {"date": "2026-12-05", "items": [{"fixedSetId": %d, "tunes": [{"tuneId": %d, "played": true}]}]}
+                """.formatted(set, reel1));
+        assertThat(mvc.delete().uri("/fixed-sets/" + set).exchange()).hasStatus(HttpStatus.NO_CONTENT);
+
+        assertThat(mvc.delete().uri("/tunes/" + reel).exchange()).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(mvc.get().uri("/tunes/" + reel).exchange()).hasStatus(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
     void aDeletedSetLeavesTheRepertoireButItsNightsStillCount() {
         long set = id(post("/fixed-sets", "{\"name\": \"Practice Medley\", \"tuneIds\": [" + reel1 + "]}"));
         post("/sessions", """
