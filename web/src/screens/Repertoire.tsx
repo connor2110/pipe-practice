@@ -1,20 +1,27 @@
 import { useState } from 'react'
-import { api, type TuneProgress, type TuneType, type TuneTypeInfo } from '../api'
-import { sinceLastPlayed } from '../format'
+import { api, type FixedSet, type FixedSetProgress, type TuneProgress, type TuneType, type TuneTypeInfo } from '../api'
+import { minutesAndSeconds, sinceLastPlayed } from '../format'
 import { useLoad } from '../useLoad'
+import { EditFixedSet } from './EditFixedSet'
 import { EditTune } from './EditTune'
+
+/** What the filter chips show: every type, one type, or the fixed sets. */
+type Filter = TuneType | 'ALL' | 'SETS'
+
+type Editing = { kind: 'tune'; id: number | null } | { kind: 'set'; id: number | null } | null
 
 /**
  * Repertoire: tunes grouped by type, each with its plays in the last 4 weeks and when it was last
- * played. "Behind" (gold) marks a tune short of the top of its type; a paused tune is grey.
+ * played. "Behind" (gold) marks a tune short of the top of its type; a paused tune is grey. The
+ * "Fixed sets" chip shows the sets, compared only with each other.
  */
 export function Repertoire({ date }: { date: string }) {
   // Bumped after a save, so the list loads again.
   const [version, setVersion] = useState(0)
-  const loaded = useLoad(() => Promise.all([api.progress(date), api.tuneTypes()]), `${date}-${version}`)
-  const [filter, setFilter] = useState<TuneType | null>(null)
-  // The tune being edited: its id, or 'new' for "Add tune".
-  const [editing, setEditing] = useState<number | 'new' | null>(null)
+  const loaded = useLoad(() => Promise.all([api.progress(date), api.tuneTypes(), api.fixedSets(), api.tunes()]),
+    `${date}-${version}`)
+  const [filter, setFilter] = useState<Filter>('ALL')
+  const [editing, setEditing] = useState<Editing>(null)
 
   if (loaded.state === 'loading') {
     return <main className="screen" aria-busy="true" />
@@ -27,17 +34,23 @@ export function Repertoire({ date }: { date: string }) {
       </main>
     )
   }
-  const [progress, types] = loaded.value
-  if (editing !== null) {
-    const recent = progress.tunes.find((tune) => tune.id === editing)
-    return <EditTune tuneId={editing === 'new' ? null : editing} types={types} recent={recent} date={date}
-      onClose={(changed) => {
-        setEditing(null)
-        if (changed) setVersion(version + 1)
-      }} />
+  const [progress, types, fixedSets, tunes] = loaded.value
+  const close = (changed: boolean) => {
+    setEditing(null)
+    if (changed) setVersion(version + 1)
   }
+  if (editing?.kind === 'tune') {
+    const recent = progress.tunes.find((tune) => tune.id === editing.id)
+    return <EditTune tuneId={editing.id} types={types} recent={recent} date={date} onClose={close} />
+  }
+  if (editing?.kind === 'set') {
+    const set = fixedSets.find((s) => s.id === editing.id) ?? null
+    return <EditFixedSet set={set} tunes={progress.tunes} types={types} date={date} onClose={close}
+      lengths={new Map(tunes.map((tune) => [tune.id, tune.lengthSeconds]))} />
+  }
+
   const addTune = (words: string) => (
-    <button type="button" className="chip add-tune" onClick={() => setEditing('new')}>{words}</button>
+    <button type="button" className="chip add-tune" onClick={() => setEditing({ kind: 'tune', id: null })}>{words}</button>
   )
   if (progress.tunes.length === 0) {
     return (
@@ -49,28 +62,35 @@ export function Repertoire({ date }: { date: string }) {
       </main>
     )
   }
-  const shown = types.filter((type) => filter === null || type.type === filter)
   return (
     <main className="screen">
       <div className="title-row">
         <h1 className="title">Repertoire</h1>
-        {addTune('Add tune')}
+        {filter === 'SETS'
+          ? <button type="button" className="chip add-tune" onClick={() => setEditing({ kind: 'set', id: null })}>Add a set</button>
+          : addTune('Add tune')}
       </div>
-      <div className="chips" role="group" aria-label="Show one type">
-        <button type="button" className="chip" aria-pressed={filter === null} onClick={() => setFilter(null)}>
-          All
-        </button>
+      <div className="chips" role="group" aria-label="Show">
+        <button type="button" className="chip" aria-pressed={filter === 'ALL'} onClick={() => setFilter('ALL')}>All</button>
         {types.filter((type) => progress.tunes.some((tune) => tune.type === type.type)).map((type) => (
           <button key={type.type} type="button" className="chip" aria-pressed={filter === type.type}
             onClick={() => setFilter(type.type)}>
             {type.name}
           </button>
         ))}
+        <button type="button" className="chip" aria-pressed={filter === 'SETS'} onClick={() => setFilter('SETS')}>
+          Fixed sets
+        </button>
       </div>
-      {shown.map((type) => (
-        <TypeGroup key={type.type} type={type} date={date} onOpen={setEditing}
-          tunes={progress.tunes.filter((tune) => tune.type === type.type)} />
-      ))}
+      {filter === 'SETS' ? (
+        <FixedSets sets={fixedSets} progress={progress.fixedSets} tunes={progress.tunes} date={date}
+          onOpen={(id) => setEditing({ kind: 'set', id })} />
+      ) : (
+        types.filter((type) => filter === 'ALL' || type.type === filter).map((type) => (
+          <TypeGroup key={type.type} type={type} date={date} onOpen={(id) => setEditing({ kind: 'tune', id })}
+            tunes={progress.tunes.filter((tune) => tune.type === type.type)} />
+        ))
+      )}
     </main>
   )
 }
@@ -100,6 +120,47 @@ function TypeGroup({ type, tunes, date, onOpen }: {
             </button>
           </li>
         ))}
+      </ul>
+    </section>
+  )
+}
+
+/** The fixed sets: each with its tunes (or how many and how long), plays, last played, Behind or Paused. */
+function FixedSets({ sets, progress, tunes, date, onOpen }: {
+  sets: FixedSet[]
+  progress: FixedSetProgress[]
+  tunes: TuneProgress[]
+  date: string
+  onOpen: (id: number) => void
+}) {
+  if (sets.length === 0) {
+    return <p className="secondary">No fixed sets yet. A fixed set is a medley or a band set: tunes always played together, in order.</p>
+  }
+  const names = new Map(tunes.map((tune) => [tune.id, tune.name]))
+  return (
+    <section aria-label="Fixed sets">
+      <ul className="hairline-list">
+        {sets.map((set) => {
+          const figures = progress.find((p) => p.id === set.id)
+          const contents = set.tuneIds.length > 3
+            ? `${set.tuneIds.length} tunes, ${minutesAndSeconds(set.lengthSeconds)}`
+            : set.tuneIds.map((id) => names.get(id) ?? '').join(', ')
+          return (
+            <li key={set.id}>
+              <button type="button" className={`tune-row row-button${set.inRotation ? '' : ' paused'}`}
+                onClick={() => onOpen(set.id)}>
+                <span className="block-text">
+                  <span className="tune-name">{set.name}</span>
+                  <span className="secondary block-detail">{contents}</span>
+                </span>
+                {figures?.behind && <span className="tag tag-gold">Behind</span>}
+                <span className="secondary figures tune-figures">
+                  {set.inRotation ? `${figures?.plays ?? 0}, ${sinceLastPlayed(figures?.lastPlayed ?? null, date)}` : 'Paused'}
+                </span>
+              </button>
+            </li>
+          )
+        })}
       </ul>
     </section>
   )
