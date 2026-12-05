@@ -1,49 +1,130 @@
-import type { Recommendation } from '../api'
+import { api, type Recommendation } from '../api'
 import type { Played, Tick } from './useSessionLog'
 
 /**
- * Tonight's session while it's being played: what was recommended, its session in the log, what's
- * ticked, and which ticks hadn't reached the log yet (sent again after a reload). Kept in this
- * browser tab, so a reload carries on with the same session rather than logging a second one (the
- * log itself stays the record of what was played). Storage can be missing or refused, so every
- * use is guarded and the app works without it.
+ * Tonight's session while it's being played, kept on the phone (DESIGN.md, "Offline"): what was
+ * recommended, its session in the log (if it has reached the log yet), what's ticked, and what
+ * hasn't been saved yet. A reload or reopening the app carries on with the same session rather
+ * than logging a second one, and nothing ticked offline is lost when the app is closed. The log
+ * itself stays the record of what was played. Storage can be missing or refused, so every use is
+ * guarded and the app works without it.
  */
 export interface InProgress {
   date: string
   recommendation: Recommendation
-  sessionId: number
+  /** Null until the session has reached the log (it was started offline, say). */
+  sessionId: number | null
   played: Played
   unsent: Tick[]
   /** Whether a change of items (a swap, an added item) hadn't reached the log yet. */
   itemsUnsent?: boolean
+  /** When something was first left unsaved (ISO date and time); null when it's all saved. */
+  unsavedSince?: string | null
 }
 
 const KEY = 'birl.tonight'
 
-/** Tonight's session in progress, if there is one for this date. */
-export function readInProgress(date: string): InProgress | null {
+function readStored(): InProgress | null {
   try {
-    const raw = sessionStorage.getItem(KEY)
-    if (raw === null) return null
-    const saved = JSON.parse(raw) as InProgress
-    return saved.date === date ? saved : null
+    const raw = localStorage.getItem(KEY)
+    return raw === null ? null : JSON.parse(raw) as InProgress
   } catch {
     return null
   }
 }
 
+/** Tonight's session in progress, if there is one for this date. */
+export function readInProgress(date: string): InProgress | null {
+  const stored = readStored()
+  return stored !== null && stored.date === date ? stored : null
+}
+
 export function saveInProgress(session: InProgress): void {
   try {
-    sessionStorage.setItem(KEY, JSON.stringify(session))
+    localStorage.setItem(KEY, JSON.stringify(session))
   } catch {
-    // Without storage, a reload starts afresh; the log still has everything played.
+    // Without storage, a reload starts afresh; the log still has everything that was saved.
   }
 }
 
 export function clearInProgress(): void {
   try {
-    sessionStorage.removeItem(KEY)
+    localStorage.removeItem(KEY)
   } catch {
     // Nothing to clear.
   }
+}
+
+/** Whether a kept session still has something the log doesn't. */
+export function unsaved(session: InProgress): boolean {
+  return session.sessionId === null || session.unsent.length > 0 || session.itemsUnsent === true
+}
+
+const LEFT_KEY = 'birl.unsent'
+
+function readLeft(): InProgress[] {
+  try {
+    const raw = localStorage.getItem(LEFT_KEY)
+    return raw === null ? [] : JSON.parse(raw) as InProgress[]
+  } catch {
+    return []
+  }
+}
+
+function saveLeft(left: InProgress[]): void {
+  try {
+    if (left.length === 0) localStorage.removeItem(LEFT_KEY)
+    else localStorage.setItem(LEFT_KEY, JSON.stringify(left))
+  } catch {
+    // Without storage there was nothing kept to send.
+  }
+}
+
+/**
+ * Sessions from earlier nights that still have something unsaved, oldest first. A session kept
+ * from an earlier night moves to this list, so tonight's can't overwrite it; one with nothing
+ * unsaved is just forgotten.
+ */
+export function leftovers(today: string): InProgress[] {
+  const stored = readStored()
+  const left = readLeft()
+  if (stored !== null && stored.date !== today) {
+    clearInProgress()
+    if (unsaved(stored)) {
+      left.push(stored)
+      saveLeft(left)
+    }
+  }
+  return left
+}
+
+/**
+ * Sends the sessions left from earlier nights (the app was closed offline): each whole, as the
+ * phone has it, in one write that carries every tick. Each one sent is forgotten; the rest wait
+ * for the next try. Resolves to what is still left.
+ */
+export async function sendLeftovers(today: string): Promise<InProgress[]> {
+  const still: InProgress[] = []
+  for (const session of leftovers(today)) {
+    const items = session.recommendation.items.map((item, i) => ({
+      fixedSetId: item.fixedSetId,
+      tunes: item.tunes.map((tune, t) => ({ tuneId: tune.id, played: session.played[i]?.[t] ?? false })),
+    }))
+    try {
+      if (session.sessionId === null) {
+        await api.startSession({
+          date: session.date,
+          lengthMinutes: Math.round(session.recommendation.lengthSeconds / 60),
+          sessionPlanId: session.recommendation.plan.id,
+          items,
+        })
+      } else {
+        await api.replaceSessionItems(session.sessionId, items)
+      }
+    } catch {
+      still.push(session)
+    }
+  }
+  saveLeft(still)
+  return still
 }

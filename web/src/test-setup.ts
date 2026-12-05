@@ -5,6 +5,7 @@ import { afterEach, vi } from 'vitest'
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
-  // Tonight keeps a session under way in sessionStorage; no test should inherit another's.
+  // Tonight keeps a session under way in localStorage; no test should inherit another's.
+  localStorage.clear()
   sessionStorage.clear()
 })

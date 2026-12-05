@@ -10,7 +10,8 @@ import { SLOT_NAMES } from './slots'
 import { Swap } from './Swap'
 import { swapTune } from './swapTune'
 import { Tick } from './Tick'
-import { clearInProgress, readInProgress, saveInProgress } from './tonightInProgress'
+import { clearInProgress, leftovers, readInProgress, saveInProgress, sendLeftovers } from './tonightInProgress'
+import { NotSaved, OfflineNote } from './Offline'
 import { useSessionLog, type Resume, type SessionLog } from './useSessionLog'
 
 const LENGTHS = [20, 30, 45, 60]
@@ -25,8 +26,22 @@ export function Tonight({ date, onFocus }: { date: string; onFocus: (focused: bo
   // After a session tonight, the piper can still play another.
   const [another, setAnother] = useState(false)
   const key = `${date}/${minutes ?? 'usual'}`
-  // A session already under way in this tab (before a reload) carries on, rather than a new one.
+  // A session already under way on this phone (before a reload, or the app closed) carries on,
+  // rather than a new one.
   const [resumed] = useState(() => readInProgress(date))
+  // Sessions from earlier nights that the phone couldn't save (it was offline): sent as soon as
+  // they can be, and warned about if they have waited days (DESIGN.md, "Offline").
+  const [left, setLeft] = useState(() => leftovers(date))
+  const anyLeft = left.length > 0
+  useEffect(() => {
+    if (!anyLeft) return
+    const send = () => {
+      void sendLeftovers(date).then(setLeft)
+    }
+    send()
+    window.addEventListener('online', send)
+    return () => window.removeEventListener('online', send)
+  }, [date, anyLeft])
   const tonight = useLoad(() => (resumed ? Promise.resolve(resumed.recommendation) : api.recommend(date, minutes)), key)
   // What else Tonight shows if it can: tonight's sessions so far, and progress. Not essential.
   const extras = useLoad(() => Promise.all([
@@ -57,7 +72,7 @@ export function Tonight({ date, onFocus }: { date: string; onFocus: (focused: bo
       onAnother={() => setAnother(true)} />
   }
   return <Answers key={key} date={date} recommendation={tonight.value} onMinutes={setMinutes} onFocus={onFocus}
-    context={{ progress, lastPlayed: lastPlayed(progress) }}
+    context={{ progress, lastPlayed: lastPlayed(progress), leftUnsavedSince: left[0]?.unsavedSince ?? null, anyLeft }}
     resume={resumed ? { sessionId: resumed.sessionId, played: resumed.played, unsent: resumed.unsent ?? [],
       itemsUnsent: resumed.itemsUnsent ?? false } : undefined} />
 }
@@ -66,6 +81,10 @@ export function Tonight({ date, onFocus }: { date: string; onFocus: (focused: bo
 interface Context {
   progress: Progress | null
   lastPlayed: string | null
+  /** Whether an earlier night's session is still only on this phone, waiting to be sent. */
+  anyLeft: boolean
+  /** Since when the oldest of those has been unsaved. */
+  leftUnsavedSince: string | null
 }
 
 /** The last date anything was played, from progress. */
@@ -194,10 +213,13 @@ function TonightSession({ date, recommendation, items: planned, dropped, choices
   const log = useSessionLog(date, recommendation.plan.id, recommendation.lengthSeconds, planned, resume)
   // Tonight's items as they are now: the plan's, then any swap or added item.
   const items = log.items
-  // Once the session is in the log, this tab remembers it and what's ticked, for a reload. It keeps
-  // tonight's items as answered, and no suggestions: once the session is in the log they're settled.
+  // Once tonight is started, the phone keeps it and what's ticked, until the log has it all: for a
+  // reload, the app closed, or no connection. It keeps tonight's items as answered, and no
+  // suggestions: once the session is started they're settled. It notes when something was first
+  // left unsaved, for "Not saved for 3 days".
   useEffect(() => {
-    if (log.sessionId !== null) {
+    if (log.started) {
+      const since = readInProgress(date)?.unsavedSince ?? null
       saveInProgress({
         date,
         recommendation: { ...recommendation, items, suggestion: null, dateReport: null },
@@ -205,9 +227,10 @@ function TonightSession({ date, recommendation, items: planned, dropped, choices
         played: log.played,
         unsent: log.unsent,
         itemsUnsent: log.itemsUnsent,
+        unsavedSince: log.pending ? since ?? new Date().toISOString() : null,
       })
     }
-  }, [date, recommendation, items, log.sessionId, log.played, log.unsent, log.itemsUnsent])
+  }, [date, recommendation, items, log.started, log.sessionId, log.played, log.unsent, log.itemsUnsent, log.pending])
   const [mode, setMode] = useState<Mode>('overview')
   const [current, setCurrent] = useState(0)
   const [choosingLength, setChoosingLength] = useState(false)
@@ -259,6 +282,8 @@ function TonightSession({ date, recommendation, items: planned, dropped, choices
         {gap !== null && <span className="secondary">Last played {gap} days ago</span>}
       </header>
       <h1 className="title">Tonight</h1>
+      <OfflineNote pending={log.pending || context.anyLeft} />
+      <NotSaved since={context.leftUnsavedSince ?? readInProgress(date)?.unsavedSince} />
       {gap !== null && !log.started && context.lastPlayed && (
         <section className="choice" aria-label="Welcome back">
           <p className="tune-name">Welcome back.</p>
