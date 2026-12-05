@@ -185,8 +185,8 @@ function SettingsForm({ settings, types, date, backTo, onClose, onReview }: {
               <input type="checkbox" role="switch" checked={tuneKeys} onChange={(event) => setTuneKeys(event.target.checked)} />
             </label>
             <p className="secondary">
-              Give each tune its key (A, D, B minor or G). Two tunes of a type in one item then come in different
-              keys where they can.
+              Give each tune its key (A, D, B minor or G). A set of one type, such as two 6/8 marches, then comes in
+              different keys where it can. MSRs and hornpipe and jigs are left as they are.
             </p>
           </>
         )}
