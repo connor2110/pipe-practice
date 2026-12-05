@@ -68,6 +68,20 @@ test('picking a tune already in tonight\'s session trades the two places', () =>
   expect(swapped.played).toEqual(played)
 })
 
+test('a ticked tune takes its tick with it when it trades places', () => {
+  // Reel B, the second item, was played; then the MSR's Reel A is swapped for it.
+  const swapped = swapTune(recommendation.items, [[false, false, false], [true]], 0, 2, t(4, 'Reel B', 'REEL', 55))
+
+  expect(swapped.played).toEqual([[false, false, true], [false]])
+})
+
+test('a tune brought in from outside tonight is unplayed, even in a ticked place', () => {
+  const swapped = swapTune(recommendation.items, [[true, false, true], [false]], 0, 2, t(5, 'Reel C', 'REEL', 60))
+
+  expect(swapped.items[0]?.tunes.map((tune) => tune.name)).toEqual(['2/4 March A', 'Strathspey A', 'Reel C'])
+  expect(swapped.played).toEqual([[true, false, false], [false]])
+})
+
 test('swapping a tune while playing: other tunes of the type, fewest plays first; the log gets it', async () => {
   render(<App date="2026-12-05" />)
   await userEvent.click(await screen.findByRole('button', { name: 'Start playing' }))
