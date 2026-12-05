@@ -10,6 +10,7 @@ import { SLOT_NAMES } from './slots'
 import { Swap } from './Swap'
 import { swapTune } from './swapTune'
 import { Tick } from './Tick'
+import { keepNextNight, recommendTonight, usedUpTo } from './keptRecommendation'
 import { clearInProgress, leftovers, readInProgress, saveInProgress, sendLeftovers } from './tonightInProgress'
 import { InstalledBlocks } from './Installed'
 import { NotSaved, OfflineNote } from './Offline'
@@ -43,7 +44,7 @@ export function Tonight({ date, onFocus }: { date: string; onFocus: (focused: bo
     window.addEventListener('online', send)
     return () => window.removeEventListener('online', send)
   }, [date, anyLeft])
-  const tonight = useLoad(() => (resumed ? Promise.resolve(resumed.recommendation) : api.recommend(date, minutes)), key)
+  const tonight = useLoad(() => (resumed ? Promise.resolve(resumed.recommendation) : recommendTonight(date, minutes)), key)
   // What else Tonight shows if it can: tonight's sessions so far, and progress. Not essential.
   const extras = useLoad(() => Promise.all([
     api.sessionsOn(date).catch(() => []),
@@ -244,6 +245,15 @@ function TonightSession({ date, recommendation, items: planned, dropped, choices
     }
   }, [date, recommendation, items, log.started, log.sessionId, log.startKey, log.played, log.unsent, log.itemsUnsent,
     log.pending, finished, settled])
+  // For opening offline later: once tonight is started, what the phone kept for it is played; once
+  // it's in the log, the server can say what the next night's is.
+  useEffect(() => {
+    if (log.started) usedUpTo(date)
+  }, [log.started, date])
+  const inLog = log.sessionId !== null
+  useEffect(() => {
+    if (inLog) keepNextNight(date)
+  }, [inLog, date])
   const [mode, setMode] = useState<Mode>('overview')
   const [current, setCurrent] = useState(0)
   const [choosingLength, setChoosingLength] = useState(false)

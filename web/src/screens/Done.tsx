@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { api, type Item } from '../api'
 import { minutesAndSeconds } from '../format'
 import { noteFinished } from '../install'
+import { keepNextNight } from './keptRecommendation'
 import { useLoad } from '../useLoad'
 import { secondsPlayed } from './Playing'
 import { Sheet } from '../Sheet'
@@ -31,6 +32,11 @@ export function Done({ date, items, log, onBack, onFinish }: {
     await log.saved()
     return api.progress(date)
   }, `${date}/${log.played.flat().map(Number).join('')}/${log.error ?? ''}`)
+  // Once tonight is in the log, the next night's session is fetched and kept, for opening offline.
+  const inLog = progress.state === 'ready'
+  useEffect(() => {
+    if (inLog) keepNextNight(date)
+  }, [inLog, date])
   const planned = items.reduce((sum, item) => sum + item.tunes.length, 0)
   const tunesPlayed = log.played.flat().filter(Boolean).length
 
