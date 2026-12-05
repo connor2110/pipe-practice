@@ -11,6 +11,7 @@ import { Swap } from './Swap'
 import { swapTune } from './swapTune'
 import { Tick } from './Tick'
 import { clearInProgress, leftovers, readInProgress, saveInProgress, sendLeftovers } from './tonightInProgress'
+import { InstalledBlocks } from './Installed'
 import { NotSaved, OfflineNote } from './Offline'
 import { useSessionLog, type Resume, type SessionLog } from './useSessionLog'
 
@@ -296,6 +297,7 @@ function TonightSession({ date, recommendation, items: planned, dropped, choices
       {/* At the top of the overview, never mid-session (DESIGN.md, "Installed on a phone"). */}
       {!log.started && <OfflineNote pending={context.anyLeft} />}
       {!log.started && <NotSaved since={context.leftUnsavedSince} />}
+      {!log.started && <InstalledBlocks />}
       {gap !== null && !log.started && context.lastPlayed && (
         <section className="choice" aria-label="Welcome back">
           <p className="tune-name">Welcome back.</p>
