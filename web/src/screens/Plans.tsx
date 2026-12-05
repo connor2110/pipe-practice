@@ -24,6 +24,8 @@ export function Plans({ date }: { date: string }) {
   const loaded = useLoad(() => Promise.all([api.plans(), api.progress(date), api.tuneTypes(), api.formats(),
     api.fixedSets(), api.settings()]), `${date}-${version}`)
   const [chosen, setChosen] = useState<number | 'new' | null>(null)
+  // While the rotation is being reordered: the plans' ids in the new order.
+  const [order, setOrder] = useState<number[] | null>(null)
 
   if (loaded.state === 'loading') {
     return <main className="screen" aria-busy="true" />
@@ -59,7 +61,23 @@ export function Plans({ date }: { date: string }) {
           New plan
         </button>
       </div>
-      {progress.nextPlan && <p className="secondary">Next in the rotation: {progress.nextPlan.name}</p>}
+      {progress.nextPlan && (
+        <p className="secondary title-row">
+          <span>Next in the rotation: {progress.nextPlan.name}</span>
+          {plans.length > 1 && order === null && (
+            <button type="button" className="link-button" onClick={() => setOrder(plans.map((p) => p.id))}>
+              Change the order
+            </button>
+          )}
+        </p>
+      )}
+      {order !== null && (
+        <RotationOrder plans={plans} order={order} onChange={setOrder} onCancel={() => setOrder(null)}
+          onSaved={() => {
+            setOrder(null)
+            setVersion(version + 1)
+          }} />
+      )}
       {plans.length === 0 && chosen !== 'new' && (
         <p className="secondary">A plan is the shape of a session: a few 3/4 marches, then MSRs, then a piobaireachd.</p>
       )}
@@ -195,6 +213,55 @@ function PlanEditor({ plan, catalogue, suggestedName, onSaved }: {
           </div>
         </div>
       )}
+    </section>
+  )
+}
+
+/** The order the plans rotate in (A, B, C, A...), moved up or down, then saved. */
+function RotationOrder({ plans, order, onChange, onCancel, onSaved }: {
+  plans: SessionPlan[]
+  order: number[]
+  onChange: (order: number[]) => void
+  onCancel: () => void
+  onSaved: () => void
+}) {
+  const [problem, setProblem] = useState<string | null>(null)
+  const name = (id: number) => plans.find((plan) => plan.id === id)?.name ?? 'A plan'
+  function move(index: number, by: number) {
+    const next = [...order]
+    const [id] = next.splice(index, 1)
+    if (id !== undefined) next.splice(index + by, 0, id)
+    onChange(next)
+  }
+  async function save() {
+    try {
+      await api.reorderPlans(order)
+      onSaved()
+    } catch (error) {
+      setProblem(error instanceof ApiError ? error.message : String(error))
+    }
+  }
+  return (
+    <section className="choice" aria-label="Rotation order">
+      <p>The plans take turns in this order.</p>
+      <ol className="hairline-list">
+        {order.map((id, index) => (
+          <li key={id} className="block-row">
+            <span className="block-text">{index + 1}. {name(id)}</span>
+            <span className="stepper">
+              <button type="button" className="chip" aria-label={`Move ${name(id)} up`} disabled={index === 0}
+                onClick={() => move(index, -1)}><ArrowUp size={18} aria-hidden="true" /></button>
+              <button type="button" className="chip" aria-label={`Move ${name(id)} down`}
+                disabled={index === order.length - 1} onClick={() => move(index, 1)}><ArrowDown size={18} aria-hidden="true" /></button>
+            </span>
+          </li>
+        ))}
+      </ol>
+      {problem && <p role="alert">{problem}</p>}
+      <div className="outlined-pair">
+        <button type="button" className="chip" onClick={save}>Save the order</button>
+        <button type="button" className="chip" onClick={onCancel}>Cancel</button>
+      </div>
     </section>
   )
 }
