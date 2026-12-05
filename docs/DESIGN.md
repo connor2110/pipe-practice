@@ -162,14 +162,14 @@ Shown after the last item on the playing screen, or when the piper ends early. T
 "Done for tonight". No tabs showing.
 - Three large Fraunces figures: the streak including tonight (in accent), time played,
   and tunes played out of those planned.
-- "What was logged": one row per item with a tick that is filled (played), half filled
+- "Tonight's log": one row per item with a tick that is filled (played), half filled
   (part played) or empty (skipped). A part-played set names which tunes were played and
-  which weren't. Tapping a row corrects it, and the correction is written to the log
-  straight away.
+  which weren't. Tapping a row corrects it.
 - A line saying which plan is next in the rotation.
-- "Done" (primary) closes the summary. "Back to the session" returns to play more.
-  Nothing waits to be saved: each tune is logged the moment it is marked played (log as
-  you go, decided by Connor on 4 Dec 2026), so stopping early loses nothing.
+- Each tune is written to the log the moment it is ticked or marked played (decided by
+  Connor, 4 Dec 2026), so nothing is lost if the piper stops early or the phone dies.
+  This screen is a summary: "Done" (primary) closes it, "Back to the session" returns
+  to keep playing. Corrections made here update the log straight away.
 
 ## Tunes and fixed sets
 
@@ -220,7 +220,7 @@ The tone is plain and never scolds. None of these use gold.
 - **Tonight, after a gap.** The streak line becomes "Last played 9 days ago" in grey. A
   block says "Welcome back", what the last run was, and that there's nothing to catch
   up on: the next plan in the rotation is used as normal.
-- **Tonight, already played.** After a session: "Done for tonight" with the
+- **Tonight, already played.** After saving a session: "Done for tonight" with the
   tunes and time, a link to see or correct it, tomorrow's plan, and an outlined "Play
   another session" button.
 - **Tonight, too few tunes.** When a block asks for more tunes than the type has in
@@ -280,8 +280,93 @@ Same layouts, with the tokens swapped. Four screens are drawn as examples.
   as the repo and folder name unless Connor says otherwise. Not yet checked: whether
   another product or trademark already uses the name.
 
+## Smaller screens and the wide layout
+
+- **Sheets.** A confirmation or a quick correction slides up from the bottom over the
+  dimmed screen: a strong top border, rounded top corners, no shadow.
+- **Deleting a tune or set.** A sheet names it, says what it leaves (the repertoire
+  and any fixed set it is in) and that nights already played still count. (Decided by
+  Connor: a deleted tune's past plays stay in the log, so the streak is unchanged.) The primary
+  button is "Pause it instead"; "Delete" and "Cancel" are outlined.
+- **Add to tonight.** Opened by the "Add item" chip. A list of kinds (an MSR, a
+  piobaireachd, a fixed set, marches, hornpipe and jig, one tune of my choosing). Each
+  row shows what the app would pick, furthest behind first, and its length. Only
+  tonight changes, never the plan.
+- **Correcting a row.** Tapping a row on the end-of-session screen opens a sheet with a
+  tick per tune, plus "All three" and "None of it". It says how the result is logged.
+- **Add a block to a plan.** Opened by "Add block" on Plans, and by "Build my own" in
+  first run (which starts from an empty plan). Three groups: sets the app puts
+  together, tunes of one type, and fixed sets (any, or a named one). The new block
+  goes at the end; the piper drags it into place and sets how many on the plan screen.
+- **Wide screens** (about 900px and up). The bottom tabs become a left sidebar with the
+  app name above and Settings at the bottom. Content sits in a centred column about
+  560px wide; it does not stretch. On Tonight, a right column holds the streak, the
+  planned total and "Start playing". The playing screen stays a single centred column
+  at any width.
+- **Accessibility pass.** To do on the real build, not the wireframes: contrast in both
+  modes, large-text settings, keyboard use, and a screen reader run-through.
+
+## Sign-in and account, for release 3
+
+Decided by Connor (4 Dec 2026): from release 3, **sign-in is required**. A piper's
+tunes, sets, plans and log are kept in their account, so they survive a lost or
+replaced phone. Releases 0 to 2 have no accounts.
+- **Sign in.** The first screen a new piper sees, before adding tunes. "Continue with
+  Apple" and "Continue with Google", a line saying what is kept (name, email, what the
+  piper enters) with a link to the privacy notice. Signing up and signing in are the
+  same step. No passwords, and no way to skip. Use each provider's official button
+  artwork and follow its guidelines; the wireframe shows plain text buttons only.
+  First run then continues: add tunes, pick a plan, usual length.
+- **Pipers already using it.** Someone with practice on their phone from releases 1
+  and 2 sees one screen: the app now keeps practice in an account, how much will move
+  across, and "Sign in to continue". Nothing is lost and the streak carries on. Until
+  they sign in, tonight's session still works and is saved on the phone.
+- **Offline.** Once signed in, the app works offline and catches up when it is back
+  online. Only the first sign-in needs a connection.
+- **Data in two places.** Rare: only when a piper from before accounts signs in on a
+  phone holding old practice, and their account already has data from another device:
+  "Combine them" (default), "Use my account" or "Use this phone". If only one side has
+  data it is kept without asking.
+- **Account, in Settings.** The email and provider, when it last backed up, sign out,
+  download my data, the privacy notice, and delete my account. Signing out returns to
+  the sign-in screen.
+- **Deleting the account.** A sheet, like deleting a tune. It says everything is
+  removed from the servers and the device and cannot be undone. The primary button is
+  "Download my data first"; "Delete account" and "Cancel" are outlined.
+- **Problems.** Closing the provider's window shows nothing. Offline: a plain sentence
+  and "Try again". Signed up the other
+  way: says which provider the email is already with and offers that button. No error
+  codes, and nothing that blames the piper.
+
+Not decided: whether to link an Apple and a Google sign-in for the same person into
+one account, and what the privacy notice says (it needs writing before release 3).
+
+## Installed on a phone, for release 2
+
+All three appear as a block between hairlines at the top of the Tonight overview, the
+same pattern as the suggestions. None appears on the playing screen or mid-session.
+- **Install prompt.** "Put Birl on your home screen", one sentence on why, "Add it" and
+  "Not now". Shown once the piper has finished a few sessions, not on first visit;
+  after "Not now" it is not shown again, but stays available in Settings. On Android
+  "Add it" opens the phone's own install box. On an iPhone it opens a sheet with
+  three numbered steps (Share, "Add to Home Screen", "Add"), because Safari gives a
+  site no way to install itself. Not shown at all once installed.
+- **Offline.** A grey "Offline" block: carry on as normal, tonight's ticks are saved
+  on the phone and sent when back online. Not gold: nothing is wrong. On reconnecting
+  it briefly reads "Back online. Everything is saved." then goes. Only if the phone
+  has not managed to save for several days does a gold "Not saved for 3 days" tag
+  appear, with a line asking the piper to open the app with a signal.
+- **New version ready.** An accent-coloured line, "A new version of Birl is ready", a
+  sentence of reassurance, "Update now" and "Later". The update never applies itself
+  while a session is being played.
+
 ## Still to design
 
-Nothing outstanding for version 1. Connor signed off every section above on 4 Dec 2026.
+Nothing outstanding for version 1. Connor signed off every section above on 4 Dec
+2026, including sign-in.
 
-For later releases: sign-in, the paywall, and the AI "tell me what to change" editor.
+Not designed yet, by the release that needs it:
+- Release 2: designed above.
+- Release 3: sign-in is designed above. The privacy notice itself still needs writing.
+
+For later releases: the paywall and the AI "tell me what to change" editor.

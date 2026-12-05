@@ -40,8 +40,10 @@ change once Connor has tried it.
   - So build it to a senior standard, and keep it something he can explain line by line.
 
 ## Decisions already made (don't reopen them without asking)
-- **Single person only.** No bands, pipe majors, groups or sharing. A user's own band
-  sets are just more of their own material.
+- **Single person only.** No bands, pipe majors, groups or sharing.
+- **Solo and band practice are separate.** A piper practises their own material in a block,
+  then their band's; the app never mixes the two. Version 1 is solo only. Band practice
+  comes later as its own space, never balanced or paired with solo material.
 - **A web app first,** installable on a phone as a PWA. iOS and Android apps come later,
   only once people use it.
 - **Paid, maybe, later:** a couple of pounds a month to cover running costs. Stripe on

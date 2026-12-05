@@ -39,8 +39,9 @@ two weeks are ordinary sessions.
   - **MSR:** one march, one strathspey, one reel, in that order.
   - **Hornpipe & Jig:** one hornpipe, one jig.
   - **A set of 3/4 marches** (the time signature): a few 3/4 marches played together.
-- **Fixed sets:** a medley or a band MSR is a fixed list of tunes in a fixed order. In
-  the app these are just the piper's own fixed sets, with nothing band-related.
+- **Fixed sets:** a fixed list of the piper's own tunes, always played in a fixed order.
+  A band's sets are band material, which version 1 leaves out (see §9, "Solo and band
+  practice are separate").
 
 ## 3. How a session works
 
@@ -112,6 +113,7 @@ two weeks are ordinary sessions.
 - **Progress:** per tune, plays and when it was last played. Which tunes are behind.
   Which pairings have been covered.
 - **One user,** with no sign-in while it runs locally (sign-in arrives in release 3).
+- **Solo material only.** Band practice comes later as a space of its own (§9).
 
 **Out of version 1:** bands, sharing, payments, phone apps, reminders, AI-assisted
 editing, focus tunes, warm-up blocks, audio, sheet music and metronomes.
@@ -267,6 +269,9 @@ the same way. The drop and add order still count every play short.
 - `Session`: id, date, chosen length, session plan used, notes.
 - `PlayedItem`: session, kind (combination / fixed set / single tune / own group), the
   tunes in order, each marked played or not (for partial runs; a fixed set too).
+- **Later, kept in mind now:** from release 3 every record belongs to an account (an owner),
+  and one day a tune, set, plan and log entry will belong to either the solo space or the
+  band space. See §9.
 - **Not stored, at first:** the recommendation itself. It's worked out on request from
   the repertoire and the log. Store it only if "what was suggested vs what was played"
   becomes a feature.
@@ -468,11 +473,24 @@ Decided by Connor on 5 Dec 2026, going through the builder's questions:
   comes twice in one item while another of its type is free.
 - **The tune-name catalogue ships empty** for now; the name field still works as plain
   typing. See §10.
+- **Deleting a tune** removes it from the repertoire and from any fixed set it is in, but
+  the log keeps its entries, so the nights it was played on still count towards the
+  streak. Pausing is offered first (DESIGN.md, "Deleting a tune or set").
+- **Sign-in, from release 3, is required:** Google and Apple only, no passwords. A piper's
+  data lives in their account. Releases 0 to 2 stay single-user with no accounts. On first
+  sign-in, practice already on a device moves into the account with nothing lost. Keep it
+  in mind now: every record should be easy to give an owner, so adding accounts later is
+  not a rewrite. DESIGN.md has the screens.
+- **Solo and band practice are separate** (Connor, 5 Dec 2026). A piper doesn't mix their
+  own material and their band's in one session: their own in a block, then the band's.
+  Version 1 covers solo material only, and there is no band space at all until it is built
+  later, as its own space rather than more tunes in the same pool. Band sets are never
+  mixed into the rotation, the plans or the balance counts, and the engine must never
+  balance or pair across the two. Still one person only: no bands as users, no sharing.
 
 ## 10. Open questions
 
 1. **What did the friend actually say** he wants to see in a session? Ask him before
    release 1.
 2. **A catalogue of tune names:** Connor's idea is to work through Pekkar's tune index
-   (name to confirm) and build a database of our own tune names and types from it, for the
-   name suggestions.
+   and build a database of our own tune names and types from it, for the name suggestions.
