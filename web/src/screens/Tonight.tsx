@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api, type Item, type Recommendation } from '../api'
 import { longDate, minutesAndSeconds, nightsInARow } from '../format'
 import { useLoad } from '../useLoad'
@@ -6,14 +6,17 @@ import { Done } from './Done'
 import { Playing } from './Playing'
 import { SLOT_NAMES } from './slots'
 import { Tick } from './Tick'
-import { useSessionLog, type SessionLog } from './useSessionLog'
+import { clearInProgress, readInProgress, saveInProgress } from './tonightInProgress'
+import { useSessionLog, type Resume, type SessionLog } from './useSessionLog'
 
 /**
  * Tonight: the recommended session as a running order, ticked off as it's played, then the
  * playing screen and the end of the session. `onFocus` hides the tabs while playing and at the end.
  */
 export function Tonight({ date, onFocus }: { date: string; onFocus: (focused: boolean) => void }) {
-  const tonight = useLoad(() => api.recommend(date), date)
+  // A session already under way in this tab (before a reload) carries on, rather than a new one.
+  const [resumed] = useState(() => readInProgress(date))
+  const tonight = useLoad(() => (resumed ? Promise.resolve(resumed.recommendation) : api.recommend(date)), date)
 
   if (tonight.state === 'loading') {
     return <main className="screen" aria-busy="true" />
@@ -26,18 +29,26 @@ export function Tonight({ date, onFocus }: { date: string; onFocus: (focused: bo
       </main>
     )
   }
-  return <TonightSession date={date} recommendation={tonight.value} onFocus={onFocus} />
+  return <TonightSession date={date} recommendation={tonight.value} onFocus={onFocus}
+    resume={resumed ? { sessionId: resumed.sessionId, played: resumed.played } : undefined} />
 }
 
 type Mode = 'overview' | 'playing' | 'done'
 
-function TonightSession({ date, recommendation, onFocus }: {
+function TonightSession({ date, recommendation, onFocus, resume }: {
   date: string
   recommendation: Recommendation
   onFocus: (focused: boolean) => void
+  resume?: Resume
 }) {
   const items = recommendation.items
-  const log = useSessionLog(date, recommendation.plan.id, recommendation.lengthSeconds, items)
+  const log = useSessionLog(date, recommendation.plan.id, recommendation.lengthSeconds, items, resume)
+  // Once the session is in the log, this tab remembers it and what's ticked, for a reload.
+  useEffect(() => {
+    if (log.sessionId !== null) {
+      saveInProgress({ date, recommendation, sessionId: log.sessionId, played: log.played })
+    }
+  }, [date, recommendation, log.sessionId, log.played])
   const [mode, setMode] = useState<Mode>('overview')
   const [current, setCurrent] = useState(0)
 
@@ -51,7 +62,10 @@ function TonightSession({ date, recommendation, onFocus }: {
       onWhole={() => show('overview')} onDone={() => show('done')} />
   }
   if (mode === 'done') {
-    return <Done date={date} items={items} log={log} onBack={() => show('playing')} onFinish={() => show('overview')} />
+    return <Done date={date} items={items} log={log} onBack={() => show('playing')} onFinish={() => {
+      clearInProgress()
+      show('overview')
+    }} />
   }
 
   const upNext = items.findIndex((_, i) => log.played[i]?.some((played) => !played))

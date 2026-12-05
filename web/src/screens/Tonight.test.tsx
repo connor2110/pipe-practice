@@ -33,15 +33,30 @@ const progressAfter: Progress = {
 
 /** Every call the app made: method and path. */
 let calls: string[]
+/** How many of the next session starts fail, as the network or the server might. */
+let failingStarts: number
+/** Whether writes of ticks fail. */
+let failingTicks: boolean
 
 beforeEach(() => {
   calls = []
+  failingStarts = 0
+  failingTicks = false
+  sessionStorage.clear()
   vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
     calls.push(`${init?.method ?? 'GET'} ${path}${init?.body && init.method === 'PATCH' ? ` ${String(init.body)}` : ''}`)
     if (path === '/api/sessions/recommend') return Response.json(recommendation)
+    if (path === '/api/sessions' && failingStarts > 0) {
+      failingStarts--
+      return Response.json({ detail: 'The server is busy' }, { status: 503 })
+    }
     if (path === '/api/sessions') return Response.json({ id: 42, date: '2026-12-05', items: [] }, { status: 201 })
+    if (path.startsWith('/api/sessions/42/') && failingTicks) {
+      return Response.json({ detail: 'The server is busy' }, { status: 503 })
+    }
     if (path.startsWith('/api/sessions/42/')) return Response.json({ id: 42 })
     if (path.startsWith('/api/progress')) return Response.json(progressAfter)
+    if (path === '/api/tune-types') return Response.json([])
     throw new Error(`Unexpected call to ${path}`)
   }))
 })
@@ -114,4 +129,68 @@ test('a correction at the end goes straight to the log', async () => {
   await waitFor(() => expect(writes()).toContain('PATCH /api/sessions/42/items/1/tunes/0 {"played":true}'))
   await userEvent.click(screen.getByRole('button', { name: 'Done' }))
   expect(screen.getByRole('navigation', { name: 'Screens' })).toBeInTheDocument()
+})
+
+test("another tab and back keeps tonight's session: no second session is logged", async () => {
+  render(<App date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Strathspey A: not played' }))
+
+  await userEvent.click(screen.getByRole('button', { name: 'Progress' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Tonight' }))
+  expect(screen.getByRole('button', { name: 'Strathspey A: played' })).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Reel A: not played' }))
+
+  await waitFor(() => expect(writes()).toEqual([
+    'POST /api/sessions',
+    'PATCH /api/sessions/42/items/0/tunes/1 {"played":true}',
+    'PATCH /api/sessions/42/items/0/tunes/2 {"played":true}',
+  ]))
+})
+
+test('after a reload, tonight carries on with the same session', async () => {
+  const first = render(<App date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Strathspey A: not played' }))
+  await waitFor(() => expect(writes()).toHaveLength(2))
+  first.unmount()
+
+  render(<App date="2026-12-05" />)
+  expect(await screen.findByRole('button', { name: 'Strathspey A: played' })).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Reel A: not played' }))
+
+  await waitFor(() => expect(writes()).toEqual([
+    'POST /api/sessions',
+    'PATCH /api/sessions/42/items/0/tunes/1 {"played":true}',
+    'PATCH /api/sessions/42/items/0/tunes/2 {"played":true}',
+  ]))
+  // The recommendation isn't asked for again: tonight's plan has moved on in the rotation.
+  expect(calls.filter((call) => call.includes('/recommend'))).toHaveLength(1)
+})
+
+test("if the session can't be started, the next tick tries again", async () => {
+  failingStarts = 1
+  render(<App date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Strathspey A: not played' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save that")
+
+  await userEvent.click(screen.getByRole('button', { name: 'Reel A: not played' }))
+
+  await waitFor(() => expect(writes()).toEqual([
+    'POST /api/sessions',
+    'POST /api/sessions',
+    'PATCH /api/sessions/42/items/0/tunes/2 {"played":true}',
+  ]))
+  await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+})
+
+test("the end of the session shows no streak when tonight didn't all reach the log", async () => {
+  render(<App date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Start playing' }))
+  failingTicks = true
+  await userEvent.click(screen.getByRole('button', { name: 'Played' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Skip' }))
+
+  expect(screen.getByRole('heading', { name: 'Done for tonight' })).toBeInTheDocument()
+  expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save that")
+  expect(screen.queryByText('3')).not.toBeInTheDocument()
+  expect(calls.some((call) => call.startsWith('GET /api/progress'))).toBe(false)
 })

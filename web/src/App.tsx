@@ -22,7 +22,8 @@ export function App({ date = today() }: { date?: string }) {
   const [focused, setFocused] = useState(false)
   return (
     <>
-      {tab === 'Tonight' && <Tonight date={date} onFocus={setFocused} />}
+      {/* Tonight stays mounted while another tab is open, so a session under way isn't lost. */}
+      <div hidden={tab !== 'Tonight'}><Tonight date={date} onFocus={setFocused} /></div>
       {tab === 'Repertoire' && <Repertoire date={date} />}
       {tab === 'Plans' && <Plans date={date} />}
       {tab === 'Progress' && <Progress date={date} />}

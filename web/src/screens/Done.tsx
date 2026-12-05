@@ -17,7 +17,8 @@ export function Done({ date, items, log, onBack, onFinish }: {
   onBack: () => void
   onFinish: () => void
 }) {
-  // Once tonight's ticks have reached the log, the streak and the next plan include tonight.
+  // Once tonight's ticks have reached the log, the streak and the next plan include tonight. If
+  // any didn't, the figures wait rather than show a streak that leaves tonight out.
   const progress = useLoad(async () => {
     await log.saved()
     return api.progress(date)
