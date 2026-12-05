@@ -110,9 +110,13 @@ test('a new plan: name it, add blocks, save', async () => {
   const plan = screen.getByRole('region', { name: 'New plan' })
   expect(within(plan).getByRole('textbox', { name: 'Name' })).toHaveValue('Plan B')
   await userEvent.click(within(plan).getByRole('button', { name: 'Add block' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Tunes of one type' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Piobaireachd' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+  // The sheet's three groups; tapping a row adds it at the end and closes the sheet.
+  const sheet = screen.getByRole('dialog', { name: 'Add a block' })
+  expect(within(sheet).getByRole('region', { name: 'Sets the app puts together' })).toBeInTheDocument()
+  expect(within(sheet).getByRole('region', { name: 'Fixed sets' })).toBeInTheDocument()
+  await userEvent.click(within(within(sheet).getByRole('region', { name: 'Tunes of one type' }))
+    .getByRole('button', { name: 'Piobaireachd' }))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(within(plan).getByText('Piobaireachd')).toBeInTheDocument()
   await userEvent.click(within(plan).getByRole('button', { name: 'Save' }))
 
@@ -145,4 +149,21 @@ test('the rotation order can be changed', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Save the order' }))
 
   await waitFor(() => expect(saved).toEqual([{ method: 'PUT', path: '/api/session-plans/order', body: { planIds: [2, 1] } }]))
+})
+
+test('a block of several tunes of one type: how many in each is set in the sheet', async () => {
+  render(<Plans date="2026-12-05" />)
+
+  await userEvent.click(await screen.findByRole('tab', { name: 'New plan' }))
+  await userEvent.click(within(screen.getByRole('region', { name: 'New plan' })).getByRole('button', { name: 'Add block' }))
+  const types = within(screen.getByRole('dialog', { name: 'Add a block' })).getByRole('region', { name: 'Tunes of one type' })
+  await userEvent.click(within(types).getByRole('button', { name: 'One tune more' }))
+  await userEvent.click(within(types).getByRole('button', { name: 'One tune more' }))
+  await userEvent.click(within(types).getByRole('button', { name: '3/4 march' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+  await waitFor(() => expect(saved).toHaveLength(1))
+  expect((saved[0]?.body as { blocks: unknown[] }).blocks).toEqual([
+    { kind: 'TYPE', format: null, type: 'MARCH_3_4', size: 3, fixedSetId: null, count: 1 },
+  ])
 })

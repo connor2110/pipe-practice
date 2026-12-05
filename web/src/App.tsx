@@ -38,14 +38,14 @@ export function App({ date: given }: { date?: string }) {
   if (fresh && firstRun === null) {
     return <FirstRun onDone={setFirstRun} />
   }
-  return <Tabs date={date} first={firstRun === 'plans' ? 'Plans' : 'Tonight'} />
+  return <Tabs date={date} first={firstRun === 'plans' ? 'Plans' : 'Tonight'} buildOwn={firstRun === 'plans'} />
 }
 
 /**
  * The four tabs along the bottom, each a line icon above its word. On a wide screen (DESIGN.md,
  * "Wide screens") they're a left sidebar, with the app's name above and Settings at the bottom.
  */
-function Tabs({ date, first }: { date: string; first: TabName }) {
+function Tabs({ date, first, buildOwn }: { date: string; first: TabName; buildOwn: boolean }) {
   const [tab, setTab] = useState<TabName>(first)
   const wide = useWide()
   // Settings, opened from the sidebar (on a phone it opens from Progress).
@@ -69,7 +69,7 @@ function Tabs({ date, first }: { date: string; first: TabName }) {
     <>
       <div hidden={!showing('Tonight')}><Tonight key={visit} date={date} onFocus={setFocused} /></div>
       {showing('Repertoire') && <Repertoire date={date} />}
-      {showing('Plans') && <Plans date={date} />}
+      {showing('Plans') && <Plans date={date} buildOwn={buildOwn} />}
       {showing('Progress') && <Progress date={date} />}
       {settings && <Settings date={date} backTo={tab} onClose={() => setSettings(false)} />}
       <nav className="tabs" aria-label="Screens" hidden={focused}>
