@@ -1,0 +1,68 @@
+import { api, type TuneProgress } from '../api'
+import { useLoad } from '../useLoad'
+
+/**
+ * Progress: the streak as two large figures, then plays in the last 4 weeks, one bar per tune,
+ * grouped by type. Bars of tunes that are behind are gold.
+ */
+export function Progress({ date }: { date: string }) {
+  const loaded = useLoad(() => Promise.all([api.progress(date), api.tuneTypes()]), date)
+
+  if (loaded.state === 'loading') {
+    return <main className="screen" aria-busy="true" />
+  }
+  if (loaded.state === 'failed') {
+    return (
+      <main className="screen">
+        <h1 className="title">Progress</h1>
+        <p role="alert">{loaded.message}</p>
+      </main>
+    )
+  }
+  const [progress, types] = loaded.value
+  const most = Math.max(1, ...progress.tunes.map((tune) => tune.plays))
+  return (
+    <main className="screen">
+      <h1 className="title">Progress</h1>
+      <div className="streak-figures">
+        <div>
+          <span className={`big-figure figures${progress.streaks.current === 0 ? ' secondary' : ''}`}>
+            {progress.streaks.current}
+          </span>
+          <span className="secondary">nights in a row</span>
+        </div>
+        <div>
+          <span className="big-figure figures secondary">{progress.streaks.longest}</span>
+          <span className="secondary">longest run</span>
+        </div>
+      </div>
+      {progress.streaks.longest === 0 && (
+        <p className="secondary">After your first session, your plays and streak show here.</p>
+      )}
+      {types.map((type) => {
+        const tunes = progress.tunes.filter((tune) => tune.type === type.type && tune.inRotation)
+        return tunes.length === 0 ? null : (
+          <section key={type.type} aria-label={type.name}>
+            <h2 className="block-label group-heading">{type.name}</h2>
+            <ul className="hairline-list">
+              {tunes.map((tune) => <Bar key={tune.id} tune={tune} most={most} />)}
+            </ul>
+          </section>
+        )
+      })}
+    </main>
+  )
+}
+
+function Bar({ tune, most }: { tune: TuneProgress; most: number }) {
+  return (
+    <li className="bar-row">
+      <span className="bar-name">{tune.name}</span>
+      <span className="bar-track" aria-hidden="true">
+        <span className={`bar${tune.behind ? ' bar-behind' : ''}`} style={{ width: `${(tune.plays / most) * 100}%` }} />
+      </span>
+      <span className="figures">{tune.plays}</span>
+      {tune.behind && <span className="visually-hidden">, behind</span>}
+    </li>
+  )
+}

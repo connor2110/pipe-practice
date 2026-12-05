@@ -1,0 +1,39 @@
+// How times, dates and counts read in the app.
+
+/** 1:05, 28:50, 75:00: minutes and seconds, minutes running past an hour. */
+export function minutesAndSeconds(seconds: number): string {
+  const minutes = Math.floor(seconds / 60)
+  return `${minutes}:${String(seconds % 60).padStart(2, '0')}`
+}
+
+/** "Friday 5 December": how the date reads above "Tonight". */
+export function longDate(isoDate: string): string {
+  return new Date(`${isoDate}T12:00:00`).toLocaleDateString('en-GB', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  })
+}
+
+/** Today's date on the piper's own phone, as the API takes it: 2026-12-05. */
+export function today(now: Date = new Date()): string {
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  const day = String(now.getDate()).padStart(2, '0')
+  return `${now.getFullYear()}-${month}-${day}`
+}
+
+/** "2 days ago", "today", "yesterday", or nothing yet. */
+export function sinceLastPlayed(lastPlayed: string | null, todayIso: string): string {
+  if (lastPlayed === null) {
+    return 'not played yet'
+  }
+  const days = Math.round((Date.parse(todayIso) - Date.parse(lastPlayed)) / 86_400_000)
+  if (days <= 0) return 'today'
+  if (days === 1) return 'yesterday'
+  return `${days} days ago`
+}
+
+/** "12 nights in a row", "1 night in a row". */
+export function nightsInARow(nights: number): string {
+  return `${nights} ${nights === 1 ? 'night' : 'nights'} in a row`
+}

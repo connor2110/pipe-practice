@@ -1,0 +1,192 @@
+/* Birl's look, from docs/DESIGN.md: "loch blue", one flat background, hairlines rather than
+   cards, Fraunces for tune names and titles, Instrument Sans for everything else. Colours are
+   tokens, swapped for dark mode when the phone is set to it (no switch of the app's own). */
+
+:root {
+  --background: #f5f8fb;
+  --text: #0e1626;
+  --text-secondary: #54606f;
+  --accent: #123e7c;
+  --text-on-accent: #ffffff;
+  --hairline: #dde4ec;
+  --border: #c3cdd8;
+  --border-strong: #8591a0;
+  /* Gold has one job: "this needs your attention". Always a filled shape with navy text. */
+  --gold: #f2b84b;
+  --text-on-gold: #0e1626;
+
+  --font-tune: 'Fraunces', Georgia, serif;
+  --font-body: 'Instrument Sans', 'Segoe UI', sans-serif;
+  --tap: 44px;
+
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0e1626;
+    --text: #eef2f7;
+    --text-secondary: #9aa7b8;
+    --accent: #8db4f0;
+    --text-on-accent: #0e1626;
+    --hairline: #1e2a3d;
+    --border: #33425a;
+    --border-strong: #6c7a8f;
+    color-scheme: dark;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* ── Shared pieces ──────────────────────────────────────────────────────── */
+
+.screen {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 24px 16px calc(88px + env(safe-area-inset-bottom));
+}
+
+.title {
+  font-family: var(--font-tune);
+  font-weight: 500;
+  font-size: 40px;
+  line-height: 1.1;
+  margin: 0;
+}
+
+.tune-name {
+  font-family: var(--font-tune);
+  font-weight: 400;
+  font-size: 20px;
+}
+
+.secondary {
+  color: var(--text-secondary);
+}
+
+.figures {
+  font-variant-numeric: tabular-nums;
+}
+
+.hairline-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.hairline-list > li {
+  border-bottom: 1px solid var(--hairline);
+  min-height: var(--tap);
+}
+
+.block-label {
+  color: var(--accent);
+  font-weight: 600;
+  font-size: 14px;
+}
+
+/* A tag states a fact; gold ones need attention. */
+.tag {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.tag-gold {
+  background: var(--gold);
+  color: var(--text-on-gold);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: none;
+}
+
+.primary-button {
+  display: block;
+  width: 100%;
+  min-height: 52px;
+  border: none;
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--text-on-accent);
+  font-weight: 600;
+  font-size: 17px;
+}
+
+.notice {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+/* ── The tab bar ───────────────────────────────────────────────────────── */
+
+.tabs {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  background: var(--background);
+  border-top: 1px solid var(--hairline);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: 60px;
+  justify-content: center;
+  border: none;
+  background: none;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.tab[aria-current='page'] {
+  color: var(--accent);
+  font-weight: 600;
+}

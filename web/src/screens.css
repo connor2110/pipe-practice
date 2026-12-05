@@ -1,0 +1,138 @@
+/* Layout for the screens; the colours and type are the tokens in styles.css. */
+
+.tonight-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 4px;
+}
+
+/* A streak isn't something that needs attention: accent, never gold. */
+.streak {
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0;
+}
+
+.chip[aria-pressed='true'],
+.chip[aria-selected='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--text-on-accent);
+}
+
+.running-order > li {
+  padding: 12px 0;
+}
+
+/* The block's own hairline closes it; its last tune doesn't draw a second. */
+.running-order .hairline-list > li:last-child {
+  border-bottom: none;
+}
+
+.item-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+
+.item-time {
+  margin-left: auto;
+}
+
+.tune-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+}
+
+.tune-row .slot {
+  font-size: 13px;
+  width: 76px;
+  flex-shrink: 0;
+}
+
+.tune-row.paused .tune-name {
+  color: var(--text-secondary);
+}
+
+.tune-figures {
+  margin-left: auto;
+}
+
+.total {
+  margin: 16px 0;
+}
+
+.group-heading {
+  margin: 24px 0 4px;
+}
+
+.streak-figures {
+  display: flex;
+  gap: 32px;
+  margin: 20px 0;
+}
+
+.streak-figures > div {
+  display: flex;
+  flex-direction: column;
+}
+
+.big-figure {
+  font-family: var(--font-tune);
+  font-weight: 500;
+  font-size: 44px;
+  line-height: 1;
+  color: var(--accent);
+}
+
+.big-figure.secondary {
+  color: var(--text-secondary);
+}
+
+.bar-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 2ch;
+  align-items: center;
+  gap: 10px;
+}
+
+.bar-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bar-track {
+  height: 10px;
+}
+
+.bar {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  border-radius: 5px;
+  background: var(--accent);
+}
+
+.bar-behind {
+  background: var(--gold);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
