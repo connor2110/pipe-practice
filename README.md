@@ -44,7 +44,7 @@ well-known tune names while a new tune's name is typed (`GET /tune-names?search=
 
 ```
 cp .env.example .env              # then choose a password in .env
-docker compose up -d --build      # PostgreSQL 18 and the API
+docker compose up -d --build      # PostgreSQL 18, the API, and the app on http://localhost:3000
 ```
 
 Or run only the database in Docker (`docker compose up -d db`) and the API from Gradle:
