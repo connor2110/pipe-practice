@@ -1,0 +1,203 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { vi } from 'vitest'
+import { App } from '../App'
+import type { Item, Recommendation } from '../api'
+import { itemsNotIn, listNames } from './Choices'
+
+// Made-up items.
+const msr = (n: number): Item => ({
+  kind: 'FORMAT', format: 'msr', type: null, fixedSetId: null, name: 'MSR', lengthSeconds: 225,
+  tunes: [
+    { id: 10 + n, name: `2/4 March ${n}`, type: 'MARCH_2_4', lengthSeconds: 110 },
+    { id: 20 + n, name: `Strathspey ${n}`, type: 'STRATHSPEY', lengthSeconds: 65 },
+    { id: 30 + n, name: `Reel ${n}`, type: 'REEL', lengthSeconds: 50 },
+  ],
+})
+const piobaireachd: Item = {
+  kind: 'TYPE', format: null, type: 'PIOBAIREACHD', fixedSetId: null, name: 'Piobaireachd', lengthSeconds: 420,
+  tunes: [{ id: 40, name: 'Piobaireachd A', type: 'PIOBAIREACHD', lengthSeconds: 420 }],
+}
+const jigs: Item = {
+  kind: 'TYPE', format: null, type: 'JIG', fixedSetId: null, name: 'Jigs', lengthSeconds: 130,
+  tunes: [{ id: 50, name: 'Jig A', type: 'JIG', lengthSeconds: 65 }, { id: 51, name: 'Jig B', type: 'JIG', lengthSeconds: 65 }],
+}
+
+function recommendation(change: Partial<Recommendation>): Recommendation {
+  return {
+    plan: { id: 1, name: 'Plan A' }, lengthSeconds: 1800, totalSeconds: 870, items: [msr(1), msr(2), piobaireachd],
+    notices: [], suggestion: null, longerThanSession: [], dateReport: null, streaks: { current: 0, longest: 0 },
+    ...change,
+  }
+}
+
+const shorter = recommendation({
+  lengthSeconds: 720,
+  suggestion: { changes: [{ blockIndex: 0, from: 2, to: 1 }], items: [msr(1), piobaireachd], totalSeconds: 645 },
+})
+
+let answer: Recommendation
+let asked: unknown[]
+
+beforeEach(() => {
+  asked = []
+  sessionStorage.clear()
+  vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
+    if (path === '/api/sessions/recommend') {
+      asked.push(JSON.parse(String(init?.body)))
+      return Response.json(answer)
+    }
+    return Response.json({ id: 42 }, { status: 201 })
+  }))
+})
+
+test('a shorter night suggests whole items to drop, and nothing changes until the piper answers', async () => {
+  answer = shorter
+  render(<App date="2026-12-05" />)
+
+  const choice = await screen.findByRole('region', { name: 'Shorter night' })
+  expect(within(choice).getByText('Over by 2:30')).toBeInTheDocument()
+  expect(choice).toHaveTextContent('Drop MSR, to make it 10:45 of 12:00. MSR and Piobaireachd stay.')
+  expect(screen.getAllByText('(suggested for dropping)')).toHaveLength(1)
+  // The answer is the primary button while it's pending; "Start playing" waits.
+  expect(screen.getByRole('button', { name: 'Start playing' })).not.toHaveClass('primary-button')
+
+  await userEvent.click(within(choice).getByRole('button', { name: 'Drop it' }))
+
+  expect(screen.queryByRole('region', { name: 'Shorter night' })).not.toBeInTheDocument()
+  expect(screen.getByText('10:45 of 12:00 planned')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Start playing' })).toHaveClass('primary-button')
+})
+
+test('"Keep it all" keeps the plan as it is', async () => {
+  answer = shorter
+  render(<App date="2026-12-05" />)
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Keep it all' }))
+
+  expect(screen.getByText('14:30 of 12:00 planned')).toBeInTheDocument()
+  expect(screen.queryByText('(suggested for dropping)')).not.toBeInTheDocument()
+})
+
+test('a longer night offers whole items that fit', async () => {
+  answer = recommendation({
+    lengthSeconds: 2700,
+    suggestion: { changes: [], items: [msr(1), msr(2), jigs, piobaireachd], totalSeconds: 1000 },
+  })
+  render(<App date="2026-12-05" />)
+
+  const choice = await screen.findByRole('region', { name: 'Longer night' })
+  expect(within(choice).getByText('Room for 30:30 more')).toBeInTheDocument()
+  expect(choice).toHaveTextContent('JigsJig A, Jig B')
+  await userEvent.click(within(choice).getByRole('button', { name: 'Add it' }))
+
+  expect(screen.getByText('Jig A')).toBeInTheDocument()
+})
+
+test('before a date, what still needs a play is offered; "Not tonight" leaves the plan alone', async () => {
+  answer = recommendation({
+    dateReport: {
+      targetDate: '2026-12-12', targetName: 'Winter competition', daysLeft: 7, offeredAdditions: [jigs],
+      tunesStillToPlay: [33], fixedSetsStillToPlay: [], fitsInTimeLeft: true,
+    },
+  })
+  render(<App date="2026-12-05" />)
+
+  const choice = await screen.findByRole('region', { name: 'Date coming' })
+  expect(within(choice).getByText('7 days to Winter competition')).toBeInTheDocument()
+  expect(choice).toHaveTextContent("2 still need a play and aren't in tonight's plan. 1 more comes up in the sessions before then.")
+  // "Start playing" stays the one primary button.
+  expect(screen.getByRole('button', { name: 'Start playing' })).toHaveClass('primary-button')
+  await userEvent.click(within(choice).getByRole('button', { name: 'Add the other 2' }))
+
+  expect(screen.getByText('Jig B')).toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: 'Date coming' })).not.toBeInTheDocument()
+})
+
+test('tonight\'s length can be changed, and the session is recommended again', async () => {
+  answer = recommendation({})
+  render(<App date="2026-12-05" />)
+
+  await userEvent.click(await screen.findByRole('button', { name: '30:00' }))
+  await userEvent.click(screen.getByRole('button', { name: '45 min' }))
+
+  await screen.findByRole('heading', { name: 'Tonight' })
+  expect(asked).toEqual([{ date: '2026-12-05' }, { date: '2026-12-05', minutes: 45 }])
+})
+
+test('once a tune is ticked, tonight is settled and the suggestions go', async () => {
+  answer = shorter
+  render(<App date="2026-12-05" />)
+
+  await userEvent.click(await screen.findByRole('button', { name: '2/4 March 1: not played' }))
+
+  expect(screen.queryByRole('region', { name: 'Shorter night' })).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: '12:00' })).toBeDisabled()
+})
+
+test('after a reload, tonight keeps the items as answered, not as first suggested', async () => {
+  answer = shorter
+  const first = render(<App date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Drop it' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Reel 1: not played' }))
+  // Once the session is in the log, the tab keeps its copy for a reload.
+  await waitFor(() => expect(sessionStorage.getItem('birl.tonight')).not.toBeNull())
+  first.unmount()
+
+  render(<App date="2026-12-05" />)
+
+  expect(await screen.findByText('10:45 of 12:00 planned')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Reel 1: played' })).toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: 'Shorter night' })).not.toBeInTheDocument()
+  expect(asked).toHaveLength(1)
+})
+
+test("answering the date first and then the length keeps the date's extras", async () => {
+  answer = recommendation({
+    lengthSeconds: 900,
+    suggestion: { changes: [{ blockIndex: 0, from: 2, to: 1 }], items: [msr(1), piobaireachd], totalSeconds: 645 },
+    dateReport: {
+      targetDate: '2026-12-12', targetName: 'Winter competition', daysLeft: 7, offeredAdditions: [jigs],
+      tunesStillToPlay: [], fixedSetsStillToPlay: [], fitsInTimeLeft: true,
+    },
+  })
+  render(<App date="2026-12-05" />)
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Add the other 2' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Drop it' }))
+
+  expect(screen.getByText('Jig A')).toBeInTheDocument()
+  expect(screen.queryByText('Reel 2')).not.toBeInTheDocument()
+  expect(screen.getByText('12:55 of 15:00 planned')).toBeInTheDocument()
+})
+
+test("keeping it all: the date's extras leave out what tonight already has", async () => {
+  // Worked out as if MSR 2 were dropped, the extras include its reel; kept, it's already there.
+  const reels: Item = {
+    kind: 'TYPE', format: null, type: 'REEL', fixedSetId: null, name: 'Reels', lengthSeconds: 100,
+    tunes: [{ id: 32, name: 'Reel 2', type: 'REEL', lengthSeconds: 50 }, { id: 60, name: 'Reel X', type: 'REEL', lengthSeconds: 50 }],
+  }
+  answer = recommendation({
+    lengthSeconds: 720,
+    suggestion: { changes: [{ blockIndex: 0, from: 2, to: 1 }], items: [msr(1), piobaireachd], totalSeconds: 645 },
+    dateReport: {
+      targetDate: '2026-12-12', targetName: 'Winter competition', daysLeft: 7, offeredAdditions: [reels],
+      tunesStillToPlay: [22, 61], fixedSetsStillToPlay: [], fitsInTimeLeft: true,
+    },
+  })
+  render(<App date="2026-12-05" />)
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Keep it all' }))
+  const choice = screen.getByRole('region', { name: 'Date coming' })
+  expect(choice).toHaveTextContent("1 still needs a play and isn't in tonight's plan. 1 more comes up in the sessions before then.")
+  await userEvent.click(within(choice).getByRole('button', { name: 'Add the other 1' }))
+
+  expect(screen.getAllByText('Reel 2')).toHaveLength(1)
+  expect(screen.getByText('Reel X')).toBeInTheDocument()
+})
+
+test('items alike: the later ones are the extra ones', () => {
+  expect([...itemsNotIn([msr(1), msr(2), piobaireachd], [msr(1), piobaireachd])]).toEqual([1])
+  expect(listNames(['MSR'])).toBe('MSR')
+  expect(listNames(['MSR', '3/4 marches', 'Piobaireachd'])).toBe('MSR, 3/4 marches and Piobaireachd')
+})

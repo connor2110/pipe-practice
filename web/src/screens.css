@@ -285,6 +285,37 @@
   font-size: 14px;
 }
 
+/* ── Tonight's choices ── */
+
+.choice {
+  padding: 16px 0;
+  border-top: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+  margin: 12px 0;
+}
+
+.choice p {
+  margin: 10px 0;
+}
+
+.choice .link-button {
+  display: block;
+  margin: 8px auto 0;
+}
+
+/* Suggested for dropping: struck through, the words say it for screen readers. */
+.item-block.dropped .tune-name,
+.item-block.dropped .block-label {
+  text-decoration: line-through;
+  color: var(--text-secondary);
+}
+
+.wide-chip {
+  width: 100%;
+  justify-content: center;
+  border-radius: 12px;
+}
+
 /* ── Forms ── */
 
 .title-row {
