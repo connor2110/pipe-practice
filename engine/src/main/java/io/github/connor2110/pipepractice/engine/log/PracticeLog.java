@@ -28,9 +28,15 @@ public record PracticeLog(List<LoggedSession> sessions) {
         return new PracticeLog(longer);
     }
 
-    /** The plan of the most recent session that followed one; off-plan sessions are skipped. */
+    /**
+     * The plan of the most recent session that followed one. Off-plan sessions are skipped, and so
+     * is a session stopped before anything was played: only what was played counts (PLAN.md §5).
+     * A session with no items at all (its plan had nothing to play) still moves the rotation on, or
+     * that plan would come round every night.
+     */
     public Optional<String> lastSessionPlanId() {
         return sessions.reversed().stream()
+                .filter(session -> !session.stoppedBeforeAnythingWasPlayed())
                 .flatMap(session -> session.sessionPlanId().stream())
                 .findFirst();
     }

@@ -6,6 +6,9 @@ import java.util.List;
 /** One item the piper logged as played (or partly played) in a session. */
 public sealed interface PlayedItem {
 
+    /** The ids of the tunes actually played, in order. */
+    List<String> playedTuneIds();
+
     /**
      * Tunes played together: a combination such as an MSR, the piper's own group, or a single tune.
      * Each tune played counts as one play of it, and the tunes played count as paired with each
@@ -18,6 +21,7 @@ public sealed interface PlayedItem {
         }
 
         /** The ids of the tunes actually played, in order. */
+        @Override
         public List<String> playedTuneIds() {
             return tunes.stream().filter(PlayedTune::played).map(PlayedTune::tuneId).toList();
         }
@@ -42,6 +46,7 @@ public sealed interface PlayedItem {
         }
 
         /** The ids of the tunes actually played, in order. */
+        @Override
         public List<String> playedTuneIds() {
             return tunes.stream().filter(PlayedTune::played).map(PlayedTune::tuneId).toList();
         }

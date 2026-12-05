@@ -16,8 +16,12 @@ public record LengthSuggestion(List<Change> changes, Session session) {
         changes = List.copyOf(changes);
     }
 
-    /** One block of the plan going from its planned count to the suggested count. */
-    public record Change(Block block, int suggestedCount) {
+    /**
+     * One block of the plan going from its planned count to the suggested count.
+     *
+     * @param blockIndex the block's place in the plan (a plan can have two blocks alike)
+     */
+    public record Change(int blockIndex, Block block, int suggestedCount) {
 
         /** Positive for items added, negative for items dropped. */
         public int difference() {

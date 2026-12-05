@@ -20,4 +20,12 @@ public record LoggedSession(LocalDate date, Optional<String> sessionPlanId, List
         Objects.requireNonNull(sessionPlanId, "Use Optional.empty() for an off-plan session");
         items = List.copyOf(items);
     }
+
+    /**
+     * Started but stopped before anything was played: it has items, and none of their tunes were
+     * played. With log as you go, the app stores a session as soon as it starts.
+     */
+    public boolean stoppedBeforeAnythingWasPlayed() {
+        return !items.isEmpty() && items.stream().allMatch(item -> item.playedTuneIds().isEmpty());
+    }
 }

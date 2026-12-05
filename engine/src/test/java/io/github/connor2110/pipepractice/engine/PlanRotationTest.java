@@ -7,9 +7,13 @@ import static io.github.connor2110.pipepractice.engine.Fixtures.plan;
 import static io.github.connor2110.pipepractice.engine.Fixtures.session;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.connor2110.pipepractice.engine.log.LoggedSession;
+import io.github.connor2110.pipepractice.engine.log.PlayedItem;
+import io.github.connor2110.pipepractice.engine.log.PlayedTune;
 import io.github.connor2110.pipepractice.engine.log.PracticeLog;
 import io.github.connor2110.pipepractice.engine.model.SessionPlan;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 class PlanRotationTest {
@@ -48,6 +52,22 @@ class PlanRotationTest {
         PracticeLog log = log(session(TODAY.minusDays(1), "A"), session(TODAY, null));
 
         assertThat(PlanRotation.next(plans, log)).isEqualTo(b);
+    }
+
+    @Test
+    void aSessionStoppedBeforeAnythingWasPlayedDoesNotMoveTheRotation() {
+        LoggedSession stopped = new LoggedSession(TODAY, Optional.of("B"),
+                List.of(new PlayedItem.TunesPlayed(List.of(new PlayedTune("reel-1", false)))));
+        PracticeLog log = log(session(TODAY.minusDays(1), "A"), stopped);
+
+        assertThat(PlanRotation.next(plans, log)).isEqualTo(b);
+    }
+
+    @Test
+    void aSessionWhosePlanHadNothingToPlayStillMovesTheRotation() {
+        PracticeLog log = log(session(TODAY.minusDays(1), "A"), session(TODAY, "B"));
+
+        assertThat(PlanRotation.next(plans, log)).isEqualTo(c);
     }
 
     @Test

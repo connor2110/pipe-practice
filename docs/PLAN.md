@@ -405,7 +405,9 @@ confirmed by Connor; the code keeps them easy to change.
 - **The date rule covers fixed sets in rotation as well as tunes.** Everything is played
   at least once in the 14 days.
 - **Rotation:** with an empty log, start at position 1. If the piper picks a different
-  plan, the rotation carries on from the plan actually logged.
+  plan, the rotation carries on from the plan actually logged. A session stopped before
+  anything was played doesn't move it on (only what was played counts); one whose plan had
+  nothing to play does, or that plan would come round every night.
 - **Paused tunes need no special handling.** Old plays count only if they fall in the
   last 4 weeks, like any other play. A fixed set has its own in-rotation flag and is
   separate from the solo repertoire: pausing a tune doesn't affect any fixed set. Pause

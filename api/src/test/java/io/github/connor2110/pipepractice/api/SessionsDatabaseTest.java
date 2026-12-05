@@ -1,0 +1,177 @@
+package io.github.connor2110.pipepractice.api;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
+
+/**
+ * A night's practice through the API, stored in PostgreSQL: recommend, start a session, tick tunes
+ * as they are played, then progress, the streak and the rotation. All data is made up.
+ */
+@DatabaseTest
+class SessionsDatabaseTest {
+
+    @Autowired
+    private MockMvcTester mvc;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    private long march1;
+    private long strathspey1;
+    private long reel1;
+    private long piobaireachd;
+    private long planA;
+    private long planB;
+
+    private MvcTestResult post(String uri, String json) {
+        return mvc.post().uri(uri).contentType(MediaType.APPLICATION_JSON).content(json).exchange();
+    }
+
+    private static long id(MvcTestResult created) {
+        String location = created.getResponse().getHeader("Location");
+        return Long.parseLong(location.substring(location.lastIndexOf('/') + 1));
+    }
+
+    private long tune(String name, String type, String more) {
+        return id(post("/tunes", "{\"name\": \"" + name + "\", \"type\": \"" + type + "\"" + more + "}"));
+    }
+
+    @BeforeEach
+    void aSmallRepertoire() {
+        Tables.empty(jdbc);
+        march1 = tune("2/4 March A", "MARCH_2_4", "");
+        tune("2/4 March B", "MARCH_2_4", "");
+        strathspey1 = tune("Strathspey A", "STRATHSPEY", "");
+        tune("Strathspey B", "STRATHSPEY", "");
+        reel1 = tune("Reel A", "REEL", "");
+        tune("Reel B", "REEL", "");
+        piobaireachd = tune("Piobaireachd A", "PIOBAIREACHD", ", \"piobaireachdLength\": \"SHORT\"");
+        planA = id(post("/session-plans", """
+                {"name": "Plan A", "blocks": [{"kind": "FORMAT", "format": "msr", "count": 2},
+                                              {"kind": "TYPE", "type": "PIOBAIREACHD"}]}
+                """));
+        planB = id(post("/session-plans", """
+                {"name": "Plan B", "blocks": [{"kind": "TYPE", "type": "REEL", "size": 2}]}
+                """));
+    }
+
+    @Test
+    void recommendsTheFirstPlanWithTheTunesChosen() {
+        var result = post("/sessions/recommend", "{\"date\": \"2026-12-05\"}");
+
+        assertThat(result).hasStatusOk();
+        assertThat(result).bodyJson().isLenientlyEqualTo("""
+                {"plan": {"id": %d, "name": "Plan A"}, "lengthSeconds": 1800, "totalSeconds": 870,
+                 "items": [
+                   {"kind": "FORMAT", "format": "msr", "name": "MSR",
+                    "tunes": [{"id": %d, "name": "2/4 March A"}, {"id": %d}, {"id": %d}]},
+                   {"kind": "FORMAT", "format": "msr"},
+                   {"kind": "TYPE", "type": "PIOBAIREACHD", "lengthSeconds": 420}
+                 ],
+                 "suggestion": null, "dateReport": null, "streaks": {"current": 0, "longest": 0}}
+                """.formatted(planA, march1, strathspey1, reel1));
+    }
+
+    @Test
+    void logsAsYouGoAndTheNextNightMovesOn() {
+        var started = post("/sessions", """
+                {"date": "2026-12-05", "lengthMinutes": 30, "sessionPlanId": %d, "items": [
+                  {"tunes": [{"tuneId": %d, "played": false}, {"tuneId": %d, "played": false},
+                             {"tuneId": %d, "played": false}]}
+                ]}
+                """.formatted(planA, march1, strathspey1, reel1));
+        assertThat(started).hasStatus(HttpStatus.CREATED);
+        long session = id(started);
+
+        // The march is ticked; the piper stops there.
+        var ticked = mvc.patch().uri("/sessions/" + session + "/items/0/tunes/0")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"played\": true}").exchange();
+        assertThat(ticked).bodyJson().extractingPath("$.items[0].tunes[*].played").asArray()
+                .containsExactly(true, false, false);
+
+        var progress = mvc.get().uri("/progress").param("date", "2026-12-06").exchange();
+        assertThat(progress).bodyJson().isLenientlyEqualTo("""
+                {"streaks": {"current": 1, "longest": 1}, "nextPlan": {"id": %d, "name": "Plan B"}}
+                """.formatted(planB));
+        assertThat(progress).bodyJson().extractingPath("$.tunes[0]").isEqualTo(
+                java.util.Map.of("id", (int) march1, "name", "2/4 March A", "type", "MARCH_2_4", "inRotation", true,
+                        "plays", 1, "lastPlayed", "2026-12-05", "behind", false));
+        // One play short isn't enough for the "Behind" tag, which needs two.
+        assertThat(progress).bodyJson().extractingPath("$.tunes[1].behind").isEqualTo(false);
+        assertThat(post("/sessions/recommend", "{\"date\": \"2026-12-06\"}")).bodyJson()
+                .extractingPath("$.plan.name").isEqualTo("Plan B");
+    }
+
+    @Test
+    void aShortNightSuggestsWholeItemsToDropNamingTheirBlocks() {
+        // Two MSRs (about 3:45 each) and a 7-minute piobaireachd in 12 minutes: one MSR goes.
+        var result = post("/sessions/recommend", "{\"date\": \"2026-12-05\", \"minutes\": 12}");
+
+        assertThat(result).bodyJson().extractingPath("$.suggestion.changes").isEqualTo(
+                java.util.List.of(java.util.Map.of("blockIndex", 0, "from", 2, "to", 1)));
+    }
+
+    @Test
+    void fillsInAnAddedItemAndReplacesARemovedOne() {
+        String tonight = """
+                [{"kind": "FORMAT", "format": "msr", "tunes": [{"id": %d}, {"id": %d}, {"id": %d}]}]
+                """.formatted(march1, strathspey1, reel1);
+
+        var filled = post("/sessions/recommend/fill",
+                "{\"date\": \"2026-12-05\", \"items\": " + tonight + ", \"kind\": \"FORMAT\", \"format\": \"msr\"}");
+        var replaced = post("/sessions/recommend/replace",
+                "{\"date\": \"2026-12-05\", \"items\": " + tonight + ", \"index\": 0}");
+
+        assertThat(filled).bodyJson().extractingPath("$.item.tunes[*].name").asArray()
+                .containsExactly("2/4 March B", "Strathspey B", "Reel B");
+        assertThat(replaced).bodyJson().extractingPath("$.item.tunes[*].name").asArray()
+                .containsExactly("2/4 March B", "Strathspey B", "Reel B");
+    }
+
+    @Test
+    void aPlayedTuneCantBeDeletedButCanBePaused() {
+        post("/sessions", """
+                {"date": "2026-12-05", "items": [{"tunes": [{"tuneId": %d, "played": true}]}]}
+                """.formatted(piobaireachd));
+
+        assertThat(mvc.delete().uri("/tunes/" + piobaireachd).exchange()).hasStatus(HttpStatus.CONFLICT)
+                .bodyJson().extractingPath("$.detail").asString().contains("pause it instead");
+    }
+
+    @Test
+    void sessionsAfterTheDateAskedAboutAreLeftOut() {
+        post("/sessions", """
+                {"date": "2026-12-10", "sessionPlanId": %d, "items": [{"tunes": [{"tuneId": %d, "played": true}]}]}
+                """.formatted(planA, reel1));
+
+        assertThat(post("/sessions/recommend", "{\"date\": \"2026-12-05\"}")).bodyJson()
+                .extractingPath("$.plan.name").isEqualTo("Plan A");
+        assertThat(mvc.get().uri("/sessions").param("from", "2026-12-01").param("to", "2026-12-31").exchange())
+                .bodyJson().extractingPath("$.length()").isEqualTo(1);
+    }
+
+    @Test
+    void inTheFortnightBeforeADateItSaysWhatStillNeedsAPlay() {
+        mvc.put().uri("/settings").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"usualMinutes\": 30, \"targetDate\": \"2026-12-12\", \"targetName\": \"Winter competition\"}")
+                .exchange();
+
+        var result = post("/sessions/recommend", "{\"date\": \"2026-12-05\", \"sessionPlanId\": " + planB + "}");
+
+        assertThat(result).bodyJson().isLenientlyEqualTo("""
+                {"dateReport": {"targetDate": "2026-12-12", "targetName": "Winter competition", "daysLeft": 7,
+                                "fitsInTimeLeft": true}}
+                """);
+        // Plan B is only reels: everything else is offered, a group per type.
+        assertThat(result).bodyJson().extractingPath("$.dateReport.offeredAdditions[*].type").asArray()
+                .containsExactly("MARCH_2_4", "STRATHSPEY", "PIOBAIREACHD");
+    }
+}
