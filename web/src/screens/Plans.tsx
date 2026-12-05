@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, GripVertical, Minus, Plus } from 'lucide-react'
 import {
   api, ApiError, type FixedSet, type Format, type PlanBlock, type SessionPlan, type TuneType, type TuneTypeInfo,
 } from '../api'
-import { minutesAndSeconds } from '../format'
+import { capitalised, minutesAndSeconds, pluralOf, typeChip } from '../format'
 import { useLoad } from '../useLoad'
 
 /** What the editor needs to describe blocks and their rough lengths. */
@@ -308,7 +308,7 @@ function AddBlock({ catalogue, onAdd, onCancel }: {
         <>
           <div className="chips" role="group" aria-label="Tune type">
             {catalogue.types.map((t) => (
-              <button key={t.type} type="button" className="chip" aria-pressed={type === t.type} onClick={() => setType(t.type)}>{t.name}</button>
+              <button key={t.type} type="button" className="chip" aria-pressed={type === t.type} onClick={() => setType(t.type)}>{typeChip(t)}</button>
             ))}
           </div>
           <div className="stepper-row">
@@ -340,8 +340,6 @@ function AddBlock({ catalogue, onAdd, onCancel }: {
   )
 }
 
-const capitalised = (words: string) => words.charAt(0).toUpperCase() + words.slice(1)
-
 /** "MSR", "3/4 marches", "Piobaireachd", "Any fixed set", "Practice Medley". */
 export function describe(block: PlanBlock, catalogue: Pick<Catalogue, 'types' | 'formats' | 'fixedSets'>): string {
   switch (block.kind) {
@@ -356,11 +354,6 @@ export function describe(block: PlanBlock, catalogue: Pick<Catalogue, 'types' | 
     case 'FIXED_SET':
       return catalogue.fixedSets.find((set) => set.id === block.fixedSetId)?.name ?? 'A fixed set'
   }
-}
-
-/** "2/4 march" → "2/4 marches", "reel" → "reels", "piobaireachd" → "piobaireachds". */
-function pluralOf(name: string): string {
-  return name.endsWith('ch') ? `${name}es` : `${name}s`
 }
 
 /** "Set of 3, about 1:10 each", "About 3:45", "One of 2 sets, about 3:30". */

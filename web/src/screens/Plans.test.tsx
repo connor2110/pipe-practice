@@ -111,7 +111,7 @@ test('a new plan: name it, add blocks, save', async () => {
   expect(within(plan).getByRole('textbox', { name: 'Name' })).toHaveValue('Plan B')
   await userEvent.click(within(plan).getByRole('button', { name: 'Add block' }))
   await userEvent.click(screen.getByRole('button', { name: 'Tunes of one type' }))
-  await userEvent.click(screen.getByRole('button', { name: 'piobaireachd' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Piobaireachd' }))
   await userEvent.click(screen.getByRole('button', { name: 'Add' }))
   expect(within(plan).getByText('Piobaireachd')).toBeInTheDocument()
   await userEvent.click(within(plan).getByRole('button', { name: 'Save' }))

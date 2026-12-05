@@ -37,3 +37,23 @@ export function sinceLastPlayed(lastPlayed: string | null, todayIso: string): st
 export function nightsInARow(nights: number): string {
   return `${nights} ${nights === 1 ? 'night' : 'nights'} in a row`
 }
+
+/** "strathspey" → "Strathspey": sentence case for a label. */
+export function capitalised(words: string): string {
+  return words.charAt(0).toUpperCase() + words.slice(1)
+}
+
+/** "2/4 march" → "2/4 marches", "reel" → "reels". */
+export function pluralOf(name: string): string {
+  return name.endsWith('ch') ? `${name}es` : `${name}s`
+}
+
+/** A tune type on a chip: "2/4 march", "Strathspey". */
+export function typeChip(type: { name: string }): string {
+  return capitalised(type.name)
+}
+
+/** A tune type heading a group: "2/4 marches", "Strathspeys". */
+export function typeHeading(type: { name: string }): string {
+  return capitalised(pluralOf(type.name))
+}

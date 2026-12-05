@@ -61,7 +61,7 @@ test('editing a set: reorder, add a tune from the repertoire, save', async () =>
   await userEvent.click(screen.getByRole('button', { name: 'Move Reel A up' }))
   await userEvent.click(screen.getByRole('button', { name: 'Add a tune from your repertoire' }))
   // Fewest plays first; a paused tune is grey but can still go in a set.
-  const reels = screen.getByRole('region', { name: 'reel' })
+  const reels = screen.getByRole('region', { name: 'Reels' })
   expect(within(reels).getAllByRole('button').map((button) => button.textContent)).toEqual(['Reel A1, not played yet', 'Reel B2, not played yet'])
   await userEvent.click(within(reels).getByRole('button', { name: /Reel B/ }))
   expect(screen.getByText('2:50')).toBeInTheDocument()

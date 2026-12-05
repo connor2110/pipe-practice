@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { api, type TuneProgress } from '../api'
+import { typeHeading } from '../format'
 import { useLoad } from '../useLoad'
 import { Settings } from './Settings'
 
@@ -51,8 +52,8 @@ export function Progress({ date }: { date: string }) {
       {types.map((type) => {
         const tunes = progress.tunes.filter((tune) => tune.type === type.type && tune.inRotation)
         return tunes.length === 0 ? null : (
-          <section key={type.type} aria-label={type.name}>
-            <h2 className="block-label group-heading">{type.name}</h2>
+          <section key={type.type} aria-label={typeHeading(type)}>
+            <h2 className="block-label group-heading">{typeHeading(type)}</h2>
             <ul className="hairline-list">
               {tunes.map((tune) => <Bar key={tune.id} tune={tune} most={most} />)}
             </ul>
