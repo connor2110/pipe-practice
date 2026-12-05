@@ -175,7 +175,8 @@ The engine fills the chosen length by picking items, keeping these even in this 
 **Engine properties to test** (jqwik property tests, on top of example tests):
 - If every recommendation is followed, no tune in rotation is more than one play behind
   another of the same type while no play has yet dropped out of the 4-week window, and
-  never more than two after that. Lengths don't come into it.
+  never more than two after that. Lengths don't come into it. A type is checked on the
+  nights that play it.
 - A play older than 4 weeks never changes which tune is furthest behind, except as the
   "longest since last played" tie-break.
 - After off-plan sessions, the tune furthest behind in a type is in the next
@@ -357,6 +358,11 @@ confirmed by Connor; the code keeps them easy to change.
   window, a gap of two can open briefly when old plays drop out (jqwik found one: four
   reels, three played every third day). The furthest-behind tune is still picked first,
   so it closes again. Within the first 4 weeks the gap never exceeds one.
+- **Property 1 checks a type only on the nights that play it** (Connor, 5 Dec 2026). On a
+  night without that type, old plays still drop out of the window, unevenly when a tune was
+  played twice in one session, and nothing can make up for it until the type is next played.
+  jqwik found a gap of three this way: four hornpipes, a plan asking for five, and the night
+  the double play dropped out had no hornpipes.
 
 ## 10. Open questions
 
