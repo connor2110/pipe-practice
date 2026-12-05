@@ -136,8 +136,8 @@ export function AddItem({ date, items, onAdd, onCancel }: {
 }
 
 /**
- * The piper's tunes in rotation, by type, fewest plays first. One already in tonight's session
- * can't be picked again: that would play it twice tonight.
+ * The piper's tunes in rotation, by type, fewest plays first. One already in tonight's session can
+ * still be picked, for a deliberate repeat (Connor, 5 Dec 2026); it says it's in tonight's session.
  */
 function TuneChoice({ progress, types, tonight, onPick }: {
   progress: TuneProgress[]
@@ -155,7 +155,7 @@ function TuneChoice({ progress, types, tonight, onPick }: {
             <ul className="hairline-list">
               {ofType.map((tune) => (
                 <li key={tune.id}>
-                  <button type="button" className="tune-row row-button" disabled={tonight.has(tune.id)} onClick={() => onPick(tune)}>
+                  <button type="button" className="tune-row row-button" onClick={() => onPick(tune)}>
                     <span className="block-text">
                       <span className="tune-name">{tune.name}</span>
                       {tonight.has(tune.id) && <span className="secondary block-detail">In tonight's session</span>}
