@@ -1,0 +1,18 @@
+# HTTPS for Birl. Caddy gets and renews the certificate from Let's Encrypt for SITE_ADDRESS, and
+# sends plain HTTP on to HTTPS. Everything goes to the web container, which serves the app and
+# passes /api to the API (web/nginx.conf).
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	header {
+		# HTTPS only, from now on, for a year.
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		# The app is never shown inside another site's frame.
+		X-Frame-Options "DENY"
+		-Server
+	}
+
+	reverse_proxy web:80
+}

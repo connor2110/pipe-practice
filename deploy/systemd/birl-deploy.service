@@ -1,0 +1,8 @@
+[Unit]
+Description=Birl: bring the server up to the newest published images
+Requires=docker.service
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/birl/deploy.sh

@@ -78,3 +78,80 @@ jobs:
       - name: Show the API's log if it failed
         if: failure()
         run: docker compose logs api web
+
+  # The server's stack (deploy/): the published images behind Caddy, with a local certificate for
+  # "localhost". Only ports 80 and 443 are open; HTTP goes to HTTPS; the app and the API answer;
+  # and a real backup restores into a throwaway database.
+  production-stack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build the images as the server would pull them
+        run: |
+          docker build -t local/api:ci .
+          docker build -t local/web:ci web
+
+      - name: Start the stack
+        working-directory: deploy
+        run: |
+          cat > .env <<ENV
+          DB_PASSWORD=ci-only-throwaway
+          SITE_ADDRESS=localhost
+          BACKUP_TARGET=$RUNNER_TEMP/backups
+          BIRL_IMAGES=local
+          BIRL_VERSION=ci
+          ENV
+          docker compose -f compose.prod.yaml --env-file .env up -d --wait
+
+      - name: Only 80 and 443 are open, and HTTPS answers
+        run: |
+          ports=$(docker ps --format '{{.Ports}}' | tr ',' '\n' | grep -o '0.0.0.0:[0-9]*' | sort -u | tr '\n' ' ')
+          echo "Published: $ports"
+          test "$ports" = "0.0.0.0:443 0.0.0.0:80 "
+          curl --silent --output /dev/null --write-out '%{http_code} %{redirect_url}\n' http://localhost/ | grep -q '^308 https://localhost/'
+          curl --fail --silent --insecure https://localhost/ | grep -q '<title>Birl</title>'
+          curl --fail --silent --insecure https://localhost/api/tune-types | grep -q PIOBAIREACHD
+          curl --fail --silent --insecure --head https://localhost/ | grep -qi '^strict-transport-security: max-age=31536000'
+          # The API's own docs stay off on the server.
+          test "$(curl --silent --insecure --output /dev/null --write-out '%{http_code}' https://localhost/api/v3/api-docs)" != 200
+
+      - name: A backup restores
+        working-directory: deploy
+        run: |
+          curl --fail --silent --insecure -H 'Content-Type: application/json' \
+            -d '{"name": "Made-up Reel", "type": "REEL"}' https://localhost/api/tunes > /dev/null
+          ./backup.sh
+          ./restore-test.sh | tee "$RUNNER_TEMP/restore.txt"
+          grep -q '1 tunes' "$RUNNER_TEMP/restore.txt"
+
+      - name: Show the stack's logs if it failed
+        if: failure()
+        working-directory: deploy
+        run: docker compose -f compose.prod.yaml --env-file .env logs
+
+  # After a merge to main, the images the server pulls (deploy/deploy.sh), tagged with the commit
+  # and "latest". GitHub's own token signs in to its registry: no long-lived keys.
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [build, web, image, production-stack]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Sign in to GitHub's registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Build and push
+        run: |
+          base=ghcr.io/connor2110/pipe-practice
+          short=${GITHUB_SHA::12}
+          docker build -t "$base/api:$short" -t "$base/api:latest" .
+          docker build -t "$base/web:$short" -t "$base/web:latest" web
+          for image in api web; do
+            docker push "$base/$image:$short"
+            docker push "$base/$image:latest"
+          done
