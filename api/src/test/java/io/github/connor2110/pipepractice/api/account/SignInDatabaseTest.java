@@ -49,9 +49,13 @@ class SignInDatabaseTest {
 
     @BeforeEach
     void startEmpty() {
+        // The data first: an account's cascade can't remove a tune a set still holds (RESTRICT).
+        jdbc.execute("TRUNCATE played_tune, played_item, practice_session, plan_block, session_plan, fixed_set_tune, fixed_set, tune "
+                + "RESTART IDENTITY CASCADE");
         jdbc.update("DELETE FROM account WHERE id <> 1");
+        // Deleting an account can remove account 1 itself: it comes back, unclaimed.
+        jdbc.update("INSERT INTO account (id) VALUES (1) ON CONFLICT (id) DO NOTHING");
         jdbc.update("UPDATE account SET provider = NULL, subject = NULL, email = NULL, name = NULL WHERE id = 1");
-        jdbc.execute("TRUNCATE tune RESTART IDENTITY CASCADE");
     }
 
     @Test
@@ -100,6 +104,67 @@ class SignInDatabaseTest {
                 .contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"Reel A\", \"type\": \"REEL\"}").exchange())
                 .hasStatus(HttpStatus.UNAUTHORIZED);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM tune", Integer.class)).isZero();
+    }
+
+    /** A tune, a set of it, a plan using the set, and a night that played it, as this piper. */
+    private void practiceAs(String subject, String tune) {
+        var added = mvc.post().uri("/tunes").with(as(subject)).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\": \"" + tune + "\", \"type\": \"REEL\"}").exchange();
+        long tuneId = Long.parseLong(added.getResponse().getHeader("Location").replaceAll(".*/", ""));
+        var set = mvc.post().uri("/fixed-sets").with(as(subject)).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\": \"Set of " + tune + "\", \"tuneIds\": [" + tuneId + "], \"inRotation\": true}").exchange();
+        long setId = Long.parseLong(set.getResponse().getHeader("Location").replaceAll(".*/", ""));
+        var plan = mvc.post().uri("/session-plans").with(as(subject)).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\": \"Plan A\", \"blocks\": [{\"kind\": \"FIXED_SET\", \"fixedSetId\": " + setId + "}]}").exchange();
+        long planId = Long.parseLong(plan.getResponse().getHeader("Location").replaceAll(".*/", ""));
+        assertThat(mvc.post().uri("/sessions").with(as(subject)).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"date": "2026-12-05", "lengthMinutes": 30, "sessionPlanId": %d,
+                         "items": [{"fixedSetId": %d, "tunes": [{"tuneId": %d, "played": true}]}]}
+                        """.formatted(planId, setId, tuneId)).exchange()).hasStatus(HttpStatus.CREATED);
+    }
+
+    @Test
+    void aPiperCanDownloadEverythingOfTheirsAndNothingOfAnyoneElses() throws Exception {
+        accounts.signIn("GOOGLE", "made-up-1", "first@example.com", "First Piper");
+        accounts.signIn("GOOGLE", "made-up-2", "second@example.com", "Second Piper");
+        practiceAs("made-up-1", "Reel A");
+        practiceAs("made-up-2", "Reel B");
+
+        var download = mvc.get().uri("/account/data").with(as("made-up-1")).exchange();
+
+        assertThat(download).hasStatusOk();
+        assertThat(download.getResponse().getHeader("Content-Disposition")).startsWith("attachment; filename=\"birl-data-");
+        assertThat(download).bodyJson().isLenientlyEqualTo("""
+                {"account": {"email": "first@example.com", "provider": "GOOGLE"},
+                 "settings": {"usual_minutes": 30},
+                 "tunes": [{"name": "Reel A"}],
+                 "fixedSets": [{"name": "Set of Reel A"}],
+                 "sessionPlans": [{"name": "Plan A", "blocks": [{"kind": "FIXED_SET"}]}],
+                 "log": [{"date": "2026-12-05", "items": [{"tunes": [{"played": true}]}]}]}
+                """);
+        assertThat(download.getResponse().getContentAsString()).doesNotContain("Reel B", "second@example.com");
+    }
+
+    @Test
+    void deletingTheAccountRemovesEverythingOfItAndEndsTheSignIn() {
+        long first = accounts.signIn("GOOGLE", "made-up-1", "first@example.com", "First Piper");
+        accounts.signIn("GOOGLE", "made-up-2", "second@example.com", "Second Piper");
+        practiceAs("made-up-1", "Reel A");
+        practiceAs("made-up-2", "Reel B");
+
+        assertThat(mvc.delete().uri("/account").with(as("made-up-1")).exchange()).hasStatus(HttpStatus.FORBIDDEN);
+        assertThat(mvc.delete().uri("/account").with(as("made-up-1")).with(csrf()).exchange()).hasStatus(HttpStatus.NO_CONTENT);
+
+        for (String table : new String[] {"tune", "fixed_set", "session_plan", "practice_session", "settings"}) {
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM " + table + " WHERE account_id = ?", Integer.class, first))
+                    .as(table).isZero();
+        }
+        assertThat(accounts.find(first)).isEmpty();
+        // The other piper's is all there, and the deleted piper's sign-in now finds no account.
+        assertThat(mvc.get().uri("/tunes").with(as("made-up-2")).exchange()).bodyJson()
+                .extractingPath("$[*].name").asArray().containsExactly("Reel B");
+        assertThat(mvc.get().uri("/tunes").with(as("made-up-1")).exchange()).hasStatus(HttpStatus.UNAUTHORIZED);
     }
 
     @Test

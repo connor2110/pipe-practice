@@ -559,8 +559,11 @@ Decided by Connor on 5 Dec 2026, going through the builder's questions:
   service and its id for the piper); sessions live in the database for 90 days; changes need
   the CSRF token. The first piper to sign in on a server takes over account 1. An email already
   signed up with the other service is refused and told which to use (linking is undecided).
-  Without the client set, no sign-in: everything is account 1's. Apple and the app's screens
-  come next.
+  Without the client set, no sign-in: everything is account 1's. The app's sign-in screen and
+  Sign out followed (sign-out sends what the phone still holds first, or warns), and the
+  phone's copy belongs to one account (its number), so it is never sent into another's. Then
+  "Download my data" (a JSON file of everything kept) and "Delete my account" (everything of it,
+  for good; its sign-ins elsewhere end). Apple comes next.
 - **Solo and band practice are separate** (Connor, 5 Dec 2026). A piper doesn't mix their
   own material and their band's in one session: their own in a block, then the band's.
   Version 1 covers solo material only, and there is no band space at all until it is built

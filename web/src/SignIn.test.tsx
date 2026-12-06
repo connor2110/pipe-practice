@@ -26,6 +26,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET'
     requests.push({ method, path, headers: (init?.headers ?? {}) as Record<string, string> })
+    if (path === '/api/account' && method === 'DELETE') return new Response(null, { status: 204 })
     if (path === '/api/account') {
       if (account === 'unreachable') throw new TypeError('Failed to fetch')
       // A server from before sign-in has no /account.
@@ -238,4 +239,29 @@ test("the same account keeps what the phone holds even with a new email, and two
   render(<App date="2026-12-05" />)
   await waitFor(() => expect(localStorage.getItem('birl.owner')).toBe('43'))
   expect(localStorage.getItem('birl.unsent')).toBeNull()
+})
+
+test('Settings offers the piper their data, and deleting the account asks first, offering the download', async () => {
+  const assign = vi.fn()
+  vi.stubGlobal('location', { ...window.location, assign })
+  localStorage.setItem('birl.recommendation', '{}')
+  render(<Settings date="2026-12-05" onClose={vi.fn()} />)
+
+  const row = await screen.findByRole('region', { name: 'Account' })
+  expect(within(row).getByRole('link', { name: 'Download my data' })).toHaveAttribute('href', '/api/account/data')
+  await userEvent.click(within(row).getByRole('button', { name: 'Delete my account' }))
+
+  const sheet = screen.getByRole('dialog', { name: 'Delete your account?' })
+  expect(sheet).toHaveTextContent("Everything is removed from Birl's servers and from this phone")
+  expect(within(sheet).getByRole('link', { name: 'Download my data first' })).toHaveClass('primary-button')
+  // Cancel deletes nothing.
+  await userEvent.click(within(sheet).getByRole('button', { name: 'Cancel' }))
+  expect(requests.some((r) => r.method === 'DELETE')).toBe(false)
+
+  await userEvent.click(within(row).getByRole('button', { name: 'Delete my account' }))
+  await userEvent.click(within(screen.getByRole('dialog', { name: 'Delete your account?' })).getByRole('button', { name: 'Delete account' }))
+  await waitFor(() => expect(assign).toHaveBeenCalledWith('/'))
+  expect(requests.some((r) => r.method === 'DELETE' && r.path === '/api/account')).toBe(true)
+  expect(localStorage.getItem('birl.recommendation')).toBeNull()
+  vi.unstubAllGlobals()
 })

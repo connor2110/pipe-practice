@@ -328,6 +328,7 @@ export const api = {
   settings: () => call<Settings>('/settings'),
   account: () => call<Account>('/account'),
   signOut: () => call<null>('/sign-out', { method: 'POST' }),
+  deleteAccount: () => call<null>('/account', { method: 'DELETE' }),
   saveSettings: (settings: Settings) => call<Settings>('/settings', { method: 'PUT', body: JSON.stringify(settings) }),
   addPlan: (plan: PlanChange) => call<SessionPlan>('/session-plans', { method: 'POST', body: JSON.stringify(plan) }),
   changePlan: (id: number, plan: PlanChange) =>
