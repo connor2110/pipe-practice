@@ -10,6 +10,7 @@ import { Progress } from './screens/Progress'
 import { Repertoire } from './screens/Repertoire'
 import { Settings } from './screens/Settings'
 import { Tonight } from './screens/Tonight'
+import { Assistant } from './screens/Assistant'
 import { readInProgress } from './screens/tonightInProgress'
 import { useLoad } from './useLoad'
 import { useWide } from './useWide'
@@ -129,6 +130,15 @@ function Tabs({ date, first, buildOwn }: { date: string; first: TabName; buildOw
   // Tonight stays mounted while another tab is open, so a session under way isn't lost. With none
   // under way, coming back to it loads it afresh, with any tunes or plans changed meanwhile.
   const [visit, setVisit] = useState(0)
+  // The assistant saved or undid something: the screens load afresh (Tonight only with no
+  // session under way, as when coming back to it).
+  const [changes, setChanges] = useState(0)
+  // Counted from the latest value, not this render's: two saves at once ("Save both plans") each
+  // reload the screens.
+  function changed() {
+    setChanges((n) => n + 1)
+    if (readInProgress(date) === null) setVisit((v) => v + 1)
+  }
 
   function open(name: TabName) {
     if (name === 'Tonight' && (tab !== 'Tonight' || settings) && readInProgress(date) === null) {
@@ -142,10 +152,11 @@ function Tabs({ date, first, buildOwn }: { date: string; first: TabName; buildOw
   return (
     <>
       <div hidden={!showing('Tonight')}><Tonight key={visit} date={date} onFocus={setFocused} /></div>
-      {showing('Repertoire') && <Repertoire date={date} />}
-      {showing('Plans') && <Plans date={date} buildOwn={buildOwn} />}
-      {showing('Progress') && <Progress date={date} />}
+      {showing('Repertoire') && <Repertoire key={changes} date={date} />}
+      {showing('Plans') && <Plans key={changes} date={date} buildOwn={buildOwn} />}
+      {showing('Progress') && <Progress key={changes} date={date} />}
       {settings && <Settings date={date} backTo={tab} onClose={() => setSettings(false)} />}
+      <Assistant shown={!focused && !settings} onChanged={changed} />
       <nav className="tabs" aria-label="Screens" hidden={focused}>
         {wide && <span className="sidebar-name">Birl</span>}
         {TABS.map(({ name, Icon }) => (

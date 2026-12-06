@@ -1,0 +1,251 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { vi } from 'vitest'
+import type { AssistantReply, Format, TuneTypeInfo } from '../api'
+import { allowanceLine, asSaved, Assistant } from './Assistant'
+
+// Made-up data throughout.
+const types: TuneTypeInfo[] = [
+  { type: 'MARCH_2_4', name: '2/4 march', defaultLengthSeconds: 110 },
+  { type: 'STRATHSPEY', name: 'strathspey', defaultLengthSeconds: 65 },
+  { type: 'REEL', name: 'reel', defaultLengthSeconds: 50 },
+  { type: 'JIG', name: 'jig', defaultLengthSeconds: 65 },
+]
+const formats: Format[] = [{ id: 'msr', name: 'MSR', slots: ['MARCH_2_4', 'STRATHSPEY', 'REEL'], builtIn: true }]
+const allowance = { used: 12, limit: 40, left: 28, startsAgain: '2027-01-01' }
+
+const importReply: AssistantReply = {
+  text: 'I found 3 new tunes in your list.',
+  stoppedEarly: false,
+  allowance: { ...allowance, used: 13, left: 27 },
+  proposals: [{
+    id: 'p-1', kind: 'ADD_TUNES', plan: null,
+    tunes: {
+      tunes: [
+        { name: 'Made-up Farewell', type: 'MARCH_2_4', source: 'CATALOGUE' },
+        { name: 'Made-up Reel', type: 'REEL', source: 'LIST' },
+        { name: 'Made-up Mystery', type: null, source: 'UNKNOWN' },
+      ],
+      alreadyHave: ['Made-up Strathspey'],
+    },
+  }],
+}
+
+const planReply: AssistantReply = {
+  text: "Here's a plan with a warm-up and two MSRs.",
+  stoppedEarly: false,
+  allowance: { ...allowance, used: 13, left: 27 },
+  proposals: [{
+    id: 'p-2', kind: 'ADD_PLAN', tunes: null,
+    plan: { planId: null, before: null, plan: { name: 'MSR focus', blocks: [
+      { kind: 'TIMED', label: 'Warm-up', minutes: 5 },
+      { kind: 'FORMAT', format: 'msr', count: 2 },
+    ] } },
+  }],
+}
+
+let calls: { method: string; path: string; body: unknown }[]
+let status: { enabled: boolean; allowance: typeof allowance | null }
+let replies: (() => Response)[]
+
+beforeEach(() => {
+  calls = []
+  status = { enabled: true, allowance }
+  replies = []
+  vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
+    const method = init?.method ?? 'GET'
+    calls.push({ method, path, body: init?.body === undefined ? undefined : JSON.parse(String(init.body)) })
+    if (path === '/api/assistant') return Response.json(status)
+    if (path === '/api/assistant/messages') return (replies.shift() ?? (() => Response.json(importReply)))()
+    if (path === '/api/assistant/proposals/p-1/apply') return Response.json({ text: 'Added 3 tunes.', added: 3, left: [] })
+    if (path === '/api/assistant/proposals/p-1/undo') return Response.json({ text: 'Took 3 tunes back out.', added: 3, left: [] })
+    if (path === '/api/assistant/proposals/p-2/apply') return Response.json({ text: 'Saved MSR focus.', added: 1, left: [] })
+    if (path === '/api/assistant/proposals/p-4/apply') return Response.json({ text: 'Saved Short MSR.', added: 1, left: [] })
+    if (path === '/api/tune-types') return Response.json(types)
+    if (path === '/api/formats') return Response.json(formats)
+    if (path === '/api/fixed-sets') return Response.json([])
+    if (path === '/api/settings') return Response.json({ usualMinutes: 30, targetDate: null, targetName: null, usualLengths: {}, restSeconds: 120 })
+    throw new Error(`Unexpected call to ${path}`)
+  }))
+})
+
+async function openIt(onChanged = vi.fn()) {
+  render(<Assistant shown onChanged={onChanged} />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Assistant' }))
+  return screen.getByRole('dialog', { name: 'Assistant' })
+}
+
+test('switched off on the server, there is no button', async () => {
+  status = { enabled: false, allowance: null }
+  render(<Assistant shown onChanged={vi.fn()} />)
+
+  await waitFor(() => expect(calls.some((call) => call.path === '/api/assistant')).toBe(true))
+  expect(screen.queryByRole('button', { name: 'Assistant' })).not.toBeInTheDocument()
+})
+
+test('not on the main screens (playing, Settings), the button stays out of the way', async () => {
+  render(<Assistant shown={false} onChanged={vi.fn()} />)
+
+  await waitFor(() => expect(calls.some((call) => call.path === '/api/assistant')).toBe(true))
+  expect(screen.queryByRole('button', { name: 'Assistant' })).not.toBeInTheDocument()
+})
+
+test('opened, it says what it does, offers starting points and shows the allowance', async () => {
+  const panel = await openIt()
+
+  expect(within(panel).getByText(/I'll show you every change before it's saved/)).toBeInTheDocument()
+  expect(within(panel).getByRole('button', { name: 'Add tunes from a file' })).toBeInTheDocument()
+  expect(within(panel).getByText('28 of 40 messages left this month')).toBeInTheDocument()
+  expect(within(panel).getByRole('button', { name: 'Send' })).toBeDisabled()
+
+  await userEvent.click(within(panel).getByRole('button', { name: 'Close' }))
+  expect(screen.getByRole('button', { name: 'Assistant' })).toBeInTheDocument()
+})
+
+test('a tune list becomes a preview; nothing is added until Add, and Undo takes it back', async () => {
+  const onChanged = vi.fn()
+  const panel = await openIt(onChanged)
+
+  await userEvent.upload(within(panel).getByLabelText('Tune list'),
+    new File(['Made-up Farewell\nMade-up Reel\nMade-up Mystery'], 'tunes.txt', { type: 'text/plain' }))
+  expect(within(panel).getByText('tunes.txt')).toBeInTheDocument()
+  await userEvent.click(within(panel).getByRole('button', { name: 'Send' }))
+  // The file is read before the message goes, so wait for the answer before looking at what went.
+  expect(await within(panel).findByText('I found 3 new tunes in your list.')).toBeInTheDocument()
+
+  // Sent with the file as base64, and a message saying what to do with it.
+  const sent = calls.find((call) => call.path === '/api/assistant/messages')?.body as { message: string; file: { name: string; data: string } }
+  expect(sent.message).toBe('Add the tunes in this file.')
+  expect(sent.file.name).toBe('tunes.txt')
+  expect(atob(sent.file.data)).toContain('Made-up Mystery')
+
+  expect(await within(panel).findByText(
+    'I found 3 tunes. 1 matches the catalogue. 1 needs a type from you. 1 you have already. Nothing is saved yet.')).toBeInTheDocument()
+  const toAdd = within(panel).getByRole('region', { name: 'To add' })
+  expect(within(toAdd).getByText('2/4 march')).toBeInTheDocument()
+  expect(within(toAdd).getByText('Reel')).toBeInTheDocument()
+  expect(within(panel).getByText('27 of 40 messages left this month')).toBeInTheDocument()
+
+  // The tune it couldn't place: a gold "Choose type", and "Fix the 1 first" opens it.
+  const needType = within(panel).getByRole('region', { name: 'Need a type' })
+  expect(within(needType).getByText('Choose type')).toHaveClass('tag-gold')
+  expect(within(panel).getByRole('button', { name: 'Add 2 tunes' })).toBeInTheDocument()
+  await userEvent.click(within(panel).getByRole('button', { name: 'Fix the 1 first' }))
+  await userEvent.selectOptions(within(needType).getByLabelText('Type for Made-up Mystery'), 'JIG')
+  expect(within(needType).getByRole('button', { name: 'Jig' })).toBeInTheDocument()
+  expect(calls.some((call) => call.path.includes('/apply'))).toBe(false)
+
+  await userEvent.click(within(panel).getByRole('button', { name: 'Add 3 tunes' }))
+  expect(calls.find((call) => call.path === '/api/assistant/proposals/p-1/apply')?.body).toEqual({ chosen: { 'Made-up Mystery': 'JIG' } })
+  expect(await within(panel).findByText('Added 3 tunes.')).toBeInTheDocument()
+  expect(onChanged).toHaveBeenCalledTimes(1)
+
+  await userEvent.click(within(panel).getByRole('button', { name: 'Undo' }))
+  expect(await within(panel).findByText('Took 3 tunes back out.')).toBeInTheDocument()
+  expect(within(panel).queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
+  expect(onChanged).toHaveBeenCalledTimes(2)
+})
+
+test('Cancel saves nothing', async () => {
+  const panel = await openIt()
+  await userEvent.type(within(panel).getByLabelText('Message'), 'Add these{Enter}')
+
+  await userEvent.click(await within(panel).findByRole('button', { name: 'Cancel' }))
+
+  expect(within(panel).getByText('Nothing was saved.')).toBeInTheDocument()
+  expect(calls.some((call) => call.path.includes('/apply'))).toBe(false)
+})
+
+test('a proposed plan shows its blocks and its time with rests, and is saved on a yes', async () => {
+  replies.push(() => Response.json(planReply))
+  const panel = await openIt()
+  await userEvent.type(within(panel).getByLabelText('Message'), 'A plan with two MSRs and a warm-up')
+  await userEvent.click(within(panel).getByRole('button', { name: 'Send' }))
+
+  const card = await within(panel).findByRole('region', { name: 'MSR focus' })
+  // 5 minutes, two MSRs of 3:45, and two rests of 2 minutes between the three items.
+  expect(within(card).getByText('About 16:30 with rests')).toBeInTheDocument()
+  expect(within(card).getByText('Warm-up')).toBeInTheDocument()
+  expect(within(card).getByText('MSR × 2')).toBeInTheDocument()
+
+  await userEvent.click(within(panel).getByRole('button', { name: 'Save MSR focus' }))
+  expect(await within(panel).findByText('Saved MSR focus.')).toBeInTheDocument()
+})
+
+test('saving two plans at once tells the screens twice, and focus stays where the piper put it', async () => {
+  replies.push(() => Response.json({ ...planReply, proposals: [
+    ...planReply.proposals,
+    { id: 'p-4', kind: 'ADD_PLAN', tunes: null, plan: { planId: null, before: null, plan: { name: 'Short MSR', blocks: [
+      { kind: 'FORMAT', format: 'msr' }] } } },
+  ] }))
+  const onChanged = vi.fn()
+  const { rerender } = render(<Assistant shown onChanged={onChanged} />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Assistant' }))
+  const panel = screen.getByRole('dialog', { name: 'Assistant' })
+  await userEvent.type(within(panel).getByLabelText('Message'), 'Two plans{Enter}')
+
+  // The piper is on a preview's button when the screen around it re-renders (as after a save).
+  const one = (await within(panel).findAllByRole('button', { name: 'Save this one' }))[0] as HTMLElement
+  one.focus()
+  rerender(<Assistant shown onChanged={onChanged} />)
+  expect(one).toHaveFocus()
+
+  await userEvent.click(within(panel).getByRole('button', { name: 'Save both plans' }))
+
+  expect(await within(panel).findByText('Saved MSR focus.')).toBeInTheDocument()
+  expect(await within(panel).findByText('Saved Short MSR.')).toBeInTheDocument()
+  expect(onChanged).toHaveBeenCalledTimes(2)
+})
+
+test('the conversation so far goes with the next message', async () => {
+  replies.push(() => Response.json({ ...importReply, text: 'Which list?', proposals: [] }))
+  const panel = await openIt()
+  await userEvent.type(within(panel).getByLabelText('Message'), 'Add my tunes{Enter}')
+  await within(panel).findByText('Which list?')
+  await userEvent.type(within(panel).getByLabelText('Message'), 'The competition one{Enter}')
+
+  await waitFor(() => expect(calls.filter((call) => call.path === '/api/assistant/messages')).toHaveLength(2))
+  const second = calls.filter((call) => call.path === '/api/assistant/messages')[1]?.body
+  expect(second).toEqual({ history: [{ role: 'user', text: 'Add my tunes' }, { role: 'assistant', text: 'Which list?' }],
+    message: 'The competition one' })
+})
+
+test('Claude unreachable is a plain sentence with Try again, which sends it again', async () => {
+  replies.push(() => Response.json({ detail: "The assistant can't be reached just now. Nothing was changed. Try again in a minute." },
+    { status: 503 }))
+  const panel = await openIt()
+  await userEvent.type(within(panel).getByLabelText('Message'), 'Add these{Enter}')
+
+  expect(await within(panel).findByRole('alert')).toHaveTextContent("The assistant can't be reached just now. Nothing was changed.")
+  await userEvent.click(within(panel).getByRole('button', { name: 'Try again' }))
+
+  expect(await within(panel).findByText('I found 3 new tunes in your list.')).toBeInTheDocument()
+  expect(within(panel).queryByRole('alert')).not.toBeInTheDocument()
+})
+
+test('a file over 5 MB is refused before it is sent', async () => {
+  const panel = await openIt()
+  const big = new File(['x'], 'huge.pdf', { type: 'application/pdf' })
+  Object.defineProperty(big, 'size', { value: 6 * 1024 * 1024 })
+  await userEvent.upload(within(panel).getByLabelText('Tune list'), big)
+  await userEvent.click(within(panel).getByRole('button', { name: 'Send' }))
+
+  expect(within(panel).getByRole('alert')).toHaveTextContent('That file is over 5 MB.')
+  expect(calls.some((call) => call.path === '/api/assistant/messages')).toBe(false)
+})
+
+test('with the month used up, it says when messages start again and nothing can be sent', async () => {
+  status = { enabled: true, allowance: { used: 40, limit: 40, left: 0, startsAgain: '2027-01-01' } }
+  const panel = await openIt()
+
+  expect(within(panel).getByText("You've used this month's 40 messages. They start again on 1 January.")).toBeInTheDocument()
+  await userEvent.type(within(panel).getByLabelText('Message'), 'Hello')
+  expect(within(panel).getByRole('button', { name: 'Send' })).toBeDisabled()
+})
+
+test('the allowance line, and a proposed block as Birl saves it', () => {
+  expect(allowanceLine({ used: 1, limit: 40, left: 39, startsAgain: '2027-01-01' })).toBe('39 of 40 messages left this month')
+  expect(asSaved({ kind: 'TYPE', type: 'REEL', size: 3, count: 2 })).toMatchObject({ size: 6, count: 1 })
+  expect(asSaved({ kind: 'TYPE', type: 'PIOBAIREACHD', count: 2 })).toMatchObject({ size: 1, count: 2 })
+  expect(asSaved({ kind: 'FORMAT', format: 'msr' })).toMatchObject({ count: 1, size: null })
+})

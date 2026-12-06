@@ -8,7 +8,7 @@ import { moved, useReorder } from '../useReorder'
 import { Failed, PlaceholderRows } from '../Waiting'
 
 /** What the editor needs to describe blocks and their rough lengths. */
-interface Catalogue {
+export interface Catalogue {
   types: TuneTypeInfo[]
   formats: Format[]
   fixedSets: FixedSet[]
@@ -479,6 +479,19 @@ function roughLength(block: PlanBlock, catalogue: Catalogue): number {
       return (block.minutes ?? 0) * 60
   }
 }
+
+/**
+ * Roughly how long a plan takes, rests included (DESIGN.md, "Plan preview"): its blocks' rough
+ * lengths, and a rest between one item and the next.
+ */
+export function planSeconds(blocks: PlanBlock[], catalogue: Catalogue, restSeconds: number): number {
+  const playing = blocks.reduce((sum, block) => sum + roughLength(block, catalogue) * block.count, 0)
+  const items = blocks.reduce((sum, block) => sum + (oneItem(block) ? 1 : block.count), 0)
+  return playing + restSeconds * Math.max(items - 1, 0)
+}
+
+/** "About 3:45" and the like: how one block reads in the editor and in the assistant's preview. */
+export { detail as blockDetail }
 
 /** A name for a new plan no plan has yet: "Plan A" to "Plan Z", then "Plan 27" and on. */
 export function nextPlanName(taken: string[]): string {
