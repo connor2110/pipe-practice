@@ -1,0 +1,82 @@
+# Birl on its server (release 3; docs/PLAN.md section 9, "Hosting shape"): the same database, API and
+# web app as compose.yaml, from the images CI publishes, behind Caddy for HTTPS. Only Caddy has
+# ports: 80 (which only redirects to HTTPS and answers Let's Encrypt) and 443. The database and
+# the API are reachable only inside the stack.
+#
+# On the server, from /opt/birl (deploy/README.md):
+#   docker compose -f compose.prod.yaml --env-file .env up -d
+#
+# Memory is shared out for a 2 GB server, leaving room for the system and Docker.
+name: birl
+
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: pipe_practice
+      POSTGRES_USER: pipe_practice
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pipe_practice -d pipe_practice"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    mem_limit: 512m
+
+  api:
+    image: ${BIRL_IMAGES:-ghcr.io/connor2110/pipe-practice}/api:${BIRL_VERSION:-latest}
+    restart: unless-stopped
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/pipe_practice
+      DB_USER: pipe_practice
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      # The JVM sizes its heap from the container's limit, leaving room for the rest of the JVM.
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=70
+      # The API's own docs stay off on the public server.
+      SPRINGDOC_API_DOCS_ENABLED: "false"
+      SPRINGDOC_SWAGGER_UI_ENABLED: "false"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health HTTP/1.0\r\n\r\n' >&3 && head -n 1 <&3 | grep -q ' 200 '"]
+      interval: 10s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
+    mem_limit: 768m
+
+  web:
+    image: ${BIRL_IMAGES:-ghcr.io/connor2110/pipe-practice}/web:${BIRL_VERSION:-latest}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    mem_limit: 64m
+
+  caddy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    environment:
+      # The address Caddy serves and gets a certificate for: birlpractice.com on the server;
+      # "localhost" gives a local certificate, for trying the stack (CI does).
+      SITE_ADDRESS: ${SITE_ADDRESS:-birlpractice.com}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - web
+    mem_limit: 128m
+
+volumes:
+  db-data:
+  # Caddy's certificates and account: kept, so a restart doesn't ask Let's Encrypt again.
+  caddy-data:
+  caddy-config:
