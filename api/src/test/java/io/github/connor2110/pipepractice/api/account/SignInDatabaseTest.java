@@ -73,6 +73,20 @@ class SignInDatabaseTest {
     }
 
     @Test
+    void googleIsGivenTheReturnAddressUnderApiAsTheServerForwardsIt() {
+        // As the web app's nginx passes a request on (web/nginx.conf): https, the domain, and /api.
+        var start = mvc.get().uri("/oauth2/authorization/google").header("Host", "usebirl.co.uk")
+                .header("X-Forwarded-Proto", "https").header("X-Forwarded-Prefix", "/api").exchange();
+
+        assertThat(start.getResponse().getHeader("Location"))
+                .contains("redirect_uri=https://usebirl.co.uk/api/login/oauth2/code/google&");
+        // And coming back from Google goes to the app itself, not under /api.
+        var back = mvc.get().uri("/login/oauth2/code/google?code=made-up&state=made-up").header("Host", "usebirl.co.uk")
+                .header("X-Forwarded-Proto", "https").header("X-Forwarded-Prefix", "/api").exchange();
+        assertThat(back.getResponse().getHeader("Location")).isEqualTo("https://usebirl.co.uk/?sign-in=failed");
+    }
+
+    @Test
     void eachSignedInPiperSeesTheirOwnAndChangesNeedTheToken() {
         accounts.signIn("GOOGLE", "made-up-1", "first@example.com", "First Piper");
         long second = accounts.signIn("GOOGLE", "made-up-2", "second@example.com", "Second Piper");
