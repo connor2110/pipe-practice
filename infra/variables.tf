@@ -20,13 +20,13 @@ variable "ssh_public_key" {
 variable "domain" {
   description = "The site's address, checked from outside for being up and quick."
   type        = string
-  default     = "birlpractice.com"
+  default     = "usebirl.co.uk"
 }
 
 variable "monthly_budget_usd" {
-  description = "The monthly spend that emails a warning: at 80% spent, and when the month is forecast to go over."
+  description = "The monthly spend that emails a warning: at 80% spent, and when the month is forecast to go over. It covers the whole AWS account, which also runs another small server."
   type        = number
-  default     = 25
+  default     = 30
 }
 
 variable "backup_days" {

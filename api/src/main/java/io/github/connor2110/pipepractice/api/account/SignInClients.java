@@ -11,7 +11,7 @@ import org.springframework.security.oauth2.client.registration.InMemoryClientReg
 /**
  * The services pipers sign in with, from the server's environment (deploy/.env.example). Only
  * those given are set up; with none, there's no sign-in (SignInMode). Google's client is made in
- * Google Cloud by Connor, with https://birlpractice.com/api/login/oauth2/code/google as its return
+ * Google Cloud by Connor, with https://usebirl.co.uk/api/login/oauth2/code/google as its return
  * address. Apple's comes next.
  */
 @Configuration

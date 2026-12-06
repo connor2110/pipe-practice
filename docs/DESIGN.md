@@ -289,7 +289,7 @@ Same layouts, with the tokens swapped. Four screens are drawn as examples.
   the app name under it in Geist, weight 700.
 - **Name.** Decided by Connor (4 Dec 2026): the app is called **Birl**. It is a piping
   movement, and in Scots it means to spin round, which is what the app does with a
-  piper's tunes. The domain is `birlpractice.com`, registered by Connor on 5 Dec 2026.
+  piper's tunes. The domain is `usebirl.co.uk`, registered by Connor at GoDaddy (6 Dec 2026).
   "Pipe practice" stays as the repo and folder name unless Connor says otherwise. Connor
   is content with the name as it stands (5 Dec 2026).
 

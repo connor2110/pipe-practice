@@ -123,7 +123,7 @@ takes effect.
 ## Open points for Connor
 
 1. **The controller's name and a contact email**, for the notice. A dedicated address
-   (privacy@birlpractice.com, say) keeps your own email out of it.
+   (privacy@usebirl.co.uk, say) keeps your own email out of it.
 2. **The ICO's data protection fee.** Anyone processing personal data for a service usually has
    to pay it, at the lowest tier about £52 a year, unless an exemption applies. Check with the
    ICO's self-assessment before going live.

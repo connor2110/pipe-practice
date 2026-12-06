@@ -16,8 +16,9 @@ resource "aws_lightsail_instance" "birl" {
   user_data = file("${path.module}/first-boot.sh")
 }
 
+# Its own name: Lightsail refuses two resources named alike ("Some names are already in use").
 resource "aws_lightsail_static_ip" "birl" {
-  name = "birl"
+  name = "birl-ip"
 }
 
 resource "aws_lightsail_static_ip_attachment" "birl" {

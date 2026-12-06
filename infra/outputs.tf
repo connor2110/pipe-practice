@@ -1,5 +1,5 @@
 output "server_ip" {
-  description = "The server's fixed address: point birlpractice.com's A record here (once sign-in is in)."
+  description = "The server's fixed address: usebirl.co.uk's A record points here (set at GoDaddy)."
   value       = aws_lightsail_static_ip.birl.ip_address
 }
 
