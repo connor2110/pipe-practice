@@ -59,6 +59,8 @@ export function Playing({ items, log, current, restSeconds = 0, onMove, onWhole,
 
   return (
     <main className="screen playing">
+      {/* For screen readers, which expect a page title; the design shows the item instead. */}
+      <h1 className="visually-hidden">Playing: {item.name}</h1>
       <ol className="strip" aria-label="The session">
         {items.map((it, i) => (
           <li key={i} className={i < current ? 'strip-done' : i === current ? 'strip-current' : ''}>
