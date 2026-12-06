@@ -248,6 +248,24 @@ export class ApiError extends Error {
   }
 }
 
+/** An error whose message is already a sentence for the piper, shown as it is. */
+export class SentenceError extends Error {}
+
+/** What to say when Birl can't be reached: no connection, or its server isn't answering. */
+export const CANT_REACH = "Couldn't reach Birl. Check your connection and try again."
+
+/**
+ * One sentence a person can act on, for any failure (DESIGN.md, "Loading and waiting": never a
+ * raw error such as "The app's server answered 502"). The API's own answers to a request it
+ * refuses (4xx) are written for people, so they're kept; anything else is "couldn't reach Birl".
+ */
+export function friendlyError(error: unknown): string {
+  if (error instanceof SentenceError || (error instanceof ApiError && error.status >= 400 && error.status < 500)) {
+    return error.message
+  }
+  return CANT_REACH
+}
+
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`/api${path}`, {
     ...init,

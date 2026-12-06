@@ -59,6 +59,8 @@ export function Playing({ items, log, current, restSeconds = 0, onMove, onWhole,
 
   return (
     <main className="screen playing">
+      {/* For screen readers, which expect a page title; the design shows the item instead. */}
+      <h1 className="visually-hidden">Playing: {item.name}</h1>
       <ol className="strip" aria-label="The session">
         {items.map((it, i) => (
           <li key={i} className={i < current ? 'strip-done' : i === current ? 'strip-current' : ''}>
@@ -109,7 +111,9 @@ export function Playing({ items, log, current, restSeconds = 0, onMove, onWhole,
         )}
       </section>
 
-      {log.error && <p role="alert">Couldn't save that: {log.error}</p>}
+      {log.error && (
+        <p className={log.retrying ? 'secondary' : undefined} role={log.retrying ? 'status' : 'alert'}>{log.error}</p>
+      )}
 
       <div className="playing-actions">
         {partly ? (

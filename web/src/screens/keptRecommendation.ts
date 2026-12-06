@@ -1,4 +1,4 @@
-import { api, ApiError, type Recommendation } from '../api'
+import { api, ApiError, SentenceError, type Recommendation } from '../api'
 
 /**
  * Opening Birl with no signal, before tonight's session is started (docs/PLAN.md, release 2: "works
@@ -50,7 +50,7 @@ export function usedUpTo(date: string): void {
 }
 
 /** No connection, and nothing kept that can be offered for tonight. */
-export class NothingKept extends Error {
+export class NothingKept extends SentenceError {
   constructor() {
     super("There's no connection, and this phone has no session kept for tonight. Open Birl with a signal to get tonight's session.")
   }

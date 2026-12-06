@@ -17,6 +17,7 @@ import { clearInProgress, leftovers, readInProgress, saveInProgress, sendLeftove
 import { InstalledBlocks } from './Installed'
 import { NotSaved, OfflineNote } from './Offline'
 import { useSessionLog, type Resume, type SessionLog } from './useSessionLog'
+import { Failed, Loader } from '../Waiting'
 
 const LENGTHS = [20, 30, 45, 60]
 
@@ -58,13 +59,14 @@ export function Tonight({ date, onFocus }: { date: string; onFocus: (focused: bo
   // swap a session the piper had just started for "Done for tonight" when the sessions arrived.
   // The extras never fail (each falls back to nothing), so this waits only for them to answer.
   if (tonight.state === 'loading' || extras.state === 'loading') {
-    return <main className="screen" aria-busy="true" />
+    // Working out tonight: the loader, where the session will appear (DESIGN.md).
+    return <main className="screen" aria-busy="true"><h1 className="title">Tonight</h1><Loader /></main>
   }
   if (tonight.state === 'failed') {
     return (
       <main className="screen">
         <h1 className="title">Tonight</h1>
-        <p role="alert">{tonight.message}</p>
+        <Failed message={tonight.message} retry={tonight.retry} />
       </main>
     )
   }
@@ -457,7 +459,9 @@ function TonightSession({ date, recommendation, items: planned, keys, dropped, c
         <p className="secondary figures total">
           {minutesAndSeconds(total)} of {minutesAndSeconds(recommendation.lengthSeconds)} planned
         </p>
-        {log.error && <p role="alert">Couldn't save that: {log.error}</p>}
+        {log.error && (
+        <p className={log.retrying ? 'secondary' : undefined} role={log.retrying ? 'status' : 'alert'}>{log.error}</p>
+      )}
         {items.length > 0 && upNext >= 0 && (
           <button type="button" className={primaryTaken ? 'chip wide-chip' : 'primary-button'} onClick={startPlaying}>
             Start playing

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { api, type Item, type ItemTune } from '../api'
 import { sinceLastPlayed } from '../format'
 import { useLoad } from '../useLoad'
+import { Failed } from '../Waiting'
 
 /**
  * Swap a tune (DESIGN.md): the piper's other tunes of the same type, fewest plays first, with the
@@ -44,7 +45,7 @@ export function Swap({ date, item, items, tune: chosen, onPick, onCancel }: {
   if (loaded.state !== 'ready') {
     return (
       <main className="screen" aria-busy={loaded.state === 'loading'}>
-        {loaded.state === 'failed' && <p role="alert">{loaded.message}</p>}
+        {loaded.state === 'failed' && <Failed message={loaded.message} retry={loaded.retry} />}
       </main>
     )
   }
