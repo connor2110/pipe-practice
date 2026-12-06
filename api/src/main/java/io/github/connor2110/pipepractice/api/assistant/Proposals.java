@@ -47,6 +47,9 @@ public class Proposals {
     /** At most this many tunes in one list. */
     static final int MAX_TUNES = 300;
 
+    /** The shortest tune name: anything shorter is a placeholder, not a tune. */
+    static final int MIN_NAME = 3;
+
     /** A tune as the assistant read it from the piper's list. */
     public record Read(String name, String type, boolean typeFromList) {
     }
@@ -136,6 +139,12 @@ public class Proposals {
             String name = tune.name() == null ? "" : tune.name().strip();
             if (name.isEmpty() || name.length() > 200) {
                 continue;
+            }
+            // Haiku once sent a trial proposal for a tune called "x" (the model test): refused, so
+            // the piper never sees a junk proposal to decline.
+            if (name.length() < MIN_NAME) {
+                throw new IllegalArgumentException("\"" + name + "\" isn't a tune name. Propose only the tunes in the "
+                        + "piper's list, all in one proposal, and never a trial or placeholder.");
             }
             TuneImport.Tune placed = place(name, typeOf(tune.type()), tune.typeFromList());
             if (!seen.add(key(placed.name()))) {

@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.IntStream;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,12 +33,39 @@ public class TuneNames {
         }
     }
 
+    /**
+     * How alike (pg_trgm similarity, 0 to 1) a catalogue name must be to count as near: a
+     * misspelling ("cairnmore feryman") passes; a different tune sharing a word or two doesn't.
+     */
+    static final double NEAR = 0.35;
+
     private final TuneNameRepository names;
     private final TuneKeys keys;
+    private final JdbcTemplate jdbc;
 
-    TuneNames(TuneNameRepository names, TuneKeys keys) {
+    TuneNames(TuneNameRepository names, TuneKeys keys, JdbcTemplate jdbc) {
         this.names = names;
         this.keys = keys;
+        this.jdbc = jdbc;
+    }
+
+    /**
+     * Up to {@code limit} catalogue names spelt like {@code text}, most alike first (V20, trigram
+     * similarity): for a name the search doesn't find, such as a misspelling. Short text has none.
+     */
+    @Transactional(readOnly = true)
+    public List<Suggestion> near(String text, int limit) {
+        String typed = text == null ? "" : text.strip().toLowerCase(Locale.ROOT);
+        if (typed.length() < 3) {
+            return List.of();
+        }
+        return jdbc.query("""
+                SELECT name, type FROM tune_name
+                WHERE lower(name) % ? AND similarity(lower(name), ?) >= ?
+                ORDER BY similarity(lower(name), ?) DESC, name
+                LIMIT ?
+                """, (row, i) -> new Suggestion(row.getString(1), TuneType.valueOf(row.getString(2))),
+                typed, typed, NEAR, typed, Math.clamp(limit, 1, MAX_RESULTS));
     }
 
     /** Up to {@code limit} names containing {@code text}; none for blank text. */

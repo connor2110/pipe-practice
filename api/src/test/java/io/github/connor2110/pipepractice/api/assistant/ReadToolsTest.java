@@ -18,16 +18,22 @@ class ReadToolsTest {
     private final ReadTools tools = new ReadTools();
 
     @Test
-    void findInCatalogueGivesEachNameItsMatchesByCodeAndAtMostAHundredNames() {
+    void findInCatalogueGivesEachNameItsMatchesOrElseItsNearMatchesAndAtMostAHundredNames() {
         TuneNames names = mock(TuneNames.class);
         when(names.search("made-up reel", 5)).thenReturn(List.of(new TuneNames.Suggestion("Made-up Reel", TuneType.REEL)));
+        when(names.search("made-up jgi", 5)).thenReturn(List.of());
+        when(names.near("made-up jgi", 3)).thenReturn(List.of(new TuneNames.Suggestion("Made-up Jig", TuneType.JIG)));
         when(names.search("nothing like it", 5)).thenReturn(List.of());
+        when(names.near("nothing like it", 3)).thenReturn(List.of());
         AssistantTool find = tools.findInCatalogue(names);
 
         assertThat(find.definition().name()).isEqualTo("find_in_catalogue");
-        assertThat(find.run(Map.of("names", List.of("made-up reel", "nothing like it")))).isEqualTo(List.of(
+        // Near matches only when nothing matches outright: a misspelling is offered its catalogue name.
+        assertThat(find.run(Map.of("names", List.of("made-up reel", "made-up jgi", "nothing like it")))).isEqualTo(List.of(
                 Map.of("name", "made-up reel", "matches", List.of(Map.of("name", "Made-up Reel", "type", "REEL"))),
-                Map.of("name", "nothing like it", "matches", List.of())));
+                Map.of("name", "made-up jgi", "matches", List.of(),
+                        "nearMatches", List.of(Map.of("name", "Made-up Jig", "type", "JIG"))),
+                Map.of("name", "nothing like it", "matches", List.of(), "nearMatches", List.of())));
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> find.run(Map.of("names", Collections.nCopies(101, "a name"))))
                 .withMessage("At most 100 names at a time");

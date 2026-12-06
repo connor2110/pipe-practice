@@ -377,6 +377,11 @@ Document it with OpenAPI.
 
 ## 9. Decided (3-5 Dec 2026)
 
+- **The assistant uses Claude Haiku 5.5** (`claude-haiku-5-5`; Connor, 6 Dec 2026, after the
+  model test: Sonnet 5.5 passed 24 of 27 and Haiku 21 of 27, at about a sixteenth of the cost).
+  The model test can still run either (`BIRL_ASSISTANT_MODEL`), to compare again later. The
+  monthly allowance (40) is still a placeholder.
+
 - **Deploys at 6am, later** (Connor, 6 Dec 2026). Once pipers are using Birl, new versions go
   live only at 06:00 UK time. Until then, while it's Connor alone and fixes are landing, the
   5-minute timer stays. When Connor says pipers are using it:

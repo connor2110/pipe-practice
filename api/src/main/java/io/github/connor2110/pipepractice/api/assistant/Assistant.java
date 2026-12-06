@@ -118,7 +118,7 @@ public class Assistant {
     private final String modelId;
 
     Assistant(ObjectProvider<AssistantModel> model, List<AssistantTool> tools, ObjectMapper json,
-            @Value("${BIRL_ASSISTANT_MODEL:claude-sonnet-5-5}") String modelId) {
+            @Value("${BIRL_ASSISTANT_MODEL:claude-haiku-5-5}") String modelId) {
         this.model = model;
         this.tools = tools.stream().collect(Collectors.toMap(tool -> tool.definition().name(), Function.identity()));
         this.json = json;

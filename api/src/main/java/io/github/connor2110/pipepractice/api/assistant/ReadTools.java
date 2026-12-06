@@ -28,6 +28,8 @@ class ReadTools {
 
     /** At most this many catalogue matches per name, and names per look-up. */
     private static final int MATCHES = 5;
+    /** At most this many near matches per name, when nothing matches outright. */
+    private static final int NEAR = 3;
     private static final int NAMES = 100;
 
     /**
@@ -92,9 +94,12 @@ class ReadTools {
             @Override
             public Tool definition() {
                 return tool("find_in_catalogue", "Looks names up in Birl's catalogue of well-known pipe tunes, for "
-                        + "their usual spelling and type. Returns up to " + MATCHES + " catalogue entries for each "
-                        + "name (an empty list when none match). Use it before adding tunes: a tune's type comes "
-                        + "from here or from the piper, never from a guess.",
+                        + "their usual spelling and type. Returns up to " + MATCHES + " catalogue entries containing "
+                        + "each name (matches). When none do, nearMatches lists catalogue names spelt like it, most "
+                        + "alike first: a misspelling or a different spelling of the same tune. Use a near match only "
+                        + "when it's plainly the same tune, give the catalogue's name, and tell the piper which names "
+                        + "you changed. Use this before adding tunes: a tune's type comes from here or from the piper, "
+                        + "never from a guess.",
                         Map.of("names", arrayOf(string("A tune name as written"),
                                 "The names to look up, at most " + NAMES)));
             }
@@ -107,12 +112,19 @@ class ReadTools {
                 }
                 return asked.stream()
                         .map(String::valueOf)
-                        .map(name -> Map.of("name", name, "matches", names.search(name, MATCHES).stream()
-                                .map(match -> Map.of("name", match.name(), "type", match.type().name()))
-                                .toList()))
+                        .map(name -> {
+                            List<Map<String, String>> matches = entries(names.search(name, MATCHES));
+                            return matches.isEmpty()
+                                    ? Map.of("name", name, "matches", matches, "nearMatches", entries(names.near(name, NEAR)))
+                                    : Map.of("name", name, "matches", matches);
+                        })
                         .toList();
             }
         };
+    }
+
+    private static List<Map<String, String>> entries(List<TuneNames.Suggestion> found) {
+        return found.stream().map(match -> Map.of("name", match.name(), "type", match.type().name())).toList();
     }
 
     @Bean
