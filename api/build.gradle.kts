@@ -20,6 +20,8 @@ dependencies {
     implementation(libs.spring.boot.starter.oauth2.client)
     implementation(libs.spring.boot.starter.session.jdbc)
     implementation(libs.springdoc.webmvc.ui)
+    // The assistant (PLAN.md release 6): Claude through Anthropic's own Java SDK.
+    implementation(libs.anthropic.java)
     runtimeOnly(libs.flyway.postgresql)
     runtimeOnly(libs.postgresql)
 

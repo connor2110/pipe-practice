@@ -7,6 +7,7 @@ jackson = "3.3.0"
 picocli = "4.7.7"
 spring-boot = "4.2.0"
 springdoc = "3.2.1"
+anthropic = "3.3.0"
 
 [libraries]
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
@@ -34,6 +35,7 @@ flyway-postgresql = { module = "org.flywaydb:flyway-database-postgresql" }
 postgresql = { module = "org.postgresql:postgresql" }
 testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql" }
 testcontainers-junit-jupiter = { module = "org.testcontainers:testcontainers-junit-jupiter" }
+anthropic-java = { module = "com.anthropic:anthropic-java", version.ref = "anthropic" }
 springdoc-webmvc-ui = { module = "org.springdoc:springdoc-openapi-starter-webmvc-ui", version.ref = "springdoc" }
 
 [plugins]

@@ -1,0 +1,166 @@
+package io.github.connor2110.pipepractice.api.assistant;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
+
+import com.anthropic.core.ObjectMappers;
+import com.anthropic.models.messages.Message;
+import com.anthropic.models.messages.MessageCreateParams;
+import com.anthropic.models.messages.Tool;
+import com.fasterxml.jackson.databind.JsonNode;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.support.StaticListableBeanFactory;
+import tools.jackson.databind.json.JsonMapper;
+
+/** The assistant's loop, with Claude stood in for by scripted replies: no API, no cost. */
+class AssistantTest {
+
+    /** Claude's replies in order, and every request it was sent. */
+    private static final class Scripted implements AssistantModel {
+        final Deque<Message> replies = new ArrayDeque<>();
+        final List<MessageCreateParams> requests = new ArrayList<>();
+
+        @Override
+        public Message send(MessageCreateParams params) {
+            requests.add(params);
+            return replies.removeFirst();
+        }
+    }
+
+    private final Scripted claude = new Scripted();
+    private final List<Map<String, Object>> echoed = new ArrayList<>();
+
+    /** A made-up look-up: echoes its input back. */
+    private final AssistantTool echo = new AssistantTool() {
+        @Override
+        public Tool definition() {
+            return Schemas.tool("echo", "Echoes.", Map.of("word", Schemas.string("A word")));
+        }
+
+        @Override
+        public Object run(Map<String, Object> input) {
+            echoed.add(input);
+            if ("bad".equals(input.get("word"))) {
+                throw new IllegalArgumentException("Not that word");
+            }
+            return Map.of("said", input.get("word"));
+        }
+    };
+
+    private Assistant assistant(AssistantModel model) {
+        StaticListableBeanFactory beans = new StaticListableBeanFactory();
+        if (model != null) {
+            beans.addBean("claude", model);
+        }
+        return new Assistant(beans.getBeanProvider(AssistantModel.class), List.of(echo), JsonMapper.builder().build(),
+                "claude-sonnet-5-5");
+    }
+
+    private static Message message(String stopReason, String content) {
+        try {
+            return ObjectMappers.jsonMapper().readValue("""
+                    {"id": "msg_made_up", "type": "message", "role": "assistant", "model": "claude-sonnet-5-5",
+                     "content": %s, "stop_reason": "%s", "stop_sequence": null,
+                     "usage": {"input_tokens": 100, "output_tokens": 20}}
+                    """.formatted(content, stopReason), Message.class);
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static Message toolCall(String id, String name, String inputJson) {
+        return message("tool_use", "[{\"type\": \"text\", \"text\": \"Looking.\"}, {\"type\": \"tool_use\", \"id\": \""
+                + id + "\", \"name\": \"" + name + "\", \"input\": " + inputJson + "}]");
+    }
+
+    private static Message words(String text) {
+        return message("end_turn", "[{\"type\": \"text\", \"text\": \"" + text + "\"}]");
+    }
+
+    private static JsonNode body(MessageCreateParams params) {
+        return ObjectMappers.jsonMapper().valueToTree(params._body());
+    }
+
+    @Test
+    void aToolCallIsRunAsBirlAndItsResultGoesBackUntilClaudeAnswers() {
+        claude.replies.add(toolCall("toolu_1", "echo", "{\"word\": \"reel\"}"));
+        claude.replies.add(words("You said reel."));
+
+        Assistant.Reply reply = assistant(claude).answer(
+                List.of(new Assistant.Turn("user", "Hello"), new Assistant.Turn("assistant", "Hi.")), "Say reel");
+
+        assertThat(reply.text()).isEqualTo("You said reel.");
+        assertThat(reply.stoppedEarly()).isFalse();
+        assertThat(reply.usage()).isEqualTo(new Assistant.Usage(200, 40, 2));
+        assertThat(echoed).containsExactly(Map.of("word", "reel"));
+
+        JsonNode first = body(claude.requests.get(0));
+        assertThat(first.get("model").asText()).isEqualTo("claude-sonnet-5-5");
+        assertThat(first.get("system").asText()).isEqualTo(Assistant.SYSTEM);
+        assertThat(first.get("tools").get(0).get("name").asText()).isEqualTo("echo");
+        assertThat(first.get("messages")).extracting(m -> m.get("role").asText()).containsExactly("user", "assistant", "user");
+
+        // The second request: Claude's own turn as it came, then the result for its call.
+        JsonNode second = body(claude.requests.get(1)).get("messages");
+        assertThat(second).hasSize(5);
+        assertThat(second.get(3).get("role").asText()).isEqualTo("assistant");
+        JsonNode result = second.get(4).get("content").get(0);
+        assertThat(result.get("type").asText()).isEqualTo("tool_result");
+        assertThat(result.get("tool_use_id").asText()).isEqualTo("toolu_1");
+        assertThat(result.get("content").asText()).isEqualTo("{\"said\":\"reel\"}");
+    }
+
+    @Test
+    void aWrongInputOrAnUnknownToolIsAnErrorClaudeCanRead() {
+        claude.replies.add(toolCall("toolu_1", "echo", "{\"word\": \"bad\"}"));
+        claude.replies.add(toolCall("toolu_2", "delete_everything", "{}"));
+        claude.replies.add(words("Sorry."));
+
+        assistant(claude).answer(List.of(), "Go");
+
+        JsonNode second = body(claude.requests.get(1)).get("messages");
+        JsonNode bad = second.get(second.size() - 1).get("content").get(0);
+        assertThat(bad.get("is_error").asBoolean()).isTrue();
+        assertThat(bad.get("content").asText()).isEqualTo("Not that word");
+        JsonNode third = body(claude.requests.get(2)).get("messages");
+        JsonNode unknown = third.get(third.size() - 1).get("content").get(0);
+        assertThat(unknown.get("is_error").asBoolean()).isTrue();
+        assertThat(unknown.get("content").asText()).isEqualTo("There is no tool called delete_everything");
+    }
+
+    @Test
+    void itStopsAfterTheMostStepsAndSaysNothingChanged() {
+        for (int i = 0; i < Assistant.MAX_STEPS; i++) {
+            claude.replies.add(toolCall("toolu_" + i, "echo", "{\"word\": \"again\"}"));
+        }
+
+        Assistant.Reply reply = assistant(claude).answer(List.of(), "Go on and on");
+
+        assertThat(reply.stoppedEarly()).isTrue();
+        assertThat(reply.text()).contains("Nothing was changed");
+        assertThat(claude.requests).hasSize(Assistant.MAX_STEPS);
+    }
+
+    @Test
+    void aRefusalIsAPlainSentence() {
+        claude.replies.add(message("refusal", "[]"));
+
+        Assistant.Reply reply = assistant(claude).answer(List.of(), "Something else entirely");
+
+        assertThat(reply.stoppedEarly()).isTrue();
+        assertThat(reply.text()).contains("I can only help with Birl");
+    }
+
+    @Test
+    void withNoKeyTheAssistantIsOff() {
+        Assistant off = assistant(null);
+
+        assertThat(off.enabled()).isFalse();
+        assertThatIllegalStateException().isThrownBy(() -> off.answer(List.of(), "Hello"));
+    }
+}
