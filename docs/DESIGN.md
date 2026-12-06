@@ -9,17 +9,27 @@ layout and colour, not final spacing; use judgement on the details.
 
 ## The idea
 
-A modern, plain app whose one distinctive feature is that **tune names are set in a
-serif borrowed from printed music**. Everything around them stays quiet. It must not
+A modern, plain app in one clean typeface, where **tune names are the heaviest thing
+on the screen**. Everything around them stays quiet. It must not
 look like a generic generated app.
 
 It's used one-handed on a phone propped on a music stand, often in the evening. So:
 large type for tune names, tap targets at least 44px, nothing that needs precision.
 
+**Solo only, for now** (Connor, 5 Dec 2026). A piper keeps their own practice and
+their band practice apart, so the app never mixes them in a session. Everything in
+this brief is for the piper's own material. Band material comes later as a separate
+space with its own tunes, plans and progress. Fixed sets in these screens are the
+piper's own (a competition MSR, a recital medley), not band sets.
+
 ## Type
 
-- **Tune names, and screen titles:** Fraunces (Google Fonts), weights 400 and 500.
-- **Everything else:** Instrument Sans (Google Fonts), weights 400, 500 and 600.
+- **One typeface throughout:** Geist (Google Fonts), weights 400, 500, 600 and 700.
+  Decided by Connor (5 Dec 2026). It replaces Fraunces and Instrument Sans, which
+  read as old-fashioned.
+- **Tune names:** weight 600. **Screen titles and large figures:** weight 700.
+  **Everything else:** 400, or 500 and 600 for labels and buttons. With no serif,
+  weight is what sets tune names apart.
 - Tune names are 19-20px in lists and about 34px on the playing screen. Screen titles
   are about 40px.
 - Times and counts use tabular figures so they line up.
@@ -82,7 +92,7 @@ Four tabs along the bottom: **Tonight, Repertoire, Plans, Progress.**
 action from them. It appears in two places:
 - On the Tonight overview, top right, level with the date: "12 nights in a row", in
   accent. Plain text, not gold: a streak isn't something that needs attention.
-- On Progress, as two large Fraunces numbers above everything else: the current run
+- On Progress, as two large numbers (weight 700) above everything else: the current run
   ("nights in a row") and the longest run, the second in secondary grey.
 
 How it's counted (for the engine, worked out from the log like everything else):
@@ -151,7 +161,11 @@ order. Nothing changes until the piper answers.
   "No thanks".
 - **Item longer than tonight.** Gold "Longer than tonight" tag, then three choices:
   play it anyway, play a shorter one of the same type, or leave that type out tonight.
-- **Swap a tune.** Opened from the playing screen. Lists the piper's other tunes of that
+- **Swap a tune.** Opened from the playing screen, and from the Tonight overview by
+  a swap button on each tune's row (Connor, 5 Dec 2026): a small line icon of two
+  arrows (Lucide `arrow-left-right`), in secondary grey, just left of the tick
+  circle, with a touch area of at least 44px and the label "Swap" plus the tune's
+  name for screen readers. Lists the piper's other tunes of that
   type, fewest plays first, with the same plays and last-played figures as Repertoire.
   A tune already in tonight's session says so, and picking it trades the two. Paused
   tunes are shown grey and can't be picked. Only tonight changes, never the plan.
@@ -160,7 +174,7 @@ order. Nothing changes until the piper answers.
 
 Shown after the last item on the playing screen, or when the piper ends early. Title
 "Done for tonight". No tabs showing.
-- Three large Fraunces figures: the streak including tonight (in accent), time played,
+- Three large figures (weight 700): the streak including tonight (in accent), time played,
   and tunes played out of those planned.
 - "Tonight's log": one row per item with a tick that is filled (played), half filled
   (part played) or empty (skipped). A part-played set names which tunes were played and
@@ -230,7 +244,7 @@ The tone is plain and never scolds. None of these use gold.
   Decided by Connor (4 Dec 2026): a plan block whose type has no tunes in rotation is
   left out of that night's session, and the output says so. This is an engine rule
   too: record it in PLAN.md.
-- **Repertoire, empty.** One Fraunces sentence, a line of help and "Add a tune".
+- **Repertoire, empty.** One sentence at tune-name size and weight, a line of help and "Add a tune".
 - **Progress, nothing logged.** Streak figures show 0 in grey, with one sentence saying
   what will appear after the first session.
 
@@ -272,7 +286,7 @@ Same layouts, with the tokens swapped. Four screens are drawn as examples.
   other options there are rejected. The final artwork still needs drawing properly as
   an SVG and exporting at the PWA icon sizes, including a maskable version.
 - **Opening screen.** Navy `#0E1626` in both light and dark, the icon mark centred,
-  the app name under it in Fraunces.
+  the app name under it in Geist, weight 700.
 - **Name.** Decided by Connor (4 Dec 2026): the app is called **Birl**. It is a piping
   movement, and in Scots it means to spin round, which is what the app does with a
   piper's tunes. The domain is `birlpractice.com`, registered by Connor on 5 Dec 2026.
@@ -304,6 +318,78 @@ Same layouts, with the tokens swapped. Four screens are drawn as examples.
   at any width.
 - **Accessibility pass.** To do on the real build, not the wireframes: contrast in both
   modes, large-text settings, keyboard use, and a screen reader run-through.
+
+## Rest between blocks
+
+Asked for by Connor (5 Dec 2026). The rule itself is his; the screen details are
+proposed by the planning session and not signed off.
+
+- **The rule.** A session has a rest between each block: 2 minutes by default,
+  changed in Settings.
+- **Settings.** A row "Rest between blocks", showing the length. Tapping it opens a
+  sheet to set it from 0 to 10 minutes in half minutes. At 0 the row reads "Off".
+- **Tonight overview.** Between two items, a thin line in secondary grey: "Rest
+  2:00". It is not a card and can't be swapped or dropped on its own. The planned
+  total at the bottom includes the rests.
+- **Playing.** After an item is finished, the screen shows "Rest" as the title, a
+  large countdown, and "Up next" with the next item's name. At nought it moves on.
+  One button: "Skip rest". No gold: a rest is not something that needs attention.
+- **End of session.** Rests are not rows in the log, and "time played" leaves them
+  out.
+
+## Loading and waiting
+
+Signed off by Connor (5 Dec 2026): the loader and every waiting state below.
+
+### The loader: "playing through"
+
+The three drones from the app icon. Gold moves along them from the bass to the second
+tenor and leaves blue behind it, then all three reset. It is the playing screen in
+miniature: to come, now playing, played.
+
+- Built as an inline SVG with a CSS animation. Not a GIF: it stays sharp, is tiny,
+  follows light and dark, and can stop for reduced motion.
+- Drone shapes are those in `web/public/icon.svg`, without the navy square, and the
+  second tenor is solid, not an outline.
+- One loop is 2.4 seconds. Each drone's colour over the loop:
+
+  | Drone | To come | Gold (now) | Blue (played) | Reset |
+  |---|---|---|---|---|
+  | Bass | none | 0–30% | 36–88% | 94–100% |
+  | First tenor | 0–30% | 36–62% | 68–88% | 94–100% |
+  | Second tenor | 0–62% | 68–88% | none | 94–100% |
+
+- Colours. Dark: to come `#33425A`, gold `#F2B84B`, played `#8DB4F0`. Light: to come
+  `#C3CDD8`, gold `#F2B84B`, played `#123E7C`. The cut-outs take the background colour.
+- This is the one place gold is used without meaning "needs attention".
+- Sizes: about 96px on the opening screen, about 56px inside a screen.
+- With reduced motion set on the phone, show the icon's still colours (blue, gold,
+  to come) and no movement.
+- For screen readers the loader is one status element that says "Loading".
+
+### When it shows
+
+- **Opening the app:** on the navy opening screen, in place of the still icon, until
+  the first screen is ready.
+- **Working out Tonight,** and re-working it after a swap, a suggestion or a change
+  of length: centred where the session will appear.
+- **Nothing else.** Anything that takes under about 400ms shows no loader at all, so
+  it never flashes up and vanishes.
+
+### Other waiting states
+
+- **Lists** (Repertoire, Plans, Progress): grey placeholder rows in the hairline
+  colour, the shape of the real rows. No loader.
+- **Ticking a tune** shows as done at once and saves behind the scenes. If the save
+  fails, the tick stays and a quiet line says "Not saved yet. Trying again." This
+  matches the offline behaviour in the release 2 section.
+- **Buttons that save** (add a tune, save a plan): the button's label changes to
+  "Saving…" and it can't be pressed twice. No loader.
+- **Slow.** After about 5 seconds of loading, add one line under the loader: "Still
+  working…".
+- **Failed.** Replace the loader with one sentence saying what happened and a "Try
+  again" button. Never a raw error such as "The app's server answered 502". For
+  example: "Couldn't reach Birl. Check your connection and try again."
 
 ## Sign-in and account, for release 3
 
@@ -359,6 +445,135 @@ same pattern as the suggestions. None appears on the playing screen or mid-sessi
   sentence of reassurance, "Update now" and "Later". The update never applies itself
   while a session is being played.
 
+## App stores, for a later release
+
+Asked for by Connor (5 Dec 2026). This is a release of its own, after Birl is hosted
+with sign-in (release 3) and pipers are using it. It is not designed in detail and
+nothing here is signed off. The facts were researched on 5 Dec 2026 from Apple's and
+Google's own pages; store rules change often, so check each link again before starting.
+"Not confirmed" means the research could not verify it.
+
+### What has to be true first
+
+- The app is hosted on its own domain over HTTPS, with sign-in, account deletion and
+  a privacy notice all live.
+- Release 2 is done (works offline, installable). Both stores reject or downgrade
+  a thin wrapper round a website.
+- The paywall decision is made, because it changes what each store requires.
+
+### How the app gets into each store
+
+- **iPhone: Capacitor.** It wraps the existing React app in a real iPhone app, so
+  there is no rewrite and the Java API is unchanged. Capacitor 9 needs Xcode 27,
+  which needs macOS 26.6 or later, so check Connor's Mac can run that. A Mac is
+  required for the iPhone build.
+  [Capacitor set-up](https://capacitorjs.com/docs/getting-started/environment-setup)
+- **Android: two routes, not yet chosen.**
+  - *Trusted Web Activity* (built with Bubblewrap or PWABuilder): the store app is the
+    hosted web app running full-screen in Chrome. Least work, and web sign-in should
+    work as it is. Needs a `/.well-known/assetlinks.json` file on the site.
+  - *Capacitor*, as on iPhone: one wrapper for both stores, but sign-in and payments
+    need native plugins. Builds on Windows with Android Studio.
+  - Proposed, not agreed: Trusted Web Activity for Android, since it is the smallest
+    step from the web app.
+  [TWA quick start](https://developer.chrome.com/docs/android/trusted-web-activity/quick-start)
+
+### What Connor does himself
+
+| | Apple | Google |
+|---|---|---|
+| Account | Apple Developer Program, US$99 a year. UK price is shown at enrolment (£79 is reported elsewhere, not confirmed). | Google Play developer account, US$25 once. |
+| Identity | Apple Account with two-factor sign-in, legal name, address, phone. | Government ID, a card in his legal name, and a real Android phone (Android 10 or later) to verify the account. |
+| Shown publicly | His legal name, as the seller. If he is a "trader" under EU rules, an address or P.O. box, phone and email on EU store pages. Taking subscription money points towards trader. | His legal name, country and email. **If the app takes money, his full address.** |
+| Before launch | Nothing extra. | A closed test with at least 12 testers opted in for 14 days running, then apply for production access. |
+
+The public address is the item to think about before charging on Google Play. A
+business address or registering as an organisation are the usual ways round it; neither
+was researched.
+
+Sources: [Apple enrolment](https://developer.apple.com/help/account/membership/program-enrollment/),
+[Apple trader rules](https://developer.apple.com/help/app-store-connect/manage-compliance-information/manage-european-union-digital-services-act-trader-requirements/),
+[Google account](https://support.google.com/googleplay/android-developer/answer/6112435),
+[Google public details](https://support.google.com/googleplay/android-developer/answer/13628312),
+[Google testing rule](https://support.google.com/googleplay/android-developer/answer/14151465).
+
+### Rules that change the app
+
+- **It must be more than the website.** Apple: an app should "elevate it beyond a
+  repackaged website". Offline use, native sign-in and practice reminders are what we
+  would point to (our reading, not Apple's list).
+  [Apple guidelines](https://developer.apple.com/app-store/review/guidelines/)
+- **Sign-in.** Google blocks its sign-in inside an embedded web view, so a Capacitor
+  app needs native Google sign-in. Apple requires Sign in with Apple (or an
+  equivalent) beside Google; already planned.
+  [Google's rule](https://developers.google.com/identity/protocols/oauth2/policies)
+- **Account deletion.** Apple: must be inside the app. Google: inside the app, plus a
+  web page where an account can be deleted, whose address goes in the Play Console.
+  The in-app screen is designed; the web page is new.
+  [Google deletion rule](https://support.google.com/googleplay/android-developer/answer/13316080)
+- **Privacy.** A privacy notice linked from the store page and inside the app, Apple's
+  privacy labels and Google's Data safety form. All three must agree with each other.
+- **Reminders.** Notifications must be optional; the app has to work with them off.
+- **A demo account for the reviewers** that never expires, since sign-in is required.
+- **Technical floor.** Apple: built with Xcode 26 or later. Google: target Android 16
+  (API 36), uploaded as an app bundle with Play App Signing.
+  [Apple](https://developer.apple.com/news/upcoming-requirements/),
+  [Google](https://support.google.com/googleplay/android-developer/answer/11926878)
+
+### Payments, if Birl charges
+
+- **Apple.** A subscription that unlocks features must be offered as an Apple in-app
+  purchase. Pipers who subscribed on the web can still use the app, but only if the
+  in-app purchase is offered too. Apple's cut is 15% in its Small Business Program,
+  which has to be applied for. In the UK the app may not link or point to paying on
+  the web. The UK regulator was consulting on changing that; no decision was found.
+- **Google.** In-app subscriptions use Play Billing. For UK users since 30 June 2026:
+  a 10% service fee, plus 5% when Play Billing takes the payment. A UK programme lets
+  an app offer its own payment beside Play Billing; the 10% still applies. Check the
+  fee table on the live page: the research tool read it only partly.
+- **So:** Stripe alone will not do inside either store app. Either the store apps are
+  free to use and charging stays on the web with no mention of it in the app (Apple's
+  rule 3.1.3(b) then still demands an in-app purchase option), or each store gets its
+  own subscription and takes its cut. A paywall decision should cover all three
+  places at once.
+
+Sources: [Apple small business](https://developer.apple.com/app-store/small-business-program/),
+[Apple UK case](https://www.gov.uk/cma-cases/apples-mobile-platform),
+[Google fees](https://support.google.com/googleplay/android-developer/answer/112622),
+[Google UK billing choice](https://support.google.com/googleplay/android-developer/answer/17161464).
+
+### Screens and artwork this release adds
+
+Not designed yet:
+- Practice reminders: asking permission, choosing a time, turning them off.
+- Native sign-in buttons for the wrapped app.
+- A subscription screen for each store and "manage my subscription", if Birl charges.
+- A web page for deleting an account without the app.
+- Store listings. Apple: 1 to 10 iPhone screenshots at 1179×2556 or 1206×2622, a
+  description, keywords, a support page and a privacy page. Google: a 512×512 icon, a
+  1024×500 feature graphic, 2 to 8 phone screenshots, an 80-character short
+  description. App name up to 30 characters on both.
+- The app icon at each store's sizes. The drones icon is the starting point.
+
+### Testing and review
+
+- Apple: TestFlight, up to 100 internal and 10,000 outside testers. Apple says 90% of
+  reviews finish within 48 hours.
+- Google: the 12-tester, 14-day closed test above. Reviews for some accounts take
+  "up to seven days or longer".
+
+### Not confirmed, or still to check
+
+- Whether "Birl" is free as an app name in each store. Apple allows a name once per
+  language; Google does not require unique names.
+- The UK price of Apple's programme.
+- Whether a small subscription alone makes Connor a "trader" or puts his address on
+  Google Play.
+- The outcome of the UK regulator's work on payment links for both stores.
+- Bubblewrap on Windows, and which payment and sign-in plugins are current for
+  Capacitor.
+- Apple's privacy manifest file and icon specification (the pages would not load).
+
 ## Still to design
 
 Nothing outstanding for version 1. Connor signed off every section above on 4 Dec
@@ -368,4 +583,5 @@ Not designed yet, by the release that needs it:
 - Release 2: designed above.
 - Release 3: sign-in is designed above. The privacy notice itself still needs writing.
 
-For later releases: the paywall and the AI "tell me what to change" editor.
+For later releases: the paywall, the AI "tell me what to change" editor, and the
+app store release (researched above, not designed).
