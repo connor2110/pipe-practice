@@ -7,6 +7,9 @@ import io.github.connor2110.pipepractice.api.name.TuneNames;
 import io.github.connor2110.pipepractice.api.name.UnlistedTuneNames;
 import io.github.connor2110.pipepractice.api.session.PracticeSessionRepository;
 import io.github.connor2110.pipepractice.api.tune.TuneEntity;
+import io.github.connor2110.pipepractice.api.plan.PlanService;
+import io.github.connor2110.pipepractice.api.plan.PlanService.SessionPlanRequest;
+import io.github.connor2110.pipepractice.api.plan.PlanService.SessionPlanResponse;
 import io.github.connor2110.pipepractice.api.tune.TuneRepository;
 import io.github.connor2110.pipepractice.api.tune.TuneRequest;
 import io.github.connor2110.pipepractice.api.tune.TuneResponse;
@@ -37,6 +40,8 @@ import tools.jackson.databind.ObjectMapper;
 public class Proposals {
 
     static final String ADD_TUNES = "ADD_TUNES";
+    static final String ADD_PLAN = "ADD_PLAN";
+    static final String CHANGE_PLAN = "CHANGE_PLAN";
 
     /** At most this many tunes in one list. */
     static final int MAX_TUNES = 300;
@@ -45,8 +50,26 @@ public class Proposals {
     public record Read(String name, String type, boolean typeFromList) {
     }
 
-    /** A proposal as the app shows it (DESIGN.md, "Import preview"). */
-    public record Proposal(UUID id, String kind, TuneImport tunes) {
+    /**
+     * A proposal as the app shows it (DESIGN.md, "Import preview" and "Plan preview"): the tunes to
+     * add, or the plan to add or change (one of the two, by kind).
+     */
+    public record Proposal(UUID id, String kind, TuneImport tunes, PlanProposal plan) {
+    }
+
+    /**
+     * A plan to add (no {@code planId}) or to change (with the plan as it is now, {@code before},
+     * which Undo puts back).
+     */
+    public record PlanProposal(Long planId, SessionPlanRequest plan, SessionPlanResponse before) {
+    }
+
+    /**
+     * A plan applying saved ({@code saved}) and, for a change, the plan just before it
+     * ({@code before}, as it was when the piper said yes, not when Claude proposed the change).
+     * Undo puts that back, and only while the plan is still as applying left it.
+     */
+    record PlanMade(SessionPlanResponse saved, SessionPlanResponse before) {
     }
 
     /** A tune applying added, as it was then: Undo takes it back only if it's still so. */
@@ -62,16 +85,18 @@ public class Proposals {
     private final TuneRepository stored;
     private final FixedSetRepository fixedSets;
     private final PracticeSessionRepository sessions;
+    private final PlanService plans;
     private final UnlistedTuneNames catalogue;
     private final ObjectMapper json;
 
     Proposals(ProposalRepository proposals, TuneService tunes, TuneRepository stored, FixedSetRepository fixedSets,
-            PracticeSessionRepository sessions, UnlistedTuneNames catalogue, ObjectMapper json) {
+            PracticeSessionRepository sessions, PlanService plans, UnlistedTuneNames catalogue, ObjectMapper json) {
         this.proposals = proposals;
         this.tunes = tunes;
         this.stored = stored;
         this.fixedSets = fixedSets;
         this.sessions = sessions;
+        this.plans = plans;
         this.catalogue = catalogue;
         this.json = json;
     }
@@ -111,7 +136,29 @@ public class Proposals {
         }
         TuneImport preview = new TuneImport(List.copyOf(toAdd), List.copyOf(alreadyHave));
         ProposalEntity saved = proposals.save(new ProposalEntity(ADD_TUNES, json.writeValueAsString(preview)));
-        return new Proposal(saved.getId(), ADD_TUNES, preview);
+        return new Proposal(saved.getId(), ADD_TUNES, preview, null);
+    }
+
+    /**
+     * Proposes a new plan, checked first exactly as the Plans screen checks one (PlanService): a
+     * plan that wouldn't save is an IllegalArgumentException for Claude to fix, never a proposal.
+     */
+    @Transactional
+    public Proposal proposePlan(SessionPlanRequest plan) {
+        plans.check(plan);
+        PlanProposal preview = new PlanProposal(null, plan, null);
+        ProposalEntity saved = proposals.save(new ProposalEntity(ADD_PLAN, json.writeValueAsString(preview)));
+        return new Proposal(saved.getId(), ADD_PLAN, null, preview);
+    }
+
+    /** Proposes a change to one of the piper's plans, checked the same way, keeping it as it is for Undo. */
+    @Transactional
+    public Proposal proposePlanChange(long planId, SessionPlanRequest plan) {
+        SessionPlanResponse before = plans.get(planId);
+        plans.check(plan);
+        PlanProposal preview = new PlanProposal(planId, plan, before);
+        ProposalEntity saved = proposals.save(new ProposalEntity(CHANGE_PLAN, json.writeValueAsString(preview)));
+        return new Proposal(saved.getId(), CHANGE_PLAN, null, preview);
     }
 
     private TuneImport.Tune place(String name, TuneType given, boolean fromList) {
@@ -152,6 +199,9 @@ public class Proposals {
         if (proposal.isApplied()) {
             throw new ConflictException("That's already done");
         }
+        if (!proposal.getKind().equals(ADD_TUNES)) {
+            return applyPlan(proposal);
+        }
         TuneImport preview = json.readValue(proposal.getPayload(), TuneImport.class);
         List<Made> added = new ArrayList<>();
         List<String> left = new ArrayList<>();
@@ -171,15 +221,34 @@ public class Proposals {
         return new Done(text, added.size(), left);
     }
 
+    /** Adds or changes the plan, through PlanService as the Plans screen does, checked again now. */
+    private Done applyPlan(ProposalEntity proposal) {
+        PlanProposal preview = json.readValue(proposal.getPayload(), PlanProposal.class);
+        if (preview.planId() == null) {
+            SessionPlanResponse added = plans.add(preview.plan());
+            proposal.applied(json.writeValueAsString(new PlanMade(added, null)));
+            return new Done("Saved " + added.name() + ".", 1, List.of());
+        }
+        // As it is now: the piper may have changed it since Claude proposed this.
+        SessionPlanResponse before = plans.get(preview.planId());
+        SessionPlanResponse changed = plans.change(preview.planId(), preview.plan());
+        proposal.applied(json.writeValueAsString(new PlanMade(changed, before)));
+        return new Done("Changed " + changed.name() + ".", 1, List.of());
+    }
+
     /**
-     * Takes back what applying the proposal added. A tune the piper has since put in a fixed set
-     * stays (it's theirs now), and is counted.
+     * Takes back what applying the proposal did: the tunes it added (one the piper has since used or
+     * changed stays, as it's theirs now, and is counted), the plan it added, or the plan as it was
+     * before the change (unless the piper has changed it since).
      */
     @Transactional
     public Done undo(UUID id) {
         ProposalEntity proposal = find(id);
         if (!proposal.isApplied() || proposal.isUndone()) {
             throw new ConflictException("There's nothing to undo");
+        }
+        if (!proposal.getKind().equals(ADD_TUNES)) {
+            return undoPlan(proposal);
         }
         List<Made> added = json.readValue(proposal.getMade(), new TypeReference<List<Made>>() { });
         int removed = 0;
@@ -216,6 +285,38 @@ public class Proposals {
                 || tune.isFocus()
                 || tune.getKey() != null
                 || !tune.isInRotation();
+    }
+
+    /**
+     * Takes back a plan proposal: the plan it added is deleted, or the plan it changed is put back as
+     * it was. Only if the plan is still as applying left it: one the piper has changed since is
+     * theirs, and is left alone.
+     */
+    private Done undoPlan(ProposalEntity proposal) {
+        PlanMade made = json.readValue(proposal.getMade(), PlanMade.class);
+        SessionPlanResponse saved = made.saved();
+        SessionPlanResponse before = made.before();
+        SessionPlanRequest putBack = before == null ? null : new SessionPlanRequest(before.name(), before.blocks());
+        // Checked first, not caught: an exception out of PlanService would mark this whole
+        // transaction for rollback, and the undo would fail.
+        Optional<SessionPlanResponse> now = plans.list().stream().filter(plan -> plan.id() == saved.id()).findFirst();
+        String text;
+        if (now.isEmpty()) {
+            text = "That plan has been deleted since, so there's nothing to take back.";
+        } else if (!now.get().name().equals(saved.name()) || !now.get().blocks().equals(saved.blocks())) {
+            text = "You've changed " + now.get().name() + " since, so I've left it as it is.";
+        } else if (putBack == null) {
+            plans.delete(saved.id());
+            text = "Took " + saved.name() + " back out.";
+        } else if (plans.problem(putBack).isPresent()) {
+            text = "I can't put " + before.name() + " back as it was: a set or format it used has been deleted "
+                    + "since. It's left as it is.";
+        } else {
+            plans.change(saved.id(), putBack);
+            text = "Put " + before.name() + " back as it was.";
+        }
+        proposal.undone();
+        return new Done(text, 1, List.of());
     }
 
     /** Locked until this transaction ends: applying and undoing happen once each, whoever asks twice. */
