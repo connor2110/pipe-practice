@@ -113,7 +113,7 @@ class ModelEval {
     @Autowired
     private ObjectMapper json;
 
-    @Value("${BIRL_ASSISTANT_MODEL:claude-sonnet-5-5}")
+    @Value("${BIRL_ASSISTANT_MODEL:claude-haiku-5-5}")
     private String model;
 
     @Test
