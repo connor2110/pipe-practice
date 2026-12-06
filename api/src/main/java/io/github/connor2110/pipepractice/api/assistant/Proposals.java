@@ -64,6 +64,14 @@ public class Proposals {
     public record PlanProposal(Long planId, SessionPlanRequest plan, SessionPlanResponse before) {
     }
 
+    /**
+     * A plan applying saved ({@code saved}) and, for a change, the plan just before it
+     * ({@code before}, as it was when the piper said yes, not when Claude proposed the change).
+     * Undo puts that back, and only while the plan is still as applying left it.
+     */
+    record PlanMade(SessionPlanResponse saved, SessionPlanResponse before) {
+    }
+
     /** A tune applying added, as it was then: Undo takes it back only if it's still so. */
     record Made(long id, String name, TuneType type) {
     }
@@ -218,11 +226,13 @@ public class Proposals {
         PlanProposal preview = json.readValue(proposal.getPayload(), PlanProposal.class);
         if (preview.planId() == null) {
             SessionPlanResponse added = plans.add(preview.plan());
-            proposal.applied(json.writeValueAsString(added));
+            proposal.applied(json.writeValueAsString(new PlanMade(added, null)));
             return new Done("Saved " + added.name() + ".", 1, List.of());
         }
+        // As it is now: the piper may have changed it since Claude proposed this.
+        SessionPlanResponse before = plans.get(preview.planId());
         SessionPlanResponse changed = plans.change(preview.planId(), preview.plan());
-        proposal.applied(json.writeValueAsString(changed));
+        proposal.applied(json.writeValueAsString(new PlanMade(changed, before)));
         return new Done("Changed " + changed.name() + ".", 1, List.of());
     }
 
@@ -283,8 +293,10 @@ public class Proposals {
      * theirs, and is left alone.
      */
     private Done undoPlan(ProposalEntity proposal) {
-        PlanProposal preview = json.readValue(proposal.getPayload(), PlanProposal.class);
-        SessionPlanResponse saved = json.readValue(proposal.getMade(), SessionPlanResponse.class);
+        PlanMade made = json.readValue(proposal.getMade(), PlanMade.class);
+        SessionPlanResponse saved = made.saved();
+        SessionPlanResponse before = made.before();
+        SessionPlanRequest putBack = before == null ? null : new SessionPlanRequest(before.name(), before.blocks());
         // Checked first, not caught: an exception out of PlanService would mark this whole
         // transaction for rollback, and the undo would fail.
         Optional<SessionPlanResponse> now = plans.list().stream().filter(plan -> plan.id() == saved.id()).findFirst();
@@ -293,12 +305,14 @@ public class Proposals {
             text = "That plan has been deleted since, so there's nothing to take back.";
         } else if (!now.get().name().equals(saved.name()) || !now.get().blocks().equals(saved.blocks())) {
             text = "You've changed " + now.get().name() + " since, so I've left it as it is.";
-        } else if (preview.planId() == null) {
+        } else if (putBack == null) {
             plans.delete(saved.id());
             text = "Took " + saved.name() + " back out.";
+        } else if (plans.problem(putBack).isPresent()) {
+            text = "I can't put " + before.name() + " back as it was: a set or format it used has been deleted "
+                    + "since. It's left as it is.";
         } else {
-            SessionPlanResponse before = preview.before();
-            plans.change(saved.id(), new SessionPlanRequest(before.name(), before.blocks()));
+            plans.change(saved.id(), putBack);
             text = "Put " + before.name() + " back as it was.";
         }
         proposal.undone();

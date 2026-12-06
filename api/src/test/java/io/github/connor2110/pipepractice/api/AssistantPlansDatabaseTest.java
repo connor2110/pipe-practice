@@ -185,4 +185,50 @@ class AssistantPlansDatabaseTest {
         assertThat(plans()).containsExactly("Plan A, longer 1");
         assertThat(jdbc.queryForList("SELECT kind || ' ' || count FROM plan_block", String.class)).containsExactly("FORMAT 2");
     }
+
+    @Test
+    void undoPutsBackThePlanAsItWasAtTheYesKeepingAnEditMadeWhileTheProposalWaited() throws Exception {
+        var added = post("/session-plans", "{\"name\": \"Plan A\", \"blocks\": [{\"kind\": \"FORMAT\", \"format\": \"msr\"}]}");
+        long plan = Long.parseLong(added.getResponse().getHeader("Location").replaceAll(".*/", ""));
+        SCRIPT.add(call("toolu_1", "propose_plan_change", """
+                {"planId": %d, "name": "Plan A", "blocks": [{"kind": "TYPE", "type": "PIOBAIREACHD", "count": 1}]}"""
+                .formatted(plan)));
+        SCRIPT.add(words("A piobaireachd instead."));
+        String id = id(post("/assistant/messages", "{\"history\": [], \"message\": \"A piobaireachd in Plan A\"}"));
+        // While the proposal waits, the piper makes it two MSRs on the Plans screen; then says yes.
+        mvc.put().uri("/session-plans/" + plan).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\": \"Plan A\", \"blocks\": [{\"kind\": \"FORMAT\", \"format\": \"msr\", \"count\": 2}]}")
+                .exchange();
+        post("/assistant/proposals/" + id + "/apply", "{}");
+        assertThat(jdbc.queryForList("SELECT kind || ' ' || count FROM plan_block", String.class)).containsExactly("TYPE 1");
+
+        assertThat(post("/assistant/proposals/" + id + "/undo", "{}")).hasStatusOk().bodyJson().extractingPath("$.text")
+                .isEqualTo("Put Plan A back as it was.");
+        assertThat(jdbc.queryForList("SELECT kind || ' ' || count FROM plan_block", String.class)).containsExactly("FORMAT 2");
+    }
+
+    @Test
+    void undoThatCannotPutAPlanBackBecauseItsSetHasGoneSaysSoAndChangesNothing() throws Exception {
+        long tune = Long.parseLong(post("/tunes", "{\"name\": \"Reel A\", \"type\": \"REEL\"}").getResponse()
+                .getHeader("Location").replaceAll(".*/", ""));
+        long set = Long.parseLong(post("/fixed-sets", "{\"name\": \"Made-up Set\", \"tuneIds\": [" + tune + "]}")
+                .getResponse().getHeader("Location").replaceAll(".*/", ""));
+        var added = post("/session-plans", """
+                {"name": "Plan A", "blocks": [{"kind": "FIXED_SET", "fixedSetId": %d}]}""".formatted(set));
+        long plan = Long.parseLong(added.getResponse().getHeader("Location").replaceAll(".*/", ""));
+        SCRIPT.add(call("toolu_1", "propose_plan_change", """
+                {"planId": %d, "name": "Plan A", "blocks": [{"kind": "FORMAT", "format": "msr"}]}""".formatted(plan)));
+        SCRIPT.add(words("An MSR instead of the set."));
+        String id = id(post("/assistant/messages", "{\"history\": [], \"message\": \"An MSR instead\"}"));
+        post("/assistant/proposals/" + id + "/apply", "{}");
+        // The set is in no plan now, so the piper can delete it.
+        assertThat(mvc.delete().uri("/fixed-sets/" + set).exchange()).hasStatus(HttpStatus.NO_CONTENT);
+
+        assertThat(post("/assistant/proposals/" + id + "/undo", "{}")).hasStatusOk().bodyJson().extractingPath("$.text")
+                .isEqualTo("I can't put Plan A back as it was: a set or format it used has been deleted since. "
+                        + "It's left as it is.");
+        assertThat(jdbc.queryForList("SELECT kind || ' ' || count FROM plan_block", String.class)).containsExactly("FORMAT 1");
+        // Done with: a second undo has nothing to do.
+        assertThat(post("/assistant/proposals/" + id + "/undo", "{}")).hasStatus(HttpStatus.CONFLICT);
+    }
 }

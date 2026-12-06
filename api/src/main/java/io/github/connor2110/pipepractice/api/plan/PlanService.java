@@ -18,6 +18,7 @@ import java.time.Duration;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -116,6 +117,21 @@ public class PlanService {
     @Transactional(readOnly = true)
     public void check(SessionPlanRequest request) {
         blocks(request);
+    }
+
+    /**
+     * What's wrong with a plan, if anything, as {@link #check} would say it, but without throwing:
+     * for a caller in a transaction of its own, which an exception thrown out of this service
+     * would mark for rollback (the assistant's Undo). Caught here, inside the service, so the
+     * exception never reaches the transaction.
+     */
+    public Optional<String> problem(SessionPlanRequest request) {
+        try {
+            blocks(request);
+            return Optional.empty();
+        } catch (IllegalArgumentException wrong) {
+            return Optional.of(wrong.getMessage());
+        }
     }
 
     @Transactional
