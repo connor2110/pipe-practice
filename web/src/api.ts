@@ -224,6 +224,15 @@ export interface PlayedItem {
   tunes: PlayedTune[]
 }
 
+/** Progress's calendar: one month's practised dates (the streak's rule). */
+export interface PracticeCalendar {
+  /** "2026-12". */
+  month: string
+  practised: string[]
+  /** The first date ever practised, the furthest back the calendar goes; null before any. */
+  firstPractised: string | null
+}
+
 export interface LoggedSession {
   id: number
   date: string
@@ -348,6 +357,7 @@ export const api = {
   addToCatalogue: (name: TuneNameSuggestion) => call<null>('/tune-names', { method: 'POST', body: JSON.stringify(name) }),
   dismissUnlisted: (name: TuneNameSuggestion) =>
     call<null>('/tune-names/unlisted', { method: 'DELETE', body: JSON.stringify(name) }),
+  calendar: (date: string, month: string) => call<PracticeCalendar>(`/progress/calendar?date=${date}&month=${month}`),
   sessionsOn: (date: string) => call<LoggedSession[]>(`/sessions?from=${date}&to=${date}`),
   /**
    * Starts a session in the log. The key makes a repeat of the same start (a retry after the

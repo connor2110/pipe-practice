@@ -2,10 +2,13 @@ package io.github.connor2110.pipepractice.api.session;
 
 import io.github.connor2110.pipepractice.engine.PlanRotation;
 import io.github.connor2110.pipepractice.engine.Progress;
+import io.github.connor2110.pipepractice.engine.Streaks;
 import io.github.connor2110.pipepractice.engine.model.SessionPlan;
 import io.github.connor2110.pipepractice.engine.model.TuneType;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.List;
+import java.util.NavigableSet;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -36,6 +39,17 @@ class ProgressController {
             List<FixedSetProgressBody> fixedSets) {
     }
 
+    /**
+     * Progress's calendar (DESIGN.md, "Practice calendar on Progress"): one month's practised dates.
+     *
+     * @param practised the month's dates with at least one tune played: the streak's own rule
+     *     (Streaks.practisedDates), so the calendar and the streak always agree
+     * @param firstPractised the first practised date ever, which the calendar goes no further back
+     *     than; null before any
+     */
+    record CalendarBody(YearMonth month, List<LocalDate> practised, LocalDate firstPractised) {
+    }
+
     private final PracticeData data;
 
     ProgressController(PracticeData data) {
@@ -63,5 +77,19 @@ class ProgressController {
                         .map(set -> new FixedSetProgressBody(Long.parseLong(set.fixedSet().id()), set.fixedSet().name(),
                                 set.fixedSet().inRotation(), set.plays(), set.lastPlayed().orElse(null), set.behind()))
                         .toList());
+    }
+
+    /**
+     * @param date today, as the app has it (the engine has no clock): nothing after it counts
+     * @param month the month to show, as 2026-12; today's if left out
+     */
+    @GetMapping("/progress/calendar")
+    CalendarBody calendar(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam(required = false) YearMonth month) {
+        YearMonth shown = month == null ? YearMonth.from(date) : month;
+        NavigableSet<LocalDate> practised = Streaks.practisedDates(data.asOf(date).log(), date);
+        return new CalendarBody(shown,
+                List.copyOf(practised.subSet(shown.atDay(1), true, shown.atEndOfMonth(), true)),
+                practised.isEmpty() ? null : practised.first());
     }
 }

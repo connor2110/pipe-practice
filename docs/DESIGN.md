@@ -319,6 +319,30 @@ Same layouts, with the tokens swapped. Four screens are drawn as examples.
 - **Accessibility pass.** To do on the real build, not the wireframes: contrast in both
   modes, large-text settings, keyboard use, and a screen reader run-through.
 
+## Practice calendar on Progress
+
+Asked for by Connor (6 Dec 2026). The rule is his, and he confirmed the details below the
+same day.
+
+- **The rule.** Progress shows a calendar, and each date the piper practised on has
+  a coloured circle.
+- **Which dates count.** The same as the streak: a date counts if at least one tune
+  was logged on it (confirmed by Connor, 6 Dec 2026). So the calendar and the streak
+  can never disagree.
+- **Where.** Directly under the two streak figures, above the tune lists.
+- **Layout.** One month at a time, weeks starting on Monday, with the month and year
+  as a heading and arrows to move back and forward. It can't go past the current
+  month, or back before the first logged date.
+- **The circles.** A practised date is a filled circle in accent with the day number
+  in the on-accent colour. Other dates are plain numbers in secondary grey. Today has
+  a ring in the strong border colour if not yet practised. Dates still to come are
+  in the hairline colour. No gold: a missed day is not something to fix.
+- **Under the month,** one line: "14 of 30 days" for that month.
+- **Tapping a practised date** opens that night's log, as the end-of-session screen
+  shows it. Other dates do nothing.
+- **For screen readers** each date reads as "5 December, practised" or "5 December".
+- **Wide screens:** the calendar sits beside the streak figures.
+
 ## Rest between blocks
 
 Asked for by Connor (5 Dec 2026). The rule itself is his; the screen details are
