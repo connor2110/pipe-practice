@@ -6,7 +6,10 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
 
 import io.github.connor2110.pipepractice.api.DatabaseTest;
+import jakarta.servlet.http.Cookie;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -21,6 +24,10 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.config.oauth2.client.CommonOAuth2Provider;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.context.SecurityContextImpl;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.session.Session;
+import org.springframework.session.SessionRepository;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
 import org.springframework.security.oauth2.core.oidc.OidcIdToken;
@@ -46,6 +53,9 @@ class SignInDatabaseTest {
 
     @Autowired
     private Accounts accounts;
+
+    @Autowired
+    private SessionRepository<? extends Session> sessions;
 
     @BeforeEach
     void startEmpty() {
@@ -84,6 +94,20 @@ class SignInDatabaseTest {
         var back = mvc.get().uri("/login/oauth2/code/google?code=made-up&state=made-up").header("Host", "usebirl.co.uk")
                 .header("X-Forwarded-Proto", "https").header("X-Forwarded-Prefix", "/api").exchange();
         assertThat(back.getResponse().getHeader("Location")).isEqualTo("https://usebirl.co.uk/?sign-in=failed");
+    }
+
+    @Test
+    void aSignInKeptInTheDatabaseIsReadBackOnTheNextRequest() {
+        // As on the server: Google's sign-in saved in the piper's session, in the database (V17),
+        // and the next request brings only the session's cookie. Reading it back once looped:
+        // the session store's transaction asked whose data it was, which read the session again.
+        accounts.signIn("GOOGLE", "made-up-1", "first@example.com", "First Piper");
+        String id = saved(sessions, new SecurityContextImpl(google("made-up-1", "first@example.com")));
+        Cookie cookie = new Cookie("SESSION", Base64.getEncoder().encodeToString(id.getBytes(StandardCharsets.UTF_8)));
+
+        assertThat(mvc.get().uri("/account").cookie(cookie).exchange()).hasStatusOk().bodyJson()
+                .extractingPath("$.signedIn").isEqualTo(true);
+        assertThat(mvc.get().uri("/tunes").cookie(cookie).exchange()).hasStatusOk();
     }
 
     @Test
@@ -223,7 +247,15 @@ class SignInDatabaseTest {
     private static final ClientRegistration GOOGLE = CommonOAuth2Provider.GOOGLE.getBuilder("google")
             .clientId("made-up-client").clientSecret("made-up-secret").build();
 
-    /** Signed in with Google as this piper. */
+    /** A new session in the store, holding this sign-in, as Spring Security saves one: its id. */
+    private static <S extends Session> String saved(SessionRepository<S> store, SecurityContextImpl context) {
+        S session = store.createSession();
+        session.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, context);
+        store.save(session);
+        return session.getId();
+    }
+
+        /** Signed in with Google as this piper. */
     private static RequestPostProcessor as(String subject) {
         return oidcLogin().clientRegistration(GOOGLE).idToken(token -> token.subject(subject));
     }
