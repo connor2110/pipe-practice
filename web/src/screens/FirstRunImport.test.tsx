@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 import type { AssistantReply, Tune, TuneTypeInfo } from '../api'
+import { App } from '../App'
 import { FirstRun } from './FirstRun'
 
 // Made-up data throughout.
@@ -23,16 +24,25 @@ const imported: Tune[] = [
 ]
 
 let enabled: boolean
+let allowanceLeft: number
 let applied: boolean
 let sent: { message: string; file?: { name: string } }[]
 
 beforeEach(() => {
   enabled = true
+  allowanceLeft = 40
   applied = false
   sent = []
   vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET'
-    if (path === '/api/assistant') return Response.json(enabled ? { enabled: true, allowance } : { enabled: false, allowance: null })
+    if (path === '/api/assistant') {
+      return Response.json(enabled ? { enabled: true, allowance: { ...allowance, used: 40 - allowanceLeft, left: allowanceLeft } }
+        : { enabled: false, allowance: null })
+    }
+    // The whole app: sign-in off (no /account), and a new piper with nothing yet.
+    if (path === '/api/account') return new Response(null, { status: 404 })
+    if (path === '/api/session-plans') return Response.json([])
+    if (path.startsWith('/api/progress')) return Response.json({ streaks: { current: 0, longest: 0 }, nextPlan: null, tunes: [], fixedSets: [] })
     if (path === '/api/assistant/messages') {
       sent.push(JSON.parse(String(init?.body)))
       return Response.json(reply)
@@ -61,6 +71,8 @@ test('a new piper adds their tunes from a file: the import opens with it, and th
   const panel = await screen.findByRole('dialog', { name: 'Assistant' })
   expect(await within(panel).findByText('I found 2 tunes in your list.')).toBeInTheDocument()
   expect(sent).toHaveLength(1)
+  // The panel used the status step 1 already had: one look, so no second one can fail and strand the piper.
+  expect(vi.mocked(fetch).mock.calls.filter(([path]) => path === '/api/assistant')).toHaveLength(1)
   expect(sent[0]?.message).toBe('Add the tunes in this file.')
   expect(sent[0]?.file?.name).toBe('my tunes.docx')
   expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled()
@@ -76,12 +88,40 @@ test('a new piper adds their tunes from a file: the import opens with it, and th
   expect(screen.queryByRole('dialog', { name: 'Assistant' })).not.toBeInTheDocument()
 })
 
-test('with the assistant off on the server, there is no link, and the round button stays off first run', async () => {
+test('with the assistant off on the server, there is no link', async () => {
   enabled = false
   render(<FirstRun onDone={vi.fn()} />)
 
   await screen.findByRole('heading', { name: 'Add your tunes' })
   await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([path]) => path === '/api/assistant')).toBe(true))
   expect(screen.queryByRole('button', { name: 'Add tunes from a file' })).not.toBeInTheDocument()
+})
+
+test('in the whole app at first run, with the assistant on: the link, but not the round button', async () => {
+  render(<App date="2026-12-06" />)
+
+  expect(await screen.findByRole('button', { name: 'Add tunes from a file' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Assistant' })).not.toBeInTheDocument()
+})
+
+test("while an import is open the link is hidden, so a second file can't be lost", async () => {
+  render(<FirstRun onDone={vi.fn()} />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Add tunes from a file' }))
+  await userEvent.upload(screen.getByLabelText('Tune list file'), new File(['Made-up Reel'], 'tunes.txt', { type: 'text/plain' }))
+
+  const panel = await screen.findByRole('dialog', { name: 'Assistant' })
+  expect(screen.queryByRole('button', { name: 'Add tunes from a file' })).not.toBeInTheDocument()
+  // Its answer, before the test ends, so the request doesn't land in the next test.
+  expect(await within(panel).findByText('I found 2 tunes in your list.')).toBeInTheDocument()
+})
+
+test("with no messages left this month, the file isn't sent and the panel says when they start again", async () => {
+  allowanceLeft = 0
+  render(<FirstRun onDone={vi.fn()} />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Add tunes from a file' }))
+  await userEvent.upload(screen.getByLabelText('Tune list file'), new File(['Made-up Reel'], 'tunes.txt', { type: 'text/plain' }))
+
+  const panel = await screen.findByRole('dialog', { name: 'Assistant' })
+  expect(await within(panel).findByRole('alert')).toHaveTextContent("You've used this month's 40 messages. They start again on 1 January.")
+  expect(sent).toHaveLength(0)
 })

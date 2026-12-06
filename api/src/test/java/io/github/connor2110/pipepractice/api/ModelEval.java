@@ -93,7 +93,8 @@ class ModelEval {
 
     /** One case's outcome for one model. */
     record Result(String id, String about, String kind, boolean privateCase, int repeat, boolean pass, List<String> notes,
-            int expected, int found, int typesRight, long inputTokens, long outputTokens, int steps, long millis,
+            int expected, int found, int typesRight, long inputTokens, long outputTokens, long cacheWriteTokens,
+            long cacheReadTokens, int steps, long millis,
             boolean stoppedEarly, String text, List<String> proposed, String error) {
     }
 
@@ -113,7 +114,7 @@ class ModelEval {
     @Autowired
     private ObjectMapper json;
 
-    @Value("${BIRL_ASSISTANT_MODEL:claude-sonnet-5-5}")
+    @Value("${BIRL_ASSISTANT_MODEL:claude-haiku-5-5}")
     private String model;
 
     @Test
@@ -163,7 +164,7 @@ class ModelEval {
             reply = assistant.answer(Objects.requireNonNullElse(test.history(), List.of()), test.message(), file);
         } catch (RuntimeException failed) {
             return new Result(test.id(), test.about(), kind, privateCase, repeat, false, List.of("failed: " + failed),
-                    0, 0, 0, 0, 0, 0, (System.nanoTime() - start) / 1_000_000, false, "", List.of(), failed.toString());
+                    0, 0, 0, 0, 0, 0, 0, 0, (System.nanoTime() - start) / 1_000_000, false, "", List.of(), failed.toString());
         }
         long millis = (System.nanoTime() - start) / 1_000_000;
         List<String> notes = new ArrayList<>();
@@ -172,7 +173,8 @@ class ModelEval {
             notes.add("stopped early");
         }
         return new Result(test.id(), test.about(), kind, privateCase, repeat, notes.isEmpty(), notes, counts[0], counts[1],
-                counts[2], reply.usage().inputTokens(), reply.usage().outputTokens(), reply.usage().steps(), millis,
+                counts[2], reply.usage().inputTokens(), reply.usage().outputTokens(), reply.usage().cacheWriteTokens(),
+                reply.usage().cacheReadTokens(), reply.usage().steps(), millis,
                 reply.stoppedEarly(), reply.text(), reply.proposals().stream().map(ModelEval::describe).toList(), null);
     }
 

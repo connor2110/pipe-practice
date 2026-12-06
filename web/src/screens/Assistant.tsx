@@ -121,17 +121,19 @@ export function Assistant({ shown, onChanged }: {
  * opened with the tune list the piper just picked, straight into its import preview. The round
  * button stays off at first run; this is the only way in there.
  */
-export function AssistantImport({ file, onChanged, onClose }: {
+export function AssistantImport({ file, allowance: given, onChanged, onClose }: {
   file: File
+  /** This month's messages, from the status first run already loaded (which showed the link). */
+  allowance: Allowance | null
   onChanged: () => void
   onClose: () => void
 }) {
   const { online } = useOnline()
-  const status = useLoad(() => api.assistant().catch(() => ({ enabled: false, allowance: null })), 'assistant')
+  // Its own copy, kept up to date by each reply. No second look at the status: one that failed
+  // would leave the piper with neither the panel nor the link.
   const [allowance, setAllowance] = useState<Allowance | null>(null)
-  if (status.state !== 'ready') return null
   return (
-    <Panel allowance={allowance ?? status.value.allowance} online={online} onAllowance={setAllowance}
+    <Panel allowance={allowance ?? given} online={online} onAllowance={setAllowance}
       onChanged={onChanged} onClose={onClose} open startWith={file} />
   )
 }
@@ -148,7 +150,11 @@ function Panel({ allowance, online, open, onAllowance, onChanged, onClose, start
 }) {
   const id = useId()
   const wide = useWide()
-  const [entries, setEntries] = useState<Entry[]>([])
+  // Why a starting file can't go, if it can't: said in the panel from the start, in place of sending.
+  const startBlocked = startWith === undefined ? null
+    : !online ? "You're offline. The assistant needs a connection."
+      : allowance !== null && allowance.left === 0 ? allowanceLine(allowance) : null
+  const [entries, setEntries] = useState<Entry[]>(() => startBlocked === null ? [] : [{ id: 0, who: 'problem', text: startBlocked }])
   const [states, setStates] = useState<Record<string, ProposalState>>({})
   const [chosen, setChosen] = useState<Record<string, Record<string, TuneType>>>({})
   const [text, setText] = useState('')
@@ -247,10 +253,11 @@ function Panel({ allowance, online, open, onAllowance, onChanged, onClose, start
     void ask(message, attached, before)
   }
 
-  // A file picked before the panel opened (first run's "Add tunes from a file"): sent once, at once.
+  // A file picked before the panel opened (first run's "Add tunes from a file"): sent once, at once,
+  // unless the send button's own checks (online, a message left this month) say no (startBlocked).
   const started = useRef(false)
   useEffect(() => {
-    if (startWith === undefined || started.current) return
+    if (startWith === undefined || started.current || startBlocked !== null) return
     started.current = true
     send(startWith)
     // Once, on opening; send reads the state of that first render.
