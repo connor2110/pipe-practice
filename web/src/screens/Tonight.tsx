@@ -143,21 +143,31 @@ function Answers({ date, recommendation, onMinutes, onFocus, context, resume }: 
   // Items added before the session starts: kept here, beside the answers, so that answering a
   // suggestion afterwards keeps them. (Once it starts, the session log keeps tonight's items.)
   const [added, setAdded] = useState<Item[]>([])
-  // Tunes swapped before the session starts, in order, for the same reason: by the tune swapped
-  // out, so they still apply when an answer changes which items there are.
+  // Tunes swapped before the session starts, in order, for the same reason: each by the item it
+  // was made in (where that item came from, not its place tonight), so an answer that drops,
+  // adds or reorders items leaves it with its own item, or leaves it out if that item has gone.
   const [swaps, setSwaps] = useState<Swapped[]>([])
   const suggestion = recommendation.suggestion
   const shorter = suggestion !== null && suggestion.totalSeconds < recommendation.totalSeconds
   const lengthAnswered = lengthTaken !== null
   const dateAnswered = dateTaken !== null
   const suggested = shorter ? itemsNotIn(recommendation.items, suggestion.items) : new Set<number>()
-  const lengthItems = chosen !== null ? recommendation.items.filter((_, i) => !chosen.has(i)) : suggestion?.items ?? []
-  const planned = lengthTaken && suggestion ? lengthItems : recommendation.items
-  const base = [...planned, ...added]
+  // Each item with where it came from: the plan's (by its place in the plan), one added, or a
+  // date's extra. The suggestion's items are matched to the plan's as the drops are, by name,
+  // first to last; one only the suggestion has is its own.
+  const planKeyed = recommendation.items.map((item, i) => ({ item, key: `plan:${i}` }))
+  const lengthKeyed = chosen !== null ? planKeyed.filter((_, i) => !chosen.has(i))
+    : matchedToPlan(recommendation.items, suggestion?.items ?? [])
+  const plannedKeyed = lengthTaken && suggestion ? lengthKeyed : planKeyed
+  const baseKeyed = [...plannedKeyed, ...added.map((item, i) => ({ item, key: `added:${i}` }))]
+  const base = baseKeyed.map((keyed) => keyed.item)
   // The date's report for the night the piper chose: the plan as planned once the length
   // suggestion is declined, so the tunes only the declined items held are offered.
   const report = lengthTaken === false ? recommendation.dateReportAsPlanned : recommendation.dateReport
-  const items = withSwaps(dateTaken ? [...base, ...extrasNotIn(base, report?.offeredAdditions ?? [])] : base, swaps)
+  const extras = dateTaken ? extrasNotIn(base, report?.offeredAdditions ?? []) : []
+  const keyed = [...baseKeyed, ...extras.map((item, i) => ({ item, key: `extra:${i}:${item.name}` }))]
+  const items = withSwaps(keyed, swaps)
+  const keys = keyed.map((k) => k.key)
   const dropped = !shorter || lengthAnswered ? new Set<number>() : chosen ?? suggested
   const lengthPending = suggestion !== null && !lengthAnswered
   const toggleDrop = (index: number) => {
@@ -194,7 +204,7 @@ function Answers({ date, recommendation, onMinutes, onFocus, context, resume }: 
   // come before anything is logged).
   return (
     <TonightSession key={items.map((item) => item.tunes.map((tune) => tune.id).join('.')).join('|')}
-      date={date} recommendation={recommendation} items={items} dropped={dropped} choices={choices}
+      date={date} recommendation={recommendation} items={items} keys={keys} dropped={dropped} choices={choices}
       primaryTaken={lengthPending} onMinutes={onMinutes} onFocus={onFocus} context={context} resume={resume}
       onAddBeforeStart={(item) => setAdded([...added, item])}
       onSwapBeforeStart={(swapped) => setSwaps([...swaps, swapped])}
@@ -205,38 +215,58 @@ function Answers({ date, recommendation, onMinutes, onFocus, context, resume }: 
 type Mode = 'overview' | 'playing' | 'swap' | 'done'
 
 /**
- * A swap made before the session starts: the tune swapped out, by id and which copy of it (a tune
- * can be tonight twice: 0 for the first outside a fixed set), and the one in its place.
+ * A swap made before the session starts: the item it was made in (where that item came from:
+ * "plan:2", "added:0", "extra:1:..."), the tune swapped out (its place and id), and the one in its
+ * place.
  */
 interface Swapped {
+  key: string
+  tune: number
   out: number
-  copy: number
   picked: ItemTune
 }
 
-/** Where tonight's copies of a tune are, outside fixed sets, from the top: [item, tune] each. */
-function copiesOf(items: Item[], id: number): [number, number][] {
-  return items.flatMap((item, i) => (item.kind === 'FIXED_SET' ? []
-    : item.tunes.flatMap((tune, t): [number, number][] => (tune.id === id ? [[i, t]] : []))))
+interface Keyed {
+  item: Item
+  key: string
 }
 
 /**
- * Tonight's items with the swaps made before the start applied, in order. Each finds the copy of
- * the tune it swapped out wherever it now is; one whose copy has gone, with an item dropped, is
- * left out.
+ * The suggestion's items, each matched to the plan's item of the same name, first to last (as
+ * the drops are worked out), so it keeps the plan item's key; one with no match is its own.
  */
-function withSwaps(items: Item[], swaps: Swapped[]): Item[] {
-  return swaps.reduce((current, swap) => {
-    const place = copiesOf(current, swap.out)[swap.copy]
-    return place === undefined ? current : swapTune(current, blankPlayed(current), place[0], place[1], swap.picked).items
-  }, items)
+function matchedToPlan(plan: Item[], others: Item[]): Keyed[] {
+  const used = new Set<number>()
+  return others.map((item, j) => {
+    const i = plan.findIndex((p, index) => !used.has(index) && p.name === item.name)
+    if (i < 0) return { item, key: `suggestion:${j}` }
+    used.add(i)
+    return { item, key: `plan:${i}` }
+  })
 }
 
-function TonightSession({ date, recommendation, items: planned, dropped, choices, primaryTaken, onMinutes, onFocus, context,
+/**
+ * Tonight's items with the swaps made before the start applied, in order. Each goes to the item
+ * it was made in, wherever that item now is, and to the tune it swapped out there; one whose item
+ * has gone (dropped), or no longer has that tune, is left out.
+ */
+function withSwaps(keyed: Keyed[], swaps: Swapped[]): Item[] {
+  const keys = keyed.map((k) => k.key)
+  return swaps.reduce((current, swap) => {
+    const i = keys.indexOf(swap.key)
+    const tunes = current[i]?.tunes ?? []
+    const t = tunes[swap.tune]?.id === swap.out ? swap.tune : tunes.findIndex((tune) => tune.id === swap.out)
+    return i < 0 || t < 0 ? current : swapTune(current, blankPlayed(current), i, t, swap.picked).items
+  }, keyed.map((k) => k.item))
+}
+
+function TonightSession({ date, recommendation, items: planned, keys, dropped, choices, primaryTaken, onMinutes, onFocus, context,
   resume, onAddBeforeStart, onSwapBeforeStart, onToggleDrop }: {
   date: string
   recommendation: Recommendation
   items: Item[]
+  /** Where each of the items came from, for a swap made before the start (see Swapped). */
+  keys: string[]
   dropped: Set<number>
   choices: ReactNode
   primaryTaken: boolean
@@ -325,8 +355,8 @@ function TonightSession({ date, recommendation, items: planned, dropped, choices
           log.change(swapped.items, swapped.played)
         } else {
           // Kept with the answers, as an added item is, so answering a suggestion keeps it.
-          const copy = copiesOf(items, out.id).findIndex(([i, t]) => i === swapping.item && t === tune)
-          onSwapBeforeStart({ out: out.id, copy: Math.max(0, copy), picked })
+          // Before the start, tonight's items are still the answers' ones, in the same order.
+          onSwapBeforeStart({ key: keys[swapping.item] ?? '', tune, out: out.id, picked })
         }
         setSwapping(null)
       }} />
