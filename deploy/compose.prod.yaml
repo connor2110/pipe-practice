@@ -38,7 +38,9 @@ services:
       # The API's own docs stay off on the public server.
       SPRINGDOC_API_DOCS_ENABLED: "false"
       SPRINGDOC_SWAGGER_UI_ENABLED: "false"
-      # Sign-in (release 3): with Google's client given, every piper signs in; without, no sign-in.
+      # Sign-in (release 3): with Google's client given, every piper signs in. The public server
+      # refuses to start without one (BIRL_REQUIRE_SIGN_IN), rather than run open to anyone.
+      BIRL_REQUIRE_SIGN_IN: ${BIRL_REQUIRE_SIGN_IN:-true}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       # The session cookie only over HTTPS.
