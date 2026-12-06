@@ -51,7 +51,8 @@ worked) to keep Birl running and secure. [How long: 14 days is suggested.]
   Their own privacy policies cover what they keep.
 - **GitHub** hosts Birl's code and builds the app, but holds none of your data.
 - **Anthropic**, only if you use the assistant (below): it runs the Claude AI model that reads
-  your messages and lists. Anthropic is in the United States.
+  your messages and lists. For a UK customer, its contracting company is Anthropic Ireland,
+  Limited. Anthropic processes data in the United States.
 
 Birl doesn't sell or share your data with anyone else. Apart from what you send to the assistant,
 your data stays in the UK.
@@ -73,12 +74,16 @@ When you use it, Birl sends Anthropic:
 Birl doesn't send your name, your email address, your tunes' notes, or the rest of your practice
 log (which nights you practised, and what you played on each).
 
-- **Anthropic's use:** Anthropic uses this only to answer you, on Birl's behalf. Under its terms
-  for businesses it doesn't train its models on it. [Connor: check Anthropic's current commercial
-  terms and how long it keeps API data, and say so here.]
-- **Transfer to the US:** this is a transfer outside the UK. [Connor: name the safeguard. The UK
-  extension to the EU-US Data Privacy Framework, if Anthropic is certified under it, or the
-  International Data Transfer Addendum in Anthropic's data processing terms.]
+- **Anthropic's use:** Anthropic processes this for Birl, as Birl's processor, under its Data
+  Processing Addendum, which is part of its commercial terms. It uses it only to answer you.
+  Under those terms it doesn't train its models on it.
+- **How long Anthropic keeps it:** Anthropic deletes it within 30 days, except:
+  - if it needs to keep it longer to enforce its usage policy (up to 2 years for a message its
+    safety checks flag);
+  - where the law requires it.
+- **Transfer to the US:** this is a transfer outside the UK. It is protected by the UK
+  International Data Transfer Addendum issued by the Information Commissioner, with the EU
+  standard contractual clauses, both in Anthropic's Data Processing Addendum.
 - **What Birl keeps:** each change the assistant proposes and whether you said yes, so you can
   undo it. That record is part of your account: it's in "Download my data" and goes when you
   delete your account. Birl doesn't keep the conversation itself.
@@ -135,7 +140,16 @@ takes effect.
 6. **Later releases:** subscriptions (Stripe) and push reminders each add something to this notice
    before they ship. The assistant's section is drafted above (release 6). It must be settled
    before any piper other than Connor uses the assistant (PLAN.md).
-7. **The assistant and Anthropic:** two facts to check and fill in. First, how long Anthropic keeps
-   API data and whether it trains on it, from its current commercial terms. Second, the safeguard
-   for the transfer to the US. Signing Anthropic's data processing addendum, if it's offered for
-   the account, is the usual way to have both in writing.
+7. **The assistant and Anthropic: filled in from Anthropic's own pages, checked 6 Dec 2026.**
+   - **Retention and training:** "How long do you store my organization's data?" and "Is my data
+     used for model training?", in Anthropic's privacy centre.
+   - **Commercial terms:** "Anthropic may not train models on Customer Content from Services". The
+     DPA is "incorporated into these Terms by reference", so there's nothing to sign. A UK
+     customer contracts with Anthropic Ireland, Limited.
+   - **Data Processing Addendum:** Schedule 3 holds the SCCs and the UK Addendum.
+
+   **Still to do:**
+   - Check these again when you open the API account, as the terms can change.
+   - Read Anthropic's list of subprocessors.
+   - Anthropic may also be certified under the UK Extension to the EU-US Data Privacy Framework,
+     but the official list couldn't be checked. The notice doesn't rely on it.

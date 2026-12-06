@@ -81,7 +81,8 @@ jobs:
 
   # The server's stack (deploy/): the published images behind Caddy, with a local certificate for
   # "localhost". Only ports 80 and 443 are open; HTTP goes to HTTPS; the app and the API answer;
-  # and a real backup restores into a throwaway database.
+  # a real backup restores into a throwaway database; www redirects; and sign-in sends Google the
+  # return address under /api.
   production-stack:
     runs-on: ubuntu-latest
     steps:
@@ -131,6 +132,19 @@ jobs:
           ./backup.sh
           ./restore-test.sh | tee "$RUNNER_TEMP/restore.txt"
           grep -q '1 tunes' "$RUNNER_TEMP/restore.txt"
+
+      - name: www goes to the bare address, and Google gets the return address under /api
+        working-directory: deploy
+        run: |
+          curl --silent --insecure --output /dev/null --write-out '%{http_code} %{redirect_url}\n' https://www.localhost/plans \
+            | grep -q '^301 https://localhost/plans$'
+          # With a (made-up) Google client, sign-in is on; the return address Google is sent must be
+          # the one registered with it, under /api (docs: deploy/.env.example).
+          printf 'GOOGLE_CLIENT_ID=made-up-ci-client\nGOOGLE_CLIENT_SECRET=made-up-ci-secret\n' >> .env
+          docker compose -f compose.prod.yaml --env-file .env up -d --wait api
+          location=$(curl --silent --insecure --output /dev/null --write-out '%{redirect_url}' https://localhost/api/oauth2/authorization/google)
+          echo "Google is sent: $location"
+          echo "$location" | grep -q 'redirect_uri=https://localhost/api/login/oauth2/code/google&'
 
       - name: Show the stack's logs if it failed
         if: failure()

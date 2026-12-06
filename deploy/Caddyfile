@@ -16,3 +16,8 @@
 
 	reverse_proxy web:80
 }
+
+# www. goes to the bare address (the domain's www record points here too).
+www.{$SITE_ADDRESS} {
+	redir https://{$SITE_ADDRESS}{uri} permanent
+}
