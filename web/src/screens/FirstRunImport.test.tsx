@@ -1,0 +1,87 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { vi } from 'vitest'
+import type { AssistantReply, Tune, TuneTypeInfo } from '../api'
+import { FirstRun } from './FirstRun'
+
+// Made-up data throughout.
+const types: TuneTypeInfo[] = [
+  { type: 'MARCH_2_4', name: '2/4 march', defaultLengthSeconds: 110 },
+  { type: 'REEL', name: 'reel', defaultLengthSeconds: 50 },
+]
+const allowance = { used: 0, limit: 40, left: 40, startsAgain: '2027-01-01' }
+const reply: AssistantReply = {
+  text: 'I found 2 tunes in your list.', stoppedEarly: false, allowance: { ...allowance, used: 1, left: 39 },
+  proposals: [{ id: 'p-1', kind: 'ADD_TUNES', plan: null, tunes: { alreadyHave: [], tunes: [
+    { name: 'Made-up Farewell', type: 'MARCH_2_4', source: 'CATALOGUE' },
+    { name: 'Made-up Reel', type: 'REEL', source: 'LIST' },
+  ] } }],
+}
+const imported: Tune[] = [
+  { id: 1, name: 'Made-up Farewell', type: 'MARCH_2_4', lengthSeconds: 110, parts: 4, notes: '', inRotation: true } as Tune,
+  { id: 2, name: 'Made-up Reel', type: 'REEL', lengthSeconds: 50, parts: 4, notes: '', inRotation: true } as Tune,
+]
+
+let enabled: boolean
+let applied: boolean
+let sent: { message: string; file?: { name: string } }[]
+
+beforeEach(() => {
+  enabled = true
+  applied = false
+  sent = []
+  vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
+    const method = init?.method ?? 'GET'
+    if (path === '/api/assistant') return Response.json(enabled ? { enabled: true, allowance } : { enabled: false, allowance: null })
+    if (path === '/api/assistant/messages') {
+      sent.push(JSON.parse(String(init?.body)))
+      return Response.json(reply)
+    }
+    if (path === '/api/assistant/proposals/p-1/apply') {
+      applied = true
+      return Response.json({ text: 'Added 2 tunes.', added: 2, left: [] })
+    }
+    if (path === '/api/tunes' && method === 'GET') return Response.json(applied ? imported : [])
+    if (path === '/api/tune-types') return Response.json(types)
+    if (path === '/api/formats') return Response.json([])
+    if (path === '/api/fixed-sets') return Response.json([])
+    if (path === '/api/settings') return Response.json({ usualMinutes: 30, targetDate: null, targetName: null, usualLengths: {} })
+    return Response.json([])
+  }))
+})
+
+test('a new piper adds their tunes from a file: the import opens with it, and the tunes count towards Next', async () => {
+  render(<FirstRun onDone={vi.fn()} />)
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Add tunes from a file' }))
+  await userEvent.upload(screen.getByLabelText('Tune list file'),
+    new File(['Made-up Farewell\nMade-up Reel'], 'my tunes.docx', { type: 'application/octet-stream' }))
+
+  // Straight into the import: the file went at once, and its preview shows.
+  const panel = await screen.findByRole('dialog', { name: 'Assistant' })
+  expect(await within(panel).findByText('I found 2 tunes in your list.')).toBeInTheDocument()
+  expect(sent).toHaveLength(1)
+  expect(sent[0]?.message).toBe('Add the tunes in this file.')
+  expect(sent[0]?.file?.name).toBe('my tunes.docx')
+  expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled()
+
+  await userEvent.click(within(panel).getByRole('button', { name: 'Add 2 tunes' }))
+  expect(await within(panel).findByText('Added 2 tunes.')).toBeInTheDocument()
+  await userEvent.click(within(panel).getByRole('button', { name: 'Close' }))
+
+  // Step 1's list is the server's now: both tunes, and Next is on.
+  expect(await screen.findByText('Made-up Reel')).toBeInTheDocument()
+  expect(screen.getByText('Made-up Farewell')).toBeInTheDocument()
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled())
+  expect(screen.queryByRole('dialog', { name: 'Assistant' })).not.toBeInTheDocument()
+})
+
+test('with the assistant off on the server, there is no link, and the round button stays off first run', async () => {
+  enabled = false
+  render(<FirstRun onDone={vi.fn()} />)
+
+  await screen.findByRole('heading', { name: 'Add your tunes' })
+  await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([path]) => path === '/api/assistant')).toBe(true))
+  expect(screen.queryByRole('button', { name: 'Add tunes from a file' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Assistant' })).not.toBeInTheDocument()
+})

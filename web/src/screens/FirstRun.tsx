@@ -1,7 +1,9 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { friendlyError, api, type Tune, type TuneType, type TuneTypeInfo } from '../api'
 import { minutesAndSeconds, typeChip, typeHeading } from '../format'
 import { useLoad } from '../useLoad'
+import { useOnline } from '../useOnline'
+import { ACCEPTED_FILES, AssistantImport } from './Assistant'
 import { NameField } from './NameField'
 import { STARTER_PLANS, typesNeeded, type StarterPlan } from './starterPlans'
 import { Failed } from '../Waiting'
@@ -27,6 +29,10 @@ export function FirstRun({ onDone }: { onDone: (next: 'tonight' | 'plans') => vo
   }
   if (step === 1) {
     return <AddTunes types={types.value} tunes={tunes} onAdded={(tune) => setTunes([...tunes, tune])}
+      onImported={() => {
+        // The assistant added (or took back) tunes: the list as the server has it now.
+        api.tunes().then(setTunes).catch(() => undefined)
+      }}
       onNext={() => setStep(2)} />
   }
   if (step === 2) {
@@ -42,12 +48,18 @@ export function FirstRun({ onDone }: { onDone: (next: 'tonight' | 'plans') => vo
   return <UsualLength plan={plan} tunes={tunes} types={types.value} onDone={() => onDone('tonight')} />
 }
 
-function AddTunes({ types, tunes, onAdded, onNext }: {
+function AddTunes({ types, tunes, onAdded, onImported, onNext }: {
   types: TuneTypeInfo[]
   tunes: Tune[]
   onAdded: (tune: Tune) => void
+  onImported: () => void
   onNext: () => void
 }) {
+  const { online } = useOnline()
+  // "Add tunes from a file" shows only when the server has the assistant on.
+  const assistant = useLoad(() => api.assistant().then((status) => status.enabled).catch(() => false), 'first-run-assistant')
+  const picker = useRef<HTMLInputElement>(null)
+  const [importing, setImporting] = useState<File | null>(null)
   const [type, setType] = useState<TuneType>('MARCH_2_4')
   const [name, setName] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
@@ -88,6 +100,21 @@ function AddTunes({ types, tunes, onAdded, onNext }: {
       </p>
       <button type="button" className="chip wide-chip" disabled={name.trim() === ''} onClick={add}>Add</button>
       {problem && <p role="alert">{problem}</p>}
+      {online && assistant.state === 'ready' && assistant.value && (
+        <>
+          {/* The file picker opens from the tap itself, which a browser allows; then the panel. */}
+          <button type="button" className="link-button" onClick={() => picker.current?.click()}>
+            Add tunes from a file
+          </button>
+          <input ref={picker} type="file" accept={ACCEPTED_FILES} hidden aria-label="Tune list file" onChange={(event) => {
+            setImporting(event.target.files?.[0] ?? null)
+            event.target.value = ''
+          }} />
+        </>
+      )}
+      {importing !== null && (
+        <AssistantImport file={importing} onChanged={onImported} onClose={() => setImporting(null)} />
+      )}
 
       {types.map((t) => {
         const ofType = tunes.filter((tune) => tune.type === t.type)

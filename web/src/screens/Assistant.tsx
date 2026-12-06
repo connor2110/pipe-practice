@@ -13,7 +13,7 @@ import { blockDetail, describe, oneItem, planSeconds, type Catalogue } from './P
 
 /** What the server reads (UploadedFile): bigger files are refused here, before they're sent. */
 const MAX_FILE_BYTES = 5 * 1024 * 1024
-const ACCEPT = '.docx,.pdf,.xlsx,.csv,.txt'
+export const ACCEPTED_FILES = '.docx,.pdf,.xlsx,.csv,.txt'
 const FILE_TOO_BIG = 'That file is over 5 MB. I can read Word (.docx), PDF, Excel (.xlsx), CSV or plain text files, up to 5 MB.'
 /** The server keeps 40 turns of history, each up to 8,000 characters. */
 const HISTORY_TURNS = 40
@@ -116,13 +116,35 @@ export function Assistant({ shown, onChanged }: {
   )
 }
 
-function Panel({ allowance, online, open, onAllowance, onChanged, onClose }: {
+/**
+ * First run's import (DESIGN.md, "The assistant's screens", "First run"): the assistant's panel,
+ * opened with the tune list the piper just picked, straight into its import preview. The round
+ * button stays off at first run; this is the only way in there.
+ */
+export function AssistantImport({ file, onChanged, onClose }: {
+  file: File
+  onChanged: () => void
+  onClose: () => void
+}) {
+  const { online } = useOnline()
+  const status = useLoad(() => api.assistant().catch(() => ({ enabled: false, allowance: null })), 'assistant')
+  const [allowance, setAllowance] = useState<Allowance | null>(null)
+  if (status.state !== 'ready') return null
+  return (
+    <Panel allowance={allowance ?? status.value.allowance} online={online} onAllowance={setAllowance}
+      onChanged={onChanged} onClose={onClose} open startWith={file} />
+  )
+}
+
+function Panel({ allowance, online, open, onAllowance, onChanged, onClose, startWith }: {
   allowance: Allowance | null
   online: boolean
   open: boolean
   onAllowance: (allowance: Allowance) => void
   onChanged: () => void
   onClose: () => void
+  /** A tune list the piper has already picked (first run): sent at once, for its import preview. */
+  startWith?: File
 }) {
   const id = useId()
   const wide = useWide()
@@ -210,20 +232,30 @@ function Panel({ allowance, online, open, onAllowance, onChanged, onClose }: {
     }
   }
 
-  function send() {
+  function send(attached: File | null = file) {
     if (pending) return
-    if (file !== null && file.size > MAX_FILE_BYTES) {
+    if (attached !== null && attached.size > MAX_FILE_BYTES) {
       add({ who: 'problem', text: FILE_TOO_BIG })
       return
     }
-    const message = text.trim() || (file !== null ? 'Add the tunes in this file.' : '')
+    const message = text.trim() || (attached !== null ? 'Add the tunes in this file.' : '')
     if (message === '') return
     const before = history()
-    add({ who: 'piper', text: message, file: file?.name })
+    add({ who: 'piper', text: message, file: attached?.name })
     setText('')
     setFile(null)
-    void ask(message, file, before)
+    void ask(message, attached, before)
   }
+
+  // A file picked before the panel opened (first run's "Add tunes from a file"): sent once, at once.
+  const started = useRef(false)
+  useEffect(() => {
+    if (startWith === undefined || started.current) return
+    started.current = true
+    send(startWith)
+    // Once, on opening; send reads the state of that first render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startWith])
 
   async function apply(proposal: Proposal) {
     setStates((now) => ({ ...now, [proposal.id]: { at: 'saving' } }))
@@ -338,7 +370,7 @@ function Panel({ allowance, online, open, onAllowance, onChanged, onClose }: {
 
       <form className="assistant-bar" onSubmit={(event) => {
         event.preventDefault()
-        send()
+        send(file)
       }}>
         {file !== null && (
           <p className="assistant-attached">
@@ -351,7 +383,7 @@ function Panel({ allowance, online, open, onAllowance, onChanged, onClose }: {
             onClick={() => picker.current?.click()}>
             <Paperclip size={22} strokeWidth={1.75} aria-hidden="true" />
           </button>
-          <input ref={picker} type="file" accept={ACCEPT} hidden aria-label="Tune list" onChange={(event) => {
+          <input ref={picker} type="file" accept={ACCEPTED_FILES} hidden aria-label="Tune list" onChange={(event) => {
             setFile(event.target.files?.[0] ?? null)
             event.target.value = ''
           }} />
@@ -360,7 +392,7 @@ function Panel({ allowance, online, open, onAllowance, onChanged, onClose }: {
             onKeyDown={(event) => {
               if (event.key === 'Enter' && !event.shiftKey) {
                 event.preventDefault()
-                send()
+                send(file)
               }
             }} />
           <button type="submit" className="assistant-send" aria-label="Send" disabled={!canSend}>
