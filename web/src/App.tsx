@@ -54,11 +54,12 @@ function keep(state: 'signed-in' | 'signed-out' | null) {
 export function App({ date }: { date?: string }) {
   const [attempt, setAttempt] = useState(0)
   const account = useLoad(() => api.account(), `account-${attempt}`)
-  const [signedOut, setSignedOut] = useState(false)
   useEffect(() => {
+    // The server says no one is signed in (a session that has gone): ask again who is, so the
+    // sign-in screen shows what the server offers. Offline, the phone now knows to ask for sign-in.
     const onSignedOut = () => {
       keep('signed-out')
-      setSignedOut(true)
+      setAttempt((tries) => tries + 1)
     }
     window.addEventListener(SIGNED_OUT_EVENT, onSignedOut)
     return () => window.removeEventListener(SIGNED_OUT_EVENT, onSignedOut)
@@ -76,7 +77,7 @@ export function App({ date }: { date?: string }) {
     return <Practice date={date} />
   }
   const { signInRequired, signedIn, providers } = account.value
-  const needed = signInRequired === true && (!signedIn || signedOut)
+  const needed = signInRequired === true && !signedIn
   keep(signInRequired === true ? (needed ? 'signed-out' : 'signed-in') : null)
   if (needed) {
     return <SignIn providers={providers} />

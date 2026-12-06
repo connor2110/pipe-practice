@@ -10,13 +10,15 @@ const signedOut: Account = { signInRequired: true, providers: ['google'], signed
 const signedIn: Account = { signInRequired: true, providers: ['google'], signedIn: true, provider: 'GOOGLE',
   email: 'piper@example.com', name: 'A Piper' }
 
-let account: Account | 'unreachable'
+let account: Account | 'unreachable' | 'missing'
 let plans: number
+let sessions: number
 let requests: { method: string; path: string; headers: Record<string, string> }[]
 
 beforeEach(() => {
   account = signedIn
   plans = 200
+  sessions = 201
   requests = []
   localStorage.clear()
   document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/'
@@ -26,9 +28,19 @@ beforeEach(() => {
     requests.push({ method, path, headers: (init?.headers ?? {}) as Record<string, string> })
     if (path === '/api/account') {
       if (account === 'unreachable') throw new TypeError('Failed to fetch')
+      // A server from before sign-in has no /account.
+      if (account === 'missing') return Response.json({ detail: 'No such page' }, { status: 404 })
       return Response.json(account)
     }
-    if (path === '/api/session-plans') return plans === 401 ? new Response(null, { status: 401 }) : Response.json([])
+    if (path === '/api/session-plans') {
+      if (plans !== 401) return Response.json([])
+      // The session has gone: the server now says no one is signed in.
+      account = signedOut
+      return new Response(null, { status: 401 })
+    }
+    if (path === '/api/sessions' && method === 'POST') {
+      return sessions === 201 ? Response.json({ id: 7, items: [] }, { status: 201 }) : new Response(null, { status: sessions })
+    }
     if (path === '/api/sign-out') return new Response(null, { status: 204 })
     if (path === '/api/settings') {
       return Response.json({ usualMinutes: 30, targetDate: null, targetName: null, usualLengths: {}, piobaireachdLengths: { SHORT: 420, MEDIUM: 720, LONG: 1200 } })
@@ -96,7 +108,7 @@ test("changes carry the server's CSRF token; reads don't", async () => {
 test('Settings shows who is signed in, and Sign out clears the phone and goes back to sign-in', async () => {
   const assign = vi.fn()
   vi.stubGlobal('location', { ...window.location, assign })
-  localStorage.setItem('birl.inProgress', '{}')
+  localStorage.setItem('birl.recommendation', '{}')
   localStorage.setItem('other.app', 'kept')
   render(<Settings date="2026-12-05" onClose={vi.fn()} />)
 
@@ -107,15 +119,74 @@ test('Settings shows who is signed in, and Sign out clears the phone and goes ba
 
   await waitFor(() => expect(assign).toHaveBeenCalledWith('/'))
   expect(requests.some((r) => r.method === 'POST' && r.path === '/api/sign-out')).toBe(true)
-  expect(localStorage.getItem('birl.inProgress')).toBeNull()
+  expect(localStorage.getItem('birl.recommendation')).toBeNull()
   expect(localStorage.getItem('birl.signIn')).toBe('signed-out')
   expect(localStorage.getItem('other.app')).toBe('kept')
   vi.unstubAllGlobals()
 })
 
-test('with sign-in off the app is as before: no sign-in screen, no Account row', async () => {
+/** An earlier night logged offline, still on the phone. */
+function anUnsentNight() {
+  localStorage.setItem('birl.unsent', JSON.stringify([{
+    date: '2026-12-01', recommendation: { plan: { id: 1, name: 'Plan A' }, lengthSeconds: 1800, items: [] },
+    sessionId: null, startKey: 'made-up-key', played: [], unsent: [], unsavedSince: '2026-12-01T20:00:00Z',
+  }]))
+}
+
+test("Sign out sends practice still on the phone first, and warns if it still can't be sent", async () => {
+  const assign = vi.fn()
+  vi.stubGlobal('location', { ...window.location, assign })
+  anUnsentNight()
+  sessions = 503
+  render(<Settings date="2026-12-05" onClose={vi.fn()} />)
+
+  const row = await screen.findByRole('region', { name: 'Account' })
+  await userEvent.click(within(row).getByRole('button', { name: 'Sign out' }))
+  expect(await within(row).findByText("Some practice on this phone hasn't reached Birl yet. Signing out now loses it.")).toBeInTheDocument()
+  expect(requests.some((r) => r.path === '/api/sign-out')).toBe(false)
+  expect(localStorage.getItem('birl.unsent')).not.toBeNull()
+
+  // Once it can be sent, it is, and then the piper is signed out.
+  sessions = 201
+  await userEvent.click(within(row).getByRole('button', { name: 'Not yet' }))
+  await userEvent.click(within(row).getByRole('button', { name: 'Sign out' }))
+  await waitFor(() => expect(assign).toHaveBeenCalledWith('/'))
+  expect(requests.filter((r) => r.method === 'POST' && r.path === '/api/sessions')).toHaveLength(2)
+  vi.unstubAllGlobals()
+})
+
+test('"Sign out anyway" signs out with practice still unsent', async () => {
+  const assign = vi.fn()
+  vi.stubGlobal('location', { ...window.location, assign })
+  anUnsentNight()
+  sessions = 503
+  render(<Settings date="2026-12-05" onClose={vi.fn()} />)
+  const row = await screen.findByRole('region', { name: 'Account' })
+  await userEvent.click(within(row).getByRole('button', { name: 'Sign out' }))
+  await userEvent.click(await within(row).findByRole('button', { name: 'Sign out anyway' }))
+
+  await waitFor(() => expect(assign).toHaveBeenCalledWith('/'))
+  expect(localStorage.getItem('birl.unsent')).toBeNull()
+  vi.unstubAllGlobals()
+})
+
+test('with sign-in off the app is as before: no sign-in screen, no Account row, nothing kept about it', async () => {
   account = { signInRequired: false, providers: [], signedIn: true, provider: null, email: null, name: null }
+  localStorage.setItem('birl.signIn', 'signed-out')
+  render(<App date="2026-12-05" />)
+  await waitFor(() => expect(requests.some((r) => r.path === '/api/session-plans')).toBe(true))
+  expect(screen.queryByRole('link', { name: 'Continue with Google' })).not.toBeInTheDocument()
+  expect(localStorage.getItem('birl.signIn')).toBeNull()
+
   render(<Settings date="2026-12-05" onClose={vi.fn()} />)
   await screen.findByRole('region', { name: 'Rest between items' })
   expect(screen.queryByRole('region', { name: 'Account' })).not.toBeInTheDocument()
+})
+
+test('a server from before sign-in (no /account) gets the app as it is today', async () => {
+  account = 'missing'
+  render(<App date="2026-12-05" />)
+
+  await waitFor(() => expect(requests.some((r) => r.path === '/api/session-plans')).toBe(true))
+  expect(screen.queryByRole('link', { name: 'Continue with Google' })).not.toBeInTheDocument()
 })
