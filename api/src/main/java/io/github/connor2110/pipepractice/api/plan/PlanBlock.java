@@ -67,7 +67,11 @@ public class PlanBlock {
         this.count = count;
     }
 
-    /** The engine's block. Formats and fixed sets are referred to by id as text, as the engine knows them. */
+    /**
+     * The engine's block. Formats and fixed sets are referred to by id as text, as the engine knows
+     * them. A TYPE block is saved as one item of {@code size} tunes (V15 and the controller make it
+     * so), played as one and dropped or kept whole on a short night.
+     */
     public Block toEngine() {
         ItemKind itemKind = switch (kind) {
             case FORMAT -> new ItemKind.OfFormat(formatId);
