@@ -1,0 +1,188 @@
+package io.github.connor2110.pipepractice.api;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.anthropic.core.ObjectMappers;
+import com.anthropic.models.messages.Message;
+import com.anthropic.models.messages.MessageCreateParams;
+import com.fasterxml.jackson.databind.JsonNode;
+import io.github.connor2110.pipepractice.api.assistant.AssistantModel;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
+
+/**
+ * Plans on request through the assistant (DESIGN.md, "Plan preview"), with Claude stood in for:
+ * a plan is checked as the Plans screen checks one before it's proposed, saved only on the
+ * piper's yes, and Undo takes it back. All data is made up.
+ */
+@DatabaseTest
+class AssistantPlansDatabaseTest {
+
+    /** The stand-in's turns, in order: each a content array; tool_use ones stop for tools. */
+    static final Deque<String> SCRIPT = new ArrayDeque<>();
+    static final List<MessageCreateParams> SENT = new ArrayList<>();
+
+    @TestConfiguration
+    static class StandIn {
+        @Bean
+        @Primary
+        AssistantModel standInClaude() {
+            return params -> {
+                SENT.add(params);
+                String content = SCRIPT.removeFirst();
+                try {
+                    return ObjectMappers.jsonMapper().readValue("""
+                            {"id": "msg_made_up", "type": "message", "role": "assistant", "model": "claude-sonnet-5-5",
+                             "content": %s, "stop_reason": "%s", "stop_sequence": null,
+                             "usage": {"input_tokens": 400, "output_tokens": 60}}
+                            """.formatted(content, content.contains("tool_use") ? "tool_use" : "end_turn"), Message.class);
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+            };
+        }
+    }
+
+    @Autowired
+    private MockMvcTester mvc;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @BeforeEach
+    void startEmpty() {
+        Tables.empty(jdbc);
+        SCRIPT.clear();
+        SENT.clear();
+    }
+
+    private MvcTestResult post(String path, String json) {
+        return mvc.post().uri(path).contentType(MediaType.APPLICATION_JSON).content(json).exchange();
+    }
+
+    private static String call(String id, String name, String input) {
+        return "[{\"type\": \"tool_use\", \"id\": \"" + id + "\", \"name\": \"" + name + "\", \"input\": " + input + "}]";
+    }
+
+    private static String words(String text) {
+        return "[{\"type\": \"text\", \"text\": \"" + text + "\"}]";
+    }
+
+    /** The result the stand-in was sent for its last tool call. */
+    private static JsonNode lastResult() {
+        JsonNode messages = ObjectMappers.jsonMapper().valueToTree(SENT.getLast()._body()).get("messages");
+        return messages.get(messages.size() - 1).get("content").get(0);
+    }
+
+    private static String id(MvcTestResult reply) throws Exception {
+        return reply.getResponse().getContentAsString().replaceAll("(?s).*\"id\":\"([0-9a-f-]{36})\".*", "$1");
+    }
+
+    private List<String> plans() {
+        return jdbc.queryForList("SELECT name || ' ' || rotation_order FROM session_plan ORDER BY rotation_order", String.class);
+    }
+
+    @Test
+    void aPlanIsCheckedLikeTheScreensThenProposedThenSavedOnlyOnYesAndUndoTakesItOut() throws Exception {
+        post("/session-plans", "{\"name\": \"Plan A\", \"blocks\": [{\"kind\": \"FORMAT\", \"format\": \"msr\"}]}");
+        // First a plan that wouldn't save (no such format), then one that would.
+        SCRIPT.add(call("toolu_1", "get_settings", "{}"));
+        SCRIPT.add(call("toolu_2", "propose_plan",
+                "{\"name\": \"MSR focus\", \"blocks\": [{\"kind\": \"FORMAT\", \"format\": \"polka\", \"count\": 2}]}"));
+        SCRIPT.add(call("toolu_3", "propose_plan", """
+                {"name": "MSR focus", "blocks": [{"kind": "TIMED", "label": "Warm-up", "minutes": 5},
+                 {"kind": "TYPE", "type": "MARCH_3_4", "size": 3}, {"kind": "FORMAT", "format": "msr", "count": 3}]}"""));
+        SCRIPT.add(words("Here's a 45-minute plan with an MSR focus."));
+
+        var reply = post("/assistant/messages", "{\"history\": [], \"message\": \"A 45-minute plan with an MSR focus\"}");
+
+        assertThat(reply).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+                {"text": "Here's a 45-minute plan with an MSR focus.",
+                 "proposals": [{"kind": "ADD_PLAN", "tunes": null, "plan": {"planId": null, "before": null,
+                   "plan": {"name": "MSR focus", "blocks": [{"kind": "TIMED", "label": "Warm-up", "minutes": 5},
+                     {"kind": "TYPE", "type": "MARCH_3_4", "size": 3}, {"kind": "FORMAT", "format": "msr", "count": 3}]}}}]}
+                """);
+        // get_settings answered as the piper; the bad plan went back as the Plans screen's own error.
+        JsonNode settings = ObjectMappers.jsonMapper().valueToTree(SENT.get(1)._body()).get("messages");
+        assertThat(settings.get(settings.size() - 1).get("content").get(0).get("content").asText()).contains("\"usualMinutes\":30");
+        JsonNode bad = ObjectMappers.jsonMapper().valueToTree(SENT.get(2)._body()).get("messages");
+        JsonNode badResult = bad.get(bad.size() - 1).get("content").get(0);
+        assertThat(badResult.get("is_error").asBoolean()).isTrue();
+        assertThat(badResult.get("content").asText()).isEqualTo("No format with id polka");
+        assertThat(plans()).containsExactly("Plan A 1");
+
+        String id = id(reply);
+        assertThat(post("/assistant/proposals/" + id + "/apply", "{}")).hasStatusOk().bodyJson()
+                .extractingPath("$.text").isEqualTo("Saved MSR focus.");
+        assertThat(plans()).containsExactly("Plan A 1", "MSR focus 2");
+        assertThat(post("/assistant/proposals/" + id + "/undo", "{}")).hasStatusOk().bodyJson()
+                .extractingPath("$.text").isEqualTo("Took MSR focus back out.");
+        assertThat(plans()).containsExactly("Plan A 1");
+    }
+
+    @Test
+    void aChangeToAPlanKeepsItAsItWasSoUndoPutsItBack() throws Exception {
+        var added = post("/session-plans", "{\"name\": \"Plan A\", \"blocks\": [{\"kind\": \"FORMAT\", \"format\": \"msr\"}]}");
+        long plan = Long.parseLong(added.getResponse().getHeader("Location").replaceAll(".*/", ""));
+        SCRIPT.add(call("toolu_1", "propose_plan_change", """
+                {"planId": %d, "name": "Plan A", "blocks": [{"kind": "FORMAT", "format": "msr", "count": 2},
+                 {"kind": "TYPE", "type": "PIOBAIREACHD", "count": 1}]}""".formatted(plan)));
+        SCRIPT.add(words("I've added a piobaireachd and a second MSR."));
+
+        String id = id(post("/assistant/messages", "{\"history\": [], \"message\": \"Add a piobaireachd to Plan A\"}"));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM plan_block", Integer.class)).isEqualTo(1);
+
+        assertThat(post("/assistant/proposals/" + id + "/apply", "{}")).bodyJson().extractingPath("$.text")
+                .isEqualTo("Changed Plan A.");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM plan_block", Integer.class)).isEqualTo(2);
+        assertThat(post("/assistant/proposals/" + id + "/undo", "{}")).bodyJson().extractingPath("$.text")
+                .isEqualTo("Put Plan A back as it was.");
+        assertThat(jdbc.queryForList("SELECT kind || ' ' || count FROM plan_block", String.class)).containsExactly("FORMAT 1");
+    }
+
+    @Test
+    void undoingANewPlanDeletedSinceSaysSo() throws Exception {
+        SCRIPT.add(call("toolu_1", "propose_plan", "{\"name\": \"Plan B\", \"blocks\": [{\"kind\": \"FORMAT\", \"format\": \"msr\"}]}"));
+        SCRIPT.add(words("Here it is."));
+        String id = id(post("/assistant/messages", "{\"history\": [], \"message\": \"A plan\"}"));
+        post("/assistant/proposals/" + id + "/apply", "{}");
+        long plan = jdbc.queryForObject("SELECT id FROM session_plan", Long.class);
+        mvc.delete().uri("/session-plans/" + plan).exchange();
+
+        assertThat(post("/assistant/proposals/" + id + "/undo", "{}")).hasStatus(HttpStatus.OK).bodyJson()
+                .extractingPath("$.text").isEqualTo("That plan has been deleted since, so there's nothing to take back.");
+    }
+
+    @Test
+    void undoLeavesAPlanThePiperHasChangedSince() throws Exception {
+        var added = post("/session-plans", "{\"name\": \"Plan A\", \"blocks\": [{\"kind\": \"FORMAT\", \"format\": \"msr\"}]}");
+        long plan = Long.parseLong(added.getResponse().getHeader("Location").replaceAll(".*/", ""));
+        SCRIPT.add(call("toolu_1", "propose_plan_change", """
+                {"planId": %d, "name": "Plan A", "blocks": [{"kind": "FORMAT", "format": "msr", "count": 2}]}""".formatted(plan)));
+        SCRIPT.add(words("Two MSRs now."));
+        String id = id(post("/assistant/messages", "{\"history\": [], \"message\": \"Two MSRs in Plan A\"}"));
+        post("/assistant/proposals/" + id + "/apply", "{}");
+        // Since then the piper has renamed it on the Plans screen.
+        mvc.put().uri("/session-plans/" + plan).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\": \"Plan A, longer\", \"blocks\": [{\"kind\": \"FORMAT\", \"format\": \"msr\", \"count\": 2}]}")
+                .exchange();
+
+        assertThat(post("/assistant/proposals/" + id + "/undo", "{}")).hasStatusOk().bodyJson().extractingPath("$.text")
+                .isEqualTo("You've changed Plan A, longer since, so I've left it as it is.");
+        assertThat(plans()).containsExactly("Plan A, longer 1");
+        assertThat(jdbc.queryForList("SELECT kind || ' ' || count FROM plan_block", String.class)).containsExactly("FORMAT 2");
+    }
+}

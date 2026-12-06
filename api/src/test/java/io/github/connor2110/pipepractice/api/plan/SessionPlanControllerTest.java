@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -23,6 +24,8 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 /** How a plan's blocks are checked, with the database stood in. */
 @WebMvcTest(SessionPlanController.class)
+// The checks are PlanService's, with the database stood in for below.
+@Import(PlanService.class)
 // The controllers alone: who may call them is SecurityConfig's, tested in SignInDatabaseTest.
 @AutoConfigureMockMvc(addFilters = false)
 class SessionPlanControllerTest {
