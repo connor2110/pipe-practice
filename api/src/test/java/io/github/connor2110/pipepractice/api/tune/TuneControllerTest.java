@@ -14,6 +14,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -22,6 +23,8 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 /** The web layer alone, with the service stood in: no database needed. */
 @WebMvcTest({TuneController.class, TuneTypeController.class})
+// The controllers alone: who may call them is SecurityConfig's, tested in SignInDatabaseTest.
+@AutoConfigureMockMvc(addFilters = false)
 class TuneControllerTest {
 
     @Autowired

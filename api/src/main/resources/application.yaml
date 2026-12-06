@@ -14,7 +14,21 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  # Signed-in sessions live in the database (V17), for 90 days unused, so a deploy signs no one out.
+  session:
+    timeout: 90d
+    jdbc:
+      initialize-schema: never
 
 springdoc:
   swagger-ui:
     path: /docs
+
+# Behind the web app's nginx (and Caddy), so the API knows its public address: https, the domain,
+# and the /api it's served under. Sign-in's callback address is built from it.
+server:
+  forward-headers-strategy: framework
+  servlet:
+    session:
+      cookie:
+        same-site: lax

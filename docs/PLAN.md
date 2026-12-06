@@ -554,6 +554,13 @@ Decided by Connor on 5 Dec 2026, going through the builder's questions:
   `@TenantId`, `AccountScope`); a lookup by id uses a query, so another piper's isn't found.
   What was there is account 1's. Until sign-in, every request is account 1's. The tune-name
   catalogue, its key votes and the names to review stay shared: they hold no one's data.
+  Then sign-in with Google (6 Dec 2026, V17): with `GOOGLE_CLIENT_ID` set, every request but
+  /health and /account needs a signed-in piper; the account is found from the sign-in (the
+  service and its id for the piper); sessions live in the database for 90 days; changes need
+  the CSRF token. The first piper to sign in on a server takes over account 1. An email already
+  signed up with the other service is refused and told which to use (linking is undecided).
+  Without the client set, no sign-in: everything is account 1's. Apple and the app's screens
+  come next.
 - **Solo and band practice are separate** (Connor, 5 Dec 2026). A piper doesn't mix their
   own material and their band's in one session: their own in a block, then the band's.
   Version 1 covers solo material only, and there is no band space at all until it is built

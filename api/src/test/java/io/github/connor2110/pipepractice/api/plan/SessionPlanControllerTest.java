@@ -12,6 +12,7 @@ import io.github.connor2110.pipepractice.engine.model.TuneType;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -22,6 +23,8 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 /** How a plan's blocks are checked, with the database stood in. */
 @WebMvcTest(SessionPlanController.class)
+// The controllers alone: who may call them is SecurityConfig's, tested in SignInDatabaseTest.
+@AutoConfigureMockMvc(addFilters = false)
 class SessionPlanControllerTest {
 
     @Autowired
