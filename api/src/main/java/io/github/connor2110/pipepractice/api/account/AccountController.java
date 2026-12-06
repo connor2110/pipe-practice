@@ -1,6 +1,7 @@
 package io.github.connor2110.pipepractice.api.account;
 
 import io.github.connor2110.pipepractice.api.ConflictException;
+import io.github.connor2110.pipepractice.api.settings.SettingsRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import java.time.LocalDate;
@@ -37,12 +38,15 @@ class AccountController {
     private final CurrentAccount current;
     private final Accounts accounts;
     private final AccountData data;
+    private final SettingsRepository settings;
 
-    AccountController(SignInMode mode, CurrentAccount current, Accounts accounts, AccountData data) {
+    AccountController(SignInMode mode, CurrentAccount current, Accounts accounts, AccountData data,
+            SettingsRepository settings) {
         this.mode = mode;
         this.current = current;
         this.accounts = accounts;
         this.data = data;
+        this.settings = settings;
     }
 
     /** Asking sets the CSRF cookie (when sign-in is on), which the app sends back with each change. */
@@ -63,6 +67,8 @@ class AccountController {
     /** Download my data: everything kept for the piper, as a JSON file named for the day. */
     @GetMapping("/data")
     ResponseEntity<String> download() {
+        // The settings in use, even for a piper who never opened Settings (made with the defaults).
+        settings.current();
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_JSON)
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"birl-data-" + LocalDate.now() + ".json\"")
