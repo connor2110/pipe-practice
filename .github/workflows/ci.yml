@@ -155,3 +155,18 @@ jobs:
             docker push "$base/$image:$short"
             docker push "$base/$image:latest"
           done
+
+  # The AWS in infra/: formatted, and valid. Nothing is applied from CI.
+  terraform:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.13.5
+      - run: terraform fmt -check -recursive
+      - run: terraform init -backend=false -input=false -lockfile=readonly
+      - run: terraform validate

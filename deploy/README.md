@@ -16,6 +16,7 @@ ports to the world, until sign-in is in.
 | `deploy.sh` | Pulls the newest images and recreates what changed. Every 5 minutes, by `birl-deploy.timer`. |
 | `backup.sh` | A dump of the database, checked, then copied to `BACKUP_TARGET`. Nightly, by `birl-backup.timer`. |
 | `restore-test.sh` | Restores the newest backup into a throwaway database and checks it. Weekly, by `birl-restore-test.timer`. |
+| `metrics.sh` | The server's memory, disk and CPU, sent to CloudWatch for the alarms in `infra/alerts.tf`. Every minute, by `birl-metrics.timer`. |
 | `systemd/` | The timers and the services they run. |
 
 ## How a change reaches the server
@@ -28,17 +29,17 @@ The packages must be public for the server to pull them without a key. After the
 
 ## Setting up the server (once)
 
-Connor's to do: the AWS account, billing and the server itself (the Terraform in `infra/`, once it's there).
+Connor's to do: the AWS account, billing and the server itself (`infra/`, with its README).
 
 1. A Lightsail server in London, Ubuntu 24.04, 2 GB. Only ports 22 (from Connor's address), 80 and 443 open.
 2. Install Docker and the Compose plugin, from Docker's own apt repository.
 3. Copy this folder to `/opt/birl`, owned by root.
 4. Make `/opt/birl/.env` from `.env.example` and fill it in. Run `chmod 600 .env`.
-5. Install the AWS CLI. Give the server credentials that can only write, list and read the backup bucket (`aws configure`, as root). The Terraform will make these.
+5. The AWS CLI (installed by `infra/first-boot.sh`): sign in as root with the `birl-server` user's key (`aws configure`, region `eu-west-2`). It can only use the backup bucket and send the server's figures (infra/README.md).
 6. Copy `systemd/*` to `/etc/systemd/system/`, then run:
    ```
    systemctl daemon-reload
-   systemctl enable --now birl-deploy.timer birl-backup.timer birl-restore-test.timer
+   systemctl enable --now birl-deploy.timer birl-backup.timer birl-restore-test.timer birl-metrics.timer
    ```
 7. Run `./deploy.sh` once by hand, then `./backup.sh` and `./restore-test.sh`, and check all three pass.
 8. Point `birlpractice.com` at the server's static IP. Caddy gets the certificate on the first visit.
