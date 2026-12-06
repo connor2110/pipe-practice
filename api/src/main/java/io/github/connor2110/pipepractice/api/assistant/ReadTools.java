@@ -1,0 +1,91 @@
+package io.github.connor2110.pipepractice.api.assistant;
+
+import static io.github.connor2110.pipepractice.api.assistant.Schemas.arrayOf;
+import static io.github.connor2110.pipepractice.api.assistant.Schemas.string;
+import static io.github.connor2110.pipepractice.api.assistant.Schemas.tool;
+
+import com.anthropic.models.messages.Tool;
+import io.github.connor2110.pipepractice.api.name.TuneNames;
+import io.github.connor2110.pipepractice.api.tune.TuneService;
+import io.github.connor2110.pipepractice.engine.model.TuneType;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+/**
+ * The look-ups the assistant can make: the piper's own tunes, the tune-name catalogue, and the
+ * tune types. Each reads through the same services as the screens, as the signed-in piper, and
+ * changes nothing.
+ */
+@Configuration
+class ReadTools {
+
+    /** At most this many catalogue matches per name, and names per look-up. */
+    private static final int MATCHES = 5;
+    private static final int NAMES = 100;
+
+    @Bean
+    AssistantTool listTunes(TuneService tunes) {
+        return new AssistantTool() {
+            @Override
+            public Tool definition() {
+                return tool("list_tunes", "The piper's repertoire: every tune with its id, name, type, length in "
+                        + "seconds, parts, whether it's in rotation, and whether it's a focus tune.", Map.of());
+            }
+
+            @Override
+            public Object run(Map<String, Object> input) {
+                return tunes.list();
+            }
+        };
+    }
+
+    @Bean
+    AssistantTool findInCatalogue(TuneNames names) {
+        return new AssistantTool() {
+            @Override
+            public Tool definition() {
+                return tool("find_in_catalogue", "Looks names up in Birl's catalogue of well-known pipe tunes, for "
+                        + "their usual spelling and type. Returns up to " + MATCHES + " catalogue entries for each "
+                        + "name (an empty list when none match). Use it before adding tunes: a tune's type comes "
+                        + "from here or from the piper, never from a guess.",
+                        Map.of("names", arrayOf(string("A tune name as written"),
+                                "The names to look up, at most " + NAMES)));
+            }
+
+            @Override
+            public Object run(Map<String, Object> input) {
+                List<?> asked = input.get("names") instanceof List<?> list ? list : List.of();
+                if (asked.size() > NAMES) {
+                    throw new IllegalArgumentException("At most " + NAMES + " names at a time");
+                }
+                return asked.stream()
+                        .map(String::valueOf)
+                        .map(name -> Map.of("name", name, "matches", names.search(name, MATCHES).stream()
+                                .map(match -> Map.of("name", match.name(), "type", match.type().name()))
+                                .toList()))
+                        .toList();
+            }
+        };
+    }
+
+    @Bean
+    AssistantTool listTuneTypes() {
+        return new AssistantTool() {
+            @Override
+            public Tool definition() {
+                return tool("list_tune_types", "The tune types Birl knows, each with its code (used in every other "
+                        + "tool) and its name as pipers say it.", Map.of());
+            }
+
+            @Override
+            public Object run(Map<String, Object> input) {
+                return Arrays.stream(TuneType.values())
+                        .map(type -> Map.of("type", type.name(), "name", type.displayName()))
+                        .toList();
+            }
+        };
+    }
+}
