@@ -4,9 +4,9 @@ Release 3's hosting (docs/PLAN.md section 9, "Hosting shape"): one small server 
 stack, with HTTPS from Caddy, nightly backups to S3 and a weekly restore test. CI checks all of
 this on every pull request (the `production-stack` job), with a local certificate.
 
-**Not before sign-in.** Until release 3's sign-in is built, the API has no accounts: anyone who can
-reach it can read and change everything. Don't point `birlpractice.com` at the server, or open its
-ports to the world, until sign-in is in.
+**Not without sign-in.** With `GOOGLE_CLIENT_ID` empty, the API has no sign-in: anyone who can reach
+it can read and change everything. Don't point `birlpractice.com` at the server, or open its ports
+to the world, until Google's client is in `.env` and the app's sign-in screen is built.
 
 | File | What it is |
 | --- | --- |
