@@ -205,7 +205,7 @@ class PlansDatabaseTest {
         assertThat(tonight).bodyJson().isLenientlyEqualTo("""
                 {"items": [{"kind": "TIMED", "name": "Doublings", "tunes": [], "lengthSeconds": 300},
                            {"kind": "TYPE", "type": "REEL"}],
-                 "totalSeconds": 350}
+                 "totalSeconds": 470}
                 """);
     }
 

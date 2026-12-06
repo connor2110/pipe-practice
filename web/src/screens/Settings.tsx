@@ -1,10 +1,12 @@
 import { useState } from 'react'
-import { api, ApiError, type PiobaireachdSize, type Settings as SettingsData, type TuneType, type TuneTypeInfo } from '../api'
+import { Minus, Plus } from 'lucide-react'
+import { friendlyError, api, type PiobaireachdSize, type Settings as SettingsData, type TuneType, type TuneTypeInfo } from '../api'
 import { longDate, minutesAndSeconds } from '../format'
 import { useLoad } from '../useLoad'
 import { useInstall } from '../install'
 import { AddToHomeScreen } from './Installed'
 import { TuneNameReview } from './TuneNameReview'
+import { Failed, PlaceholderRows } from '../Waiting'
 
 // Dates here are calendar days with no time of day, so the arithmetic is all in UTC: a local time
 // read back as UTC can land on the next or previous day, far enough east or west.
@@ -39,13 +41,13 @@ export function Settings({ date, backTo = 'Progress', onClose }: {
     return <TuneNameReview onClose={() => setReviewing(false)} />
   }
   if (loaded.state === 'loading') {
-    return <main className="screen" aria-busy="true" />
+    return <main className="screen" aria-busy="true"><h1 className="title">Settings</h1><PlaceholderRows rows={4} /></main>
   }
   if (loaded.state === 'failed') {
     return (
       <main className="screen">
         <button type="button" className="link-button" onClick={onClose}>Back to {backTo}</button>
-        <p role="alert">{loaded.message}</p>
+        <Failed message={loaded.message} retry={loaded.retry} />
       </main>
     )
   }
@@ -73,6 +75,7 @@ function SettingsForm({ settings, types, date, backTo, onClose, onReview }: {
   const [savedAs, setSavedAs] = useState<string | null>(null)
   const [advanced, setAdvanced] = useState(settings.advanced ?? false)
   const [tuneKeys, setTuneKeys] = useState(settings.tuneKeys ?? false)
+  const [restSeconds, setRestSeconds] = useState(settings.restSeconds ?? 120)
   // Length fields whose text isn't m:ss yet: Save waits for them.
   const [unreadable, setUnreadable] = useState<ReadonlySet<string>>(new Set())
 
@@ -87,6 +90,7 @@ function SettingsForm({ settings, types, date, backTo, onClose, onReview }: {
     piobaireachdLengths: sizes,
     advanced,
     tuneKeys,
+    restSeconds,
   }
   const saved = savedAs === JSON.stringify(asSaved)
 
@@ -99,13 +103,20 @@ function SettingsForm({ settings, types, date, backTo, onClose, onReview }: {
     })
   }
 
+  // While a save is on its way: "Saving…", and it can't be pressed twice (DESIGN.md).
+  const [saving, setSaving] = useState(false)
+
   async function save() {
+    if (saving) return
+    setSaving(true)
     try {
       await api.saveSettings(asSaved)
       setProblem(null)
       setSavedAs(JSON.stringify(asSaved))
     } catch (error) {
-      setProblem(error instanceof ApiError ? error.message : String(error))
+      setProblem(friendlyError(error))
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -120,6 +131,22 @@ function SettingsForm({ settings, types, date, backTo, onClose, onReview }: {
           <input className="text-input figures length-input" type="number" min={5} max={600} value={usualMinutes}
             onChange={(event) => setUsualMinutes(Number(event.target.value) || 0)} />
         </label>
+      </section>
+
+      <section className="settings-row" aria-label="Rest between items">
+        <div className="switch-row">
+          <span className="block-text">
+            <span>Rest between items</span>
+            <span className="secondary block-detail">Between every two items of a session. It counts towards the time.</span>
+          </span>
+          <span className="stepper">
+            <button type="button" className="chip" aria-label="Half a minute less rest" disabled={restSeconds <= 0}
+              onClick={() => setRestSeconds(Math.max(0, restSeconds - 30))}><Minus size={18} aria-hidden="true" /></button>
+            <span className="figures stepper-value rest-value">{restSeconds === 0 ? 'Off' : minutesAndSeconds(restSeconds)}</span>
+            <button type="button" className="chip" aria-label="Half a minute more rest" disabled={restSeconds >= 600}
+              onClick={() => setRestSeconds(Math.min(600, restSeconds + 30))}><Plus size={18} aria-hidden="true" /></button>
+          </span>
+        </div>
       </section>
 
       <section className="settings-row" aria-label="A date to be ready for">
@@ -196,7 +223,9 @@ function SettingsForm({ settings, types, date, backTo, onClose, onReview }: {
       <p className="secondary">Version {__APP_VERSION__}</p>
       {problem && <p role="alert">{problem}</p>}
       {saved && <p role="status">Saved.</p>}
-      <button type="button" className="primary-button" disabled={!ready} onClick={save}>Save</button>
+      <button type="button" className="primary-button" disabled={saving || !ready} onClick={save}>
+        {saving ? 'Saving…' : 'Save'}
+      </button>
       <button type="button" className="link-button" onClick={onReview}>Tune names to review</button>
     </main>
   )

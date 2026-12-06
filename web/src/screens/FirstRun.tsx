@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { api, ApiError, type Tune, type TuneType, type TuneTypeInfo } from '../api'
+import { friendlyError, api, type Tune, type TuneType, type TuneTypeInfo } from '../api'
 import { minutesAndSeconds, typeChip, typeHeading } from '../format'
 import { useLoad } from '../useLoad'
 import { NameField } from './NameField'
 import { STARTER_PLANS, typesNeeded, type StarterPlan } from './starterPlans'
+import { Failed } from '../Waiting'
 
 const LENGTHS = [20, 30, 45, 60]
 
@@ -22,7 +23,7 @@ export function FirstRun({ onDone }: { onDone: (next: 'tonight' | 'plans') => vo
     return <main className="screen" aria-busy="true" />
   }
   if (types.state === 'failed') {
-    return <main className="screen"><p role="alert">{types.message}</p></main>
+    return <main className="screen"><Failed message={types.message} retry={types.retry} /></main>
   }
   if (step === 1) {
     return <AddTunes types={types.value} tunes={tunes} onAdded={(tune) => setTunes([...tunes, tune])}
@@ -61,7 +62,7 @@ function AddTunes({ types, tunes, onAdded, onNext }: {
       setName('')
       setProblem(null)
     } catch (error) {
-      setProblem(error instanceof ApiError ? error.message : String(error))
+      setProblem(friendlyError(error))
     }
   }
 
@@ -168,7 +169,7 @@ function UsualLength({ plan, tunes, types, onDone }: {
       if (plan) await api.addPlan({ name: plan.name, blocks: plan.blocks })
       onDone()
     } catch (error) {
-      setProblem(error instanceof ApiError ? error.message : String(error))
+      setProblem(friendlyError(error))
     }
   }
 

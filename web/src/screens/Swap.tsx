@@ -2,21 +2,24 @@ import { useState } from 'react'
 import { api, type Item, type ItemTune } from '../api'
 import { sinceLastPlayed } from '../format'
 import { useLoad } from '../useLoad'
+import { Failed } from '../Waiting'
 
 /**
  * Swap a tune (DESIGN.md): the piper's other tunes of the same type, fewest plays first, with the
  * same figures as Repertoire. A tune already in tonight's session says so, and picking it trades
  * the two. Paused tunes are grey and can't be picked. Only tonight changes, never the plan.
  */
-export function Swap({ date, item, items, onPick, onCancel }: {
+export function Swap({ date, item, items, tune: chosen, onPick, onCancel }: {
   date: string
   item: Item
   items: Item[]
+  /** The tune to swap, when the piper has already said which (from Tonight's overview). */
+  tune?: number
   onPick: (tune: number, picked: ItemTune) => void
   onCancel: () => void
 }) {
   // With one tune there's nothing to choose; with several, which one to swap first.
-  const [which, setWhich] = useState<number | null>(item.tunes.length === 1 ? 0 : null)
+  const [which, setWhich] = useState<number | null>(chosen ?? (item.tunes.length === 1 ? 0 : null))
   const loaded = useLoad(() => Promise.all([api.progress(date), api.tunes()]), date)
 
   if (which === null) {
@@ -42,7 +45,7 @@ export function Swap({ date, item, items, onPick, onCancel }: {
   if (loaded.state !== 'ready') {
     return (
       <main className="screen" aria-busy={loaded.state === 'loading'}>
-        {loaded.state === 'failed' && <p role="alert">{loaded.message}</p>}
+        {loaded.state === 'failed' && <Failed message={loaded.message} retry={loaded.retry} />}
       </main>
     )
   }

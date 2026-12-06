@@ -18,28 +18,35 @@ export function secondsPlayed(items: Item[], played: boolean[][]): number {
  * accent, current in gold); the current item's tunes are large. "Played" logs the whole item,
  * "Part played" lets the piper tick the tunes they played, "Skip" moves on without logging.
  */
-export function Playing({ items, log, current, onMove, onWhole, onDone, onSwap }: {
+export function Playing({ items, log, current, restSeconds = 0, onMove, onWhole, onDone, onSwap }: {
   items: Item[]
   log: SessionLog
   current: number
+  /** The rest between every two items: a countdown before the next one, with "Skip rest". */
+  restSeconds?: number
   onMove: (index: number) => void
   onWhole: () => void
   onDone: () => void
   onSwap: () => void
 }) {
   const [partly, setPartly] = useState(false)
+  // Between items: the rest before the current one is counting down.
+  const [resting, setResting] = useState(false)
   const item = items[current]
   if (item === undefined) {
     return null
   }
+  // What's left: the items not played yet, the rests between them, and the rest under way.
   const toGo = items.slice(current).reduce((total, it, offset) => total + (isTimed(it)
     ? (log.played[current + offset]?.[0] ? 0 : it.lengthSeconds)
     : it.tunes.reduce((sum, tune, t) => sum + (log.played[current + offset]?.[t] ? 0 : tune.lengthSeconds), 0)), 0)
+    + restSeconds * (items.length - 1 - current + (resting ? 1 : 0))
 
   function next() {
     setPartly(false)
     if (current + 1 < items.length) {
       onMove(current + 1)
+      setResting(restSeconds > 0)
     } else {
       onDone()
     }
@@ -70,7 +77,9 @@ export function Playing({ items, log, current, onMove, onWhole, onDone, onSwap }
         </span>
       </div>
 
-      {isTimed(item) ? (
+      {resting ? (
+        <RestNowPlaying key={current} seconds={restSeconds} next={item.name} onDone={() => setResting(false)} />
+      ) : isTimed(item) ? (
         <TimedNowPlaying key={current} item={item} onDone={() => {
           log.mark(current, 0, true)
           next()
@@ -102,7 +111,9 @@ export function Playing({ items, log, current, onMove, onWhole, onDone, onSwap }
         )}
       </section>
 
-      {log.error && <p role="alert">Couldn't save that: {log.error}</p>}
+      {log.error && (
+        <p className={log.retrying ? 'secondary' : undefined} role={log.retrying ? 'status' : 'alert'}>{log.error}</p>
+      )}
 
       <div className="playing-actions">
         {partly ? (
@@ -120,11 +131,11 @@ export function Playing({ items, log, current, onMove, onWhole, onDone, onSwap }
       </>
       )}
 
-      {current + 1 < items.length && (
+      {(resting || current + 1 < items.length) && (
         <section aria-label="Up next" className="up-next">
           <h2 className="secondary up-next-heading">Up next</h2>
           <ul className="hairline-list">
-            {items.slice(current + 1, current + 4).map((it, i) => (
+            {items.slice(resting ? current : current + 1, (resting ? current : current + 1) + 3).map((it, i) => (
               <li key={i} className="tune-row">
                 <span>{it.name}</span>
                 <span className="secondary figures tune-figures">{minutesAndSeconds(it.lengthSeconds)}</span>
@@ -134,6 +145,39 @@ export function Playing({ items, log, current, onMove, onWhole, onDone, onSwap }
         </section>
       )}
     </main>
+  )
+}
+
+/**
+ * A rest between items (Settings; PLAN.md section 9): it counts down at once and, at nought, moves
+ * on to the next item. "Skip rest" moves on straight away. It isn't logged, and a skipped rest
+ * shows nowhere afterwards.
+ */
+function RestNowPlaying({ seconds, next, onDone }: { seconds: number; next: string; onDone: () => void }) {
+  const [left, setLeft] = useState(seconds)
+  useEffect(() => {
+    const timer = setInterval(() => setLeft((s) => Math.max(0, s - 1)), 1000)
+    return () => clearInterval(timer)
+  }, [])
+  useEffect(() => {
+    if (left === 0) onDone()
+    // Only when the countdown reaches nought.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [left])
+  return (
+    <>
+      <section className="now-playing" aria-label="Rest">
+        <div className="item-heading">
+          <span className="block-label">Rest</span>
+        </div>
+        <p className="tune-name big-tune-name figures countdown" role="timer" aria-live="off"
+          aria-label={`${minutesAndSeconds(left)} of rest left`}>{minutesAndSeconds(left)}</p>
+        <p className="secondary">Then {next}.</p>
+      </section>
+      <div className="playing-actions">
+        <button type="button" className="primary-button" onClick={onDone}>Skip rest</button>
+      </div>
+    </>
   )
 }
 

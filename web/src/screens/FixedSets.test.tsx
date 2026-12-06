@@ -72,6 +72,21 @@ test('editing a set: reorder, add a tune from the repertoire, save', async () =>
     body: { name: 'Practice Medley', tuneIds: [1, 3, 2], inRotation: true } }]))
 })
 
+test("a set's tunes move by the grip too: its arrow keys, read out", async () => {
+  render(<Repertoire date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Fixed sets' }))
+  await userEvent.click(screen.getByRole('button', { name: /Practice Medley/ }))
+
+  screen.getByRole('button', { name: 'Move Reel A' }).focus()
+  await userEvent.keyboard('{ArrowUp}')
+
+  expect(screen.getByText('Reel A: moved to 1 of 2')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Move Reel A' })).toHaveFocus()
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(saved).toEqual([{ method: 'PUT', path: '/api/fixed-sets/9',
+    body: { name: 'Practice Medley', tuneIds: [1, 3], inRotation: true } }]))
+})
+
 test('a new set needs a name and a tune before it can be saved', async () => {
   render(<Repertoire date="2026-12-05" />)
   await userEvent.click(await screen.findByRole('button', { name: 'Fixed sets' }))

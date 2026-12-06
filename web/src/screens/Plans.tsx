@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { ArrowDown, ArrowUp, GripVertical, Minus, Plus } from 'lucide-react'
-import {
-  api, ApiError, type FixedSet, type Format, type PlanBlock, type SessionPlan, type TuneType, type TuneTypeInfo,
-} from '../api'
+import { friendlyError, api, type FixedSet, type Format, type PlanBlock, type SessionPlan, type TuneType, type TuneTypeInfo,  } from '../api'
 import { capitalised, minutesAndSeconds, pluralOf, typeChip } from '../format'
 import { Sheet } from '../Sheet'
 import { useLoad } from '../useLoad'
+import { moved, useReorder } from '../useReorder'
+import { Failed, PlaceholderRows } from '../Waiting'
 
 /** What the editor needs to describe blocks and their rough lengths. */
 interface Catalogue {
@@ -35,13 +35,14 @@ export function Plans({ date, buildOwn = false }: {
   const [order, setOrder] = useState<number[] | null>(null)
 
   if (loaded.state === 'loading') {
-    return <main className="screen" aria-busy="true" />
+    // A list loading: placeholder rows, no loader (DESIGN.md).
+    return <main className="screen" aria-busy="true"><h1 className="title">Plans</h1><PlaceholderRows /></main>
   }
   if (loaded.state === 'failed') {
     return (
       <main className="screen">
         <h1 className="title">Plans</h1>
-        <p role="alert">{loaded.message}</p>
+        <Failed message={loaded.message} retry={loaded.retry} />
       </main>
     )
   }
@@ -80,11 +81,10 @@ export function Plans({ date, buildOwn = false }: {
         </p>
       )}
       {order !== null && (
-        <RotationOrder plans={plans} order={order} onChange={setOrder} onCancel={() => setOrder(null)}
-          onSaved={() => {
-            setOrder(null)
-            setVersion(version + 1)
-          }} />
+        <RotationOrder plans={plans} order={order} onChange={setOrder} onDone={() => {
+          setOrder(null)
+          setVersion(version + 1)
+        }} />
       )}
       {plans.length === 0 && chosen !== 'new' && (
         <p className="secondary">A plan is the shape of a session: a few 3/4 marches, then MSRs, then a piobaireachd.</p>
@@ -112,29 +112,49 @@ function PlanEditor({ plan, catalogue, suggestedName, onSaved, startAdding = fal
   const changed = plan === null || name !== plan.name || JSON.stringify(blocks) !== JSON.stringify(plan.blocks)
   const total = blocks.reduce((sum, block) => sum + roughLength(block, catalogue) * block.count, 0)
 
+  // For several tunes of one type, "how many" is how many tunes: one block, however many
+  // (Connor, 5 Dec 2026). A piobaireachd is an item of its own, so there it's how many of them,
+  // each of one tune. For anything else it's how many of the block.
   function setCount(index: number, count: number) {
     setBlocks(count === 0 ? blocks.filter((_, i) => i !== index)
-      : blocks.map((block, i) => (i === index ? { ...block, count } : block)))
+      : blocks.map((block, i) => (i !== index ? block
+        : oneItem(block) ? { ...block, size: count, count: 1 }
+          : block.kind === 'TYPE' ? { ...block, size: 1, count } : { ...block, count })))
     setMoving(null)
   }
 
   function move(index: number, by: number) {
     const to = index + by
     if (to < 0 || to >= blocks.length) return
-    const next = [...blocks]
-    const [block] = next.splice(index, 1)
-    if (block) next.splice(to, 0, block)
-    setBlocks(next)
+    setBlocks(moved(blocks, index, to))
     setMoving(to)
   }
+  const reorder = useReorder({
+    count: blocks.length,
+    onMove: (from, to) => {
+      setBlocks(moved(blocks, from, to))
+      setMoving(moving === from ? to : null)
+    },
+    describe: (index) => {
+      const block = blocks[index]
+      return block ? describe(block, catalogue) : 'A block'
+    },
+  })
+
+  // While a save is on its way: "Saving…", and it can't be pressed twice (DESIGN.md).
+  const [saving, setSaving] = useState(false)
 
   async function save() {
+    if (saving) return
+    setSaving(true)
     try {
       const body = { name: name.trim(), blocks }
       const result = plan ? await api.changePlan(plan.id, body) : await api.addPlan(body)
       onSaved(result.id)
     } catch (error) {
-      setProblem(error instanceof ApiError ? error.message : String(error))
+      setProblem(friendlyError(error))
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -144,7 +164,7 @@ function PlanEditor({ plan, catalogue, suggestedName, onSaved, startAdding = fal
       await api.deletePlan(plan.id)
       onSaved()
     } catch (error) {
-      setProblem(error instanceof ApiError ? error.message : String(error))
+      setProblem(friendlyError(error))
     }
   }
 
@@ -159,9 +179,9 @@ function PlanEditor({ plan, catalogue, suggestedName, onSaved, startAdding = fal
         {blocks.map((block, index) => {
           const what = describe(block, catalogue)
           return (
-            <li key={index} className="block-row">
+            <li key={index} className="block-row" {...reorder.row(index)}>
               <button type="button" className="grip" aria-pressed={moving === index}
-                aria-label={`Move ${what}`} onClick={() => setMoving(moving === index ? null : index)}>
+                aria-label={`Move ${what}`} {...reorder.grip(index, () => setMoving(moving === index ? null : index))}>
                 <GripVertical size={20} aria-hidden="true" />
               </button>
               <span className="block-text">
@@ -180,17 +200,18 @@ function PlanEditor({ plan, catalogue, suggestedName, onSaved, startAdding = fal
               ) : (
                 <span className="stepper" role="group" aria-label={`How many: ${what}`}>
                   <button type="button" className="chip"
-                    aria-label={block.count === 1 ? `Take out ${what}` : `One fewer ${what}`}
-                    onClick={() => setCount(index, block.count - 1)}><Minus size={18} aria-hidden="true" /></button>
-                  <span className="figures stepper-value">{block.count}</span>
-                  <button type="button" className="chip" aria-label={`One more ${what}`} disabled={block.count >= 20}
-                    onClick={() => setCount(index, block.count + 1)}><Plus size={18} aria-hidden="true" /></button>
+                    aria-label={howMany(block) === 1 ? `Take out ${what}` : `One fewer ${what}`}
+                    onClick={() => setCount(index, howMany(block) - 1)}><Minus size={18} aria-hidden="true" /></button>
+                  <span className="figures stepper-value">{howMany(block)}</span>
+                  <button type="button" className="chip" aria-label={`One more ${what}`} disabled={howMany(block) >= 20}
+                    onClick={() => setCount(index, howMany(block) + 1)}><Plus size={18} aria-hidden="true" /></button>
                 </span>
               )}
             </li>
           )
         })}
       </ol>
+      {reorder.announcer}
 
       <button type="button" className="chip add-block" onClick={() => setAdding(true)}>Add block</button>
       {adding && (
@@ -205,9 +226,9 @@ function PlanEditor({ plan, catalogue, suggestedName, onSaved, startAdding = fal
       </p>
       {problem && <p role="alert">{problem}</p>}
       {changed && (
-        <button type="button" className="primary-button" disabled={blocks.length === 0 || name.trim() === ''}
+        <button type="button" className="primary-button" disabled={saving || blocks.length === 0 || name.trim() === ''}
           onClick={save}>
-          Save
+          {saving ? 'Saving…' : 'Save'}
         </button>
       )}
       {plan && !confirming && (
@@ -226,55 +247,71 @@ function PlanEditor({ plan, catalogue, suggestedName, onSaved, startAdding = fal
   )
 }
 
-/** The order the plans rotate in (A, B, C, A...), moved up or down, then saved. */
-function RotationOrder({ plans, order, onChange, onCancel, onSaved }: {
+/**
+ * The order the plans rotate in (A, B, C, A...). Each move, by dragging the grip, its arrow keys
+ * or the arrows, is saved straight away; if the save fails, the plan goes back and says so. One
+ * move is saved at a time: while it is, the others wait, so the saved order is always the one on
+ * screen and a failure goes back to the order last saved.
+ */
+function RotationOrder({ plans, order, onChange, onDone }: {
   plans: SessionPlan[]
   order: number[]
   onChange: (order: number[]) => void
-  onCancel: () => void
-  onSaved: () => void
+  onDone: () => void
 }) {
   const [problem, setProblem] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
   const name = (id: number) => plans.find((plan) => plan.id === id)?.name ?? 'A plan'
-  function move(index: number, by: number) {
-    const next = [...order]
-    const [id] = next.splice(index, 1)
-    if (id !== undefined) next.splice(index + by, 0, id)
+  async function move(from: number, to: number) {
+    if (saving || to < 0 || to >= order.length || to === from) return
+    const before = order
+    const next = moved(order, from, to)
     onChange(next)
-  }
-  async function save() {
+    setProblem(null)
+    setSaving(true)
     try {
-      await api.reorderPlans(order)
-      onSaved()
-    } catch (error) {
-      setProblem(error instanceof ApiError ? error.message : String(error))
+      await api.reorderPlans(next)
+    } catch {
+      onChange(before)
+      setProblem(`Couldn't save the new order, so ${name(order[from] ?? -1)} is back where it was.`)
+    } finally {
+      setSaving(false)
     }
   }
+  const reorder = useReorder({
+    count: order.length,
+    onMove: (from, to) => void move(from, to),
+    describe: (index) => name(order[index] ?? -1),
+    disabled: saving,
+  })
   return (
     <section className="choice" aria-label="Rotation order">
       <p>The plans take turns in this order.</p>
       <ol className="hairline-list">
         {order.map((id, index) => (
-          <li key={id} className="block-row">
+          <li key={id} className="block-row" {...reorder.row(index)}>
+            <button type="button" className="grip" aria-label={`Move ${name(id)}`} {...reorder.grip(index)}>
+              <GripVertical size={20} aria-hidden="true" />
+            </button>
             <span className="block-text">{index + 1}. {name(id)}</span>
             <span className="stepper">
-              <button type="button" className="chip" aria-label={`Move ${name(id)} up`} disabled={index === 0}
-                onClick={() => move(index, -1)}><ArrowUp size={18} aria-hidden="true" /></button>
+              <button type="button" className="chip" aria-label={`Move ${name(id)} up`} disabled={saving || index === 0}
+                onClick={() => void move(index, index - 1)}><ArrowUp size={18} aria-hidden="true" /></button>
               <button type="button" className="chip" aria-label={`Move ${name(id)} down`}
-                disabled={index === order.length - 1} onClick={() => move(index, 1)}><ArrowDown size={18} aria-hidden="true" /></button>
+                disabled={saving || index === order.length - 1} onClick={() => void move(index, index + 1)}>
+                <ArrowDown size={18} aria-hidden="true" />
+              </button>
             </span>
           </li>
         ))}
       </ol>
+      {reorder.announcer}
       {problem && <p role="alert">{problem}</p>}
-      <div className="outlined-pair">
-        <button type="button" className="chip" onClick={save}>Save the order</button>
-        <button type="button" className="chip" onClick={onCancel}>Cancel</button>
-      </div>
+      {/* Done waits for a move being saved, so a failure is still here to be read. */}
+      <button type="button" className="chip" disabled={saving} onClick={onDone}>Done</button>
     </section>
   )
 }
-
 
 /** Choosing a block to add: a format, a number of tunes of a type, any fixed set, or one set. */
 /**
@@ -372,6 +409,19 @@ function AddBlock({ catalogue, onAdd, onCancel }: {
   )
 }
 
+/**
+ * How many the plan editor's stepper shows: for several tunes of one type, the tunes in the one
+ * block (however a plan saved before stored them); for anything else, how many of the block.
+ */
+export function howMany(block: PlanBlock): number {
+  return block.kind === 'TYPE' ? (block.size ?? 1) * block.count : block.count
+}
+
+/** Whether the block's tunes are one item: tunes of one type, but not piobaireachd (each its own). */
+export function oneItem(block: PlanBlock): boolean {
+  return block.kind === 'TYPE' && block.type !== 'PIOBAIREACHD'
+}
+
 /** "MSR", "3/4 marches", "Piobaireachd", "Any fixed set", "Practice Medley". */
 export function describe(block: PlanBlock, catalogue: Pick<Catalogue, 'types' | 'formats' | 'fixedSets'>): string {
   switch (block.kind) {
@@ -379,7 +429,7 @@ export function describe(block: PlanBlock, catalogue: Pick<Catalogue, 'types' | 
       return catalogue.formats.find((format) => format.id === block.format)?.name ?? 'A format'
     case 'TYPE': {
       const name = catalogue.types.find((type) => type.type === block.type)?.name ?? 'tunes'
-      return capitalised(block.size && block.size > 1 ? pluralOf(name) : name)
+      return capitalised(oneItem(block) && howMany(block) > 1 ? pluralOf(name) : name)
     }
     case 'ANY_FIXED_SET':
       return 'Any fixed set'
@@ -393,9 +443,10 @@ export function describe(block: PlanBlock, catalogue: Pick<Catalogue, 'types' | 
 /** "Set of 3, about 1:10 each", "About 3:45", "One of 2 sets, about 3:30". */
 function detail(block: PlanBlock, catalogue: Catalogue): string {
   const each = minutesAndSeconds(Math.round(roughLength(block, catalogue)))
-  if (block.kind === 'TYPE' && block.size && block.size > 1) {
-    const one = roughLength({ ...block, size: 1 }, catalogue)
-    return `Set of ${block.size}, about ${minutesAndSeconds(Math.round(one))} each`
+  if (oneItem(block) && howMany(block) > 1) {
+    // One block, its time the tunes' added together (Connor, 5 Dec 2026).
+    const all = roughLength({ ...block, size: howMany(block), count: 1 }, catalogue)
+    return `${howMany(block)} tunes, about ${minutesAndSeconds(Math.round(all))}`
   }
   if (block.kind === 'TIMED') {
     return `${block.minutes ?? 0} min, not logged`

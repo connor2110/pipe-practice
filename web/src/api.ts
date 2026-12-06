@@ -44,6 +44,8 @@ export interface Recommendation {
   /** The same for the plan as planned, for a piper who declines the length suggestion. */
   dateReportAsPlanned: DateReport | null
   streaks: Streaks
+  /** The rest between every two items (0 for none); `totalSeconds` includes them. Missing from a kept copy made before rests. */
+  restSeconds?: number
 }
 
 export interface DateReport {
@@ -206,6 +208,8 @@ export interface Settings {
   advanced?: boolean
   /** Under Advanced: tunes have keys, and an item prefers different keys. */
   tuneKeys?: boolean
+  /** The rest between every two items, 0 to 600 seconds in half minutes; 0 for none. Left out of a save, it stays. */
+  restSeconds?: number
 }
 
 export type PiobaireachdSize = 'SHORT' | 'MEDIUM' | 'LONG'
@@ -242,6 +246,24 @@ export class ApiError extends Error {
     super(message)
     this.status = status
   }
+}
+
+/** An error whose message is already a sentence for the piper, shown as it is. */
+export class SentenceError extends Error {}
+
+/** What to say when Birl can't be reached: no connection, or its server isn't answering. */
+export const CANT_REACH = "Couldn't reach Birl. Check your connection and try again."
+
+/**
+ * One sentence a person can act on, for any failure (DESIGN.md, "Loading and waiting": never a
+ * raw error such as "The app's server answered 502"). The API's own answers to a request it
+ * refuses (4xx) are written for people, so they're kept; anything else is "couldn't reach Birl".
+ */
+export function friendlyError(error: unknown): string {
+  if (error instanceof SentenceError || (error instanceof ApiError && error.status >= 400 && error.status < 500)) {
+    return error.message
+  }
+  return CANT_REACH
 }
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {

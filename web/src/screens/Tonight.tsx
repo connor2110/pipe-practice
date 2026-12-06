@@ -1,5 +1,6 @@
+import { ArrowLeftRight } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
-import { api, type Item, type LoggedSession, type Progress, type Recommendation, type Tune } from '../api'
+import { api, type Item, type ItemTune, type LoggedSession, type Progress, type Recommendation, type Tune } from '../api'
 import { AddItem } from './AddItem'
 import { longDate, minutesAndSeconds, nightsInARow } from '../format'
 import { useLoad } from '../useLoad'
@@ -16,6 +17,7 @@ import { clearInProgress, leftovers, readInProgress, saveInProgress, sendLeftove
 import { InstalledBlocks } from './Installed'
 import { NotSaved, OfflineNote } from './Offline'
 import { useSessionLog, type Resume, type SessionLog } from './useSessionLog'
+import { Failed, Loader } from '../Waiting'
 
 const LENGTHS = [20, 30, 45, 60]
 
@@ -57,13 +59,14 @@ export function Tonight({ date, onFocus }: { date: string; onFocus: (focused: bo
   // swap a session the piper had just started for "Done for tonight" when the sessions arrived.
   // The extras never fail (each falls back to nothing), so this waits only for them to answer.
   if (tonight.state === 'loading' || extras.state === 'loading') {
-    return <main className="screen" aria-busy="true" />
+    // Working out tonight: the loader, where the session will appear (DESIGN.md).
+    return <main className="screen" aria-busy="true"><h1 className="title">Tonight</h1><Loader /></main>
   }
   if (tonight.state === 'failed') {
     return (
       <main className="screen">
         <h1 className="title">Tonight</h1>
-        <p role="alert">{tonight.message}</p>
+        <Failed message={tonight.message} retry={tonight.retry} />
       </main>
     )
   }
@@ -142,18 +145,31 @@ function Answers({ date, recommendation, onMinutes, onFocus, context, resume }: 
   // Items added before the session starts: kept here, beside the answers, so that answering a
   // suggestion afterwards keeps them. (Once it starts, the session log keeps tonight's items.)
   const [added, setAdded] = useState<Item[]>([])
+  // Tunes swapped before the session starts, in order, for the same reason: each by the item it
+  // was made in (where that item came from, not its place tonight), so an answer that drops,
+  // adds or reorders items leaves it with its own item, or leaves it out if that item has gone.
+  const [swaps, setSwaps] = useState<Swapped[]>([])
   const suggestion = recommendation.suggestion
   const shorter = suggestion !== null && suggestion.totalSeconds < recommendation.totalSeconds
   const lengthAnswered = lengthTaken !== null
   const dateAnswered = dateTaken !== null
   const suggested = shorter ? itemsNotIn(recommendation.items, suggestion.items) : new Set<number>()
-  const lengthItems = chosen !== null ? recommendation.items.filter((_, i) => !chosen.has(i)) : suggestion?.items ?? []
-  const planned = lengthTaken && suggestion ? lengthItems : recommendation.items
-  const base = [...planned, ...added]
+  // Each item with where it came from: the plan's (by its place in the plan), one added, or a
+  // date's extra. The suggestion's items are matched to the plan's as the drops are, by name,
+  // first to last; one only the suggestion has is its own.
+  const planKeyed = recommendation.items.map((item, i) => ({ item, key: `plan:${i}` }))
+  const lengthKeyed = chosen !== null ? planKeyed.filter((_, i) => !chosen.has(i))
+    : matchedToPlan(recommendation.items, suggestion?.items ?? [])
+  const plannedKeyed = lengthTaken && suggestion ? lengthKeyed : planKeyed
+  const baseKeyed = [...plannedKeyed, ...added.map((item, i) => ({ item, key: `added:${i}` }))]
+  const base = baseKeyed.map((keyed) => keyed.item)
   // The date's report for the night the piper chose: the plan as planned once the length
   // suggestion is declined, so the tunes only the declined items held are offered.
   const report = lengthTaken === false ? recommendation.dateReportAsPlanned : recommendation.dateReport
-  const items = dateTaken ? [...base, ...extrasNotIn(base, report?.offeredAdditions ?? [])] : base
+  const extras = dateTaken ? extrasNotIn(base, report?.offeredAdditions ?? []) : []
+  const keyed = [...baseKeyed, ...extras.map((item, i) => ({ item, key: `extra:${i}:${item.name}` }))]
+  const items = withSwaps(keyed, swaps)
+  const keys = keyed.map((k) => k.key)
   const dropped = !shorter || lengthAnswered ? new Set<number>() : chosen ?? suggested
   const lengthPending = suggestion !== null && !lengthAnswered
   const toggleDrop = (index: number) => {
@@ -190,20 +206,69 @@ function Answers({ date, recommendation, onMinutes, onFocus, context, resume }: 
   // come before anything is logged).
   return (
     <TonightSession key={items.map((item) => item.tunes.map((tune) => tune.id).join('.')).join('|')}
-      date={date} recommendation={recommendation} items={items} dropped={dropped} choices={choices}
+      date={date} recommendation={recommendation} items={items} keys={keys} dropped={dropped} choices={choices}
       primaryTaken={lengthPending} onMinutes={onMinutes} onFocus={onFocus} context={context} resume={resume}
       onAddBeforeStart={(item) => setAdded([...added, item])}
+      onSwapBeforeStart={(swapped) => setSwaps([...swaps, swapped])}
       onToggleDrop={lengthPending && shorter && chosen !== null ? toggleDrop : undefined} />
   )
 }
 
 type Mode = 'overview' | 'playing' | 'swap' | 'done'
 
-function TonightSession({ date, recommendation, items: planned, dropped, choices, primaryTaken, onMinutes, onFocus, context,
-  resume, onAddBeforeStart, onToggleDrop }: {
+/**
+ * A swap made before the session starts: the item it was made in (where that item came from:
+ * "plan:2", "added:0", "extra:1:..."), the tune swapped out (its place and id), and the one in its
+ * place.
+ */
+interface Swapped {
+  key: string
+  tune: number
+  out: number
+  picked: ItemTune
+}
+
+interface Keyed {
+  item: Item
+  key: string
+}
+
+/**
+ * The suggestion's items, each matched to the plan's item of the same name, first to last (as
+ * the drops are worked out), so it keeps the plan item's key; one with no match is its own.
+ */
+function matchedToPlan(plan: Item[], others: Item[]): Keyed[] {
+  const used = new Set<number>()
+  return others.map((item, j) => {
+    const i = plan.findIndex((p, index) => !used.has(index) && p.name === item.name)
+    if (i < 0) return { item, key: `suggestion:${j}` }
+    used.add(i)
+    return { item, key: `plan:${i}` }
+  })
+}
+
+/**
+ * Tonight's items with the swaps made before the start applied, in order. Each goes to the item
+ * it was made in, wherever that item now is, and to the tune it swapped out there; one whose item
+ * has gone (dropped), or no longer has that tune, is left out.
+ */
+function withSwaps(keyed: Keyed[], swaps: Swapped[]): Item[] {
+  const keys = keyed.map((k) => k.key)
+  return swaps.reduce((current, swap) => {
+    const i = keys.indexOf(swap.key)
+    const tunes = current[i]?.tunes ?? []
+    const t = tunes[swap.tune]?.id === swap.out ? swap.tune : tunes.findIndex((tune) => tune.id === swap.out)
+    return i < 0 || t < 0 ? current : swapTune(current, blankPlayed(current), i, t, swap.picked).items
+  }, keyed.map((k) => k.item))
+}
+
+function TonightSession({ date, recommendation, items: planned, keys, dropped, choices, primaryTaken, onMinutes, onFocus, context,
+  resume, onAddBeforeStart, onSwapBeforeStart, onToggleDrop }: {
   date: string
   recommendation: Recommendation
   items: Item[]
+  /** Where each of the items came from, for a swap made before the start (see Swapped). */
+  keys: string[]
   dropped: Set<number>
   choices: ReactNode
   primaryTaken: boolean
@@ -213,6 +278,8 @@ function TonightSession({ date, recommendation, items: planned, dropped, choices
   resume?: Resume
   /** An item added before the session starts, for the answers to keep. */
   onAddBeforeStart: (item: Item) => void
+  /** A tune swapped before the session starts, for the answers to keep. */
+  onSwapBeforeStart: (swapped: Swapped) => void
   /** While the piper chooses what to drop: toggles an item. */
   onToggleDrop?: (index: number) => void
 }) {
@@ -259,6 +326,8 @@ function TonightSession({ date, recommendation, items: planned, dropped, choices
   const [current, setCurrent] = useState(0)
   const [choosingLength, setChoosingLength] = useState(false)
   const [adding, setAdding] = useState(false)
+  // A tune the piper is swapping from the overview, before or during the session.
+  const [swapping, setSwapping] = useState<{ item: number; tune: number } | null>(null)
 
   function show(next: Mode) {
     setMode(next)
@@ -266,7 +335,7 @@ function TonightSession({ date, recommendation, items: planned, dropped, choices
   }
 
   if (mode === 'playing') {
-    return <Playing items={items} log={log} current={current} onMove={setCurrent}
+    return <Playing items={items} log={log} current={current} restSeconds={recommendation.restSeconds ?? 0} onMove={setCurrent}
       onWhole={() => show('overview')} onDone={() => show('done')} onSwap={() => setMode('swap')} />
   }
   const playingItem = items[current]
@@ -276,6 +345,22 @@ function TonightSession({ date, recommendation, items: planned, dropped, choices
         const swapped = swapTune(items, log.played, current, tune, picked)
         log.change(swapped.items, swapped.played)
         setMode('playing')
+      }} />
+  }
+  const swappingItem = swapping === null ? undefined : items[swapping.item]
+  if (swapping !== null && swappingItem !== undefined) {
+    return <Swap date={date} item={swappingItem} items={items} tune={swapping.tune} onCancel={() => setSwapping(null)}
+      onPick={(tune, picked) => {
+        const out = swappingItem.tunes[tune]
+        if (log.started || out === undefined) {
+          const swapped = swapTune(items, log.played, swapping.item, tune, picked)
+          log.change(swapped.items, swapped.played)
+        } else {
+          // Kept with the answers, as an added item is, so answering a suggestion keeps it.
+          // Before the start, tonight's items are still the answers' ones, in the same order.
+          onSwapBeforeStart({ key: keys[swapping.item] ?? '', tune, out: out.id, picked })
+        }
+        setSwapping(null)
       }} />
   }
   if (mode === 'done') {
@@ -291,7 +376,9 @@ function TonightSession({ date, recommendation, items: planned, dropped, choices
   // After two or more days without playing, the streak line says when the piper last played.
   const daysSince = context.lastPlayed === null ? 0 : Math.round((Date.parse(date) - Date.parse(context.lastPlayed)) / 86_400_000)
   const gap = recommendation.streaks.current === 0 && daysSince >= 2 ? daysSince : null
-  const total = items.reduce((sum, item) => sum + item.lengthSeconds, 0)
+  // A rest between every two items (Settings), counted in the total, never logged.
+  const rest = recommendation.restSeconds ?? 0
+  const total = items.reduce((sum, item) => sum + item.lengthSeconds, 0) + rest * Math.max(0, items.length - 1)
   function startPlaying() {
     log.start()
     setCurrent(Math.max(0, upNext))
@@ -360,8 +447,10 @@ function TonightSession({ date, recommendation, items: planned, dropped, choices
         {/* Only the plan's items can be dropped: an added item or a date's extra the piper chose. */}
         {items.map((item, index) => (
           <ItemBlock key={index} item={item} index={index} log={log} upNext={index === upNext && !dropped.has(index)}
+            restBefore={index > 0 ? rest : 0}
             dropped={dropped.has(index)} repeats={repeatNotes(items, index, context.progress)}
-            onToggleDrop={onToggleDrop && index < recommendation.items.length ? () => onToggleDrop(index) : undefined} />
+            onToggleDrop={onToggleDrop && index < recommendation.items.length ? () => onToggleDrop(index) : undefined}
+            onSwap={dropped.has(index) ? undefined : (tune) => setSwapping({ item: index, tune })} />
         ))}
       </ol>
 
@@ -370,7 +459,9 @@ function TonightSession({ date, recommendation, items: planned, dropped, choices
         <p className="secondary figures total">
           {minutesAndSeconds(total)} of {minutesAndSeconds(recommendation.lengthSeconds)} planned
         </p>
-        {log.error && <p role="alert">Couldn't save that: {log.error}</p>}
+        {log.error && (
+        <p className={log.retrying ? 'secondary' : undefined} role={log.retrying ? 'status' : 'alert'}>{log.error}</p>
+      )}
         {items.length > 0 && upNext >= 0 && (
           <button type="button" className={primaryTaken ? 'chip wide-chip' : 'primary-button'} onClick={startPlaying}>
             Start playing
@@ -398,17 +489,25 @@ function repeatNotes(items: Item[], index: number, progress: Progress | null): (
   })
 }
 
-function ItemBlock({ item, index, log, upNext, dropped, repeats, onToggleDrop }: {
+function ItemBlock({ item, index, log, upNext, dropped, repeats, onToggleDrop, restBefore, onSwap }: {
   item: Item
   index: number
+  /** The rest before this item, as a thin line above it; 0 for none. */
+  restBefore: number
   log: SessionLog
   upNext: boolean
   dropped: boolean
   repeats: (string | null)[]
   onToggleDrop?: () => void
+  /**
+   * Swaps one of the item's tunes for tonight (DESIGN.md): not in a fixed set, nor once played,
+   * nor in an item suggested for dropping.
+   */
+  onSwap?: (tune: number) => void
 }) {
   return (
     <li className={`item-block${dropped ? ' dropped' : ''}`}>
+      {restBefore > 0 && <p className="rest-line secondary figures">Rest {minutesAndSeconds(restBefore)}</p>}
       <div className="item-heading">
         <span className="block-label">{item.name}</span>
         {upNext && <span className="tag tag-gold">Up next</span>}
@@ -444,6 +543,11 @@ function ItemBlock({ item, index, log, upNext, dropped, repeats, onToggleDrop }:
                 {repeats[t] && <span className="secondary block-detail">{repeats[t]}</span>}
               </span>
               <span className="tune-figures">
+                {onSwap && !played && item.kind !== 'FIXED_SET' && (
+                  <button type="button" className="swap-button" aria-label={`Swap ${tune.name}`} onClick={() => onSwap(t)}>
+                    <ArrowLeftRight size={20} aria-hidden="true" />
+                  </button>
+                )}
                 <Tick played={played} label={tune.name} onToggle={() => log.mark(index, t, !played)} />
               </span>
             </li>
