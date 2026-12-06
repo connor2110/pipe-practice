@@ -266,7 +266,7 @@ function TonightSession({ date, recommendation, items: planned, dropped, choices
   }
 
   if (mode === 'playing') {
-    return <Playing items={items} log={log} current={current} onMove={setCurrent}
+    return <Playing items={items} log={log} current={current} restSeconds={recommendation.restSeconds ?? 0} onMove={setCurrent}
       onWhole={() => show('overview')} onDone={() => show('done')} onSwap={() => setMode('swap')} />
   }
   const playingItem = items[current]
@@ -291,7 +291,9 @@ function TonightSession({ date, recommendation, items: planned, dropped, choices
   // After two or more days without playing, the streak line says when the piper last played.
   const daysSince = context.lastPlayed === null ? 0 : Math.round((Date.parse(date) - Date.parse(context.lastPlayed)) / 86_400_000)
   const gap = recommendation.streaks.current === 0 && daysSince >= 2 ? daysSince : null
-  const total = items.reduce((sum, item) => sum + item.lengthSeconds, 0)
+  // A rest between every two items (Settings), counted in the total, never logged.
+  const rest = recommendation.restSeconds ?? 0
+  const total = items.reduce((sum, item) => sum + item.lengthSeconds, 0) + rest * Math.max(0, items.length - 1)
   function startPlaying() {
     log.start()
     setCurrent(Math.max(0, upNext))
@@ -360,6 +362,7 @@ function TonightSession({ date, recommendation, items: planned, dropped, choices
         {/* Only the plan's items can be dropped: an added item or a date's extra the piper chose. */}
         {items.map((item, index) => (
           <ItemBlock key={index} item={item} index={index} log={log} upNext={index === upNext && !dropped.has(index)}
+            restBefore={index > 0 ? rest : 0}
             dropped={dropped.has(index)} repeats={repeatNotes(items, index, context.progress)}
             onToggleDrop={onToggleDrop && index < recommendation.items.length ? () => onToggleDrop(index) : undefined} />
         ))}
@@ -398,9 +401,11 @@ function repeatNotes(items: Item[], index: number, progress: Progress | null): (
   })
 }
 
-function ItemBlock({ item, index, log, upNext, dropped, repeats, onToggleDrop }: {
+function ItemBlock({ item, index, log, upNext, dropped, repeats, onToggleDrop, restBefore }: {
   item: Item
   index: number
+  /** The rest before this item, as a thin line above it; 0 for none. */
+  restBefore: number
   log: SessionLog
   upNext: boolean
   dropped: boolean
@@ -409,6 +414,7 @@ function ItemBlock({ item, index, log, upNext, dropped, repeats, onToggleDrop }:
 }) {
   return (
     <li className={`item-block${dropped ? ' dropped' : ''}`}>
+      {restBefore > 0 && <p className="rest-line secondary figures">Rest {minutesAndSeconds(restBefore)}</p>}
       <div className="item-heading">
         <span className="block-label">{item.name}</span>
         {upNext && <span className="tag tag-gold">Up next</span>}
