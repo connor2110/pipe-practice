@@ -89,3 +89,55 @@ resource "aws_cloudwatch_metric_alarm" "site_slow" {
   alarm_actions       = [aws_sns_topic.alarms.arn]
   ok_actions          = [aws_sns_topic.alarms.arn]
 }
+
+# The server itself (deploy/metrics.sh, every minute), in London with its own topic: memory or disk
+# at 80% for 10 minutes, CPU at 90% for 15 (docs/PLAN.md: the signs it's time for a bigger server),
+# and silence for 10 minutes, which means the server is down or can't reach AWS.
+resource "aws_sns_topic" "server_alarms" {
+  name = "birl-server-alarms"
+}
+
+resource "aws_sns_topic_subscription" "server_alarms_email" {
+  topic_arn = aws_sns_topic.server_alarms.arn
+  protocol  = "email"
+  endpoint  = var.alarm_email
+}
+
+locals {
+  server_alarms = {
+    memory = { metric = "MemoryUsedPercent", threshold = 80, minutes = 10, what = "memory" }
+    disk   = { metric = "DiskUsedPercent", threshold = 80, minutes = 10, what = "disk" }
+    cpu    = { metric = "CpuUsedPercent", threshold = 90, minutes = 15, what = "CPU" }
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "server" {
+  for_each            = local.server_alarms
+  alarm_name          = "birl-server-${each.key}"
+  alarm_description   = "Birl's server has used over ${each.value.threshold}% of its ${each.value.what} for ${each.value.minutes} minutes"
+  namespace           = "Birl"
+  metric_name         = each.value.metric
+  statistic           = "Average"
+  period              = 60
+  evaluation_periods  = each.value.minutes
+  comparison_operator = "GreaterThanThreshold"
+  threshold           = each.value.threshold
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.server_alarms.arn]
+  ok_actions          = [aws_sns_topic.server_alarms.arn]
+}
+
+resource "aws_cloudwatch_metric_alarm" "server_silent" {
+  alarm_name          = "birl-server-silent"
+  alarm_description   = "Birl's server has sent no figures for 10 minutes: it may be down"
+  namespace           = "Birl"
+  metric_name         = "MemoryUsedPercent"
+  statistic           = "SampleCount"
+  period              = 60
+  evaluation_periods  = 10
+  comparison_operator = "LessThanThreshold"
+  threshold           = 1
+  treat_missing_data  = "breaching"
+  alarm_actions       = [aws_sns_topic.server_alarms.arn]
+  ok_actions          = [aws_sns_topic.server_alarms.arn]
+}

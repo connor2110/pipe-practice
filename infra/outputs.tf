@@ -8,7 +8,7 @@ output "backup_target" {
   value       = "s3://${aws_s3_bucket.backups.bucket}/nightly"
 }
 
-output "backup_user" {
-  description = "The IAM user whose access key the server uses for backups (made by hand: infra/README.md)."
-  value       = aws_iam_user.backup.name
+output "server_user" {
+  description = "The IAM user whose access key the server uses for backups and its figures (made by hand: infra/README.md)."
+  value       = aws_iam_user.server.name
 }
