@@ -50,9 +50,9 @@ public class PracticeData {
         this.sessions = sessions;
     }
 
-    @Transactional(readOnly = true)
+    @Transactional // A new account's settings are made on first use.
     public Snapshot asOf(LocalDate date) {
-        SettingsEntity settingsRow = settings.findAll().getFirst();
+        SettingsEntity settingsRow = settings.current();
         boolean advanced = settingsRow.isAdvanced();
         boolean tuneKeys = settingsRow.isTuneKeys();
         Repertoire repertoire = new Repertoire(

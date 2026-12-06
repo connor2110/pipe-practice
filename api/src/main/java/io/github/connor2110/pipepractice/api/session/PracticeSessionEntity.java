@@ -14,11 +14,17 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import org.hibernate.annotations.TenantId;
 
 /** One practice session in the log. */
 @Entity
 @Table(name = "practice_session")
 public class PracticeSessionEntity {
+
+    /** Whose it is (migration V16): given and checked by Hibernate, from the current account (AccountScope). */
+    @TenantId
+    @Column(name = "account_id", nullable = false, updatable = false)
+    private Long accountId;
 
     /** What a new item holds: an optional fixed set and its tunes. */
     public record NewItem(Long fixedSetId, List<PlayedTuneValue> tunes) {

@@ -3,21 +3,28 @@ package io.github.connor2110.pipepractice.api.settings;
 import io.github.connor2110.pipepractice.engine.model.Settings;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.Optional;
+import org.hibernate.annotations.TenantId;
 
-/** The one row of settings: the usual session length and the optional target date. */
+/** A piper's settings, one row per account: the usual session length, the optional target date, and the rest. */
 @Entity
 @Table(name = "settings")
 public class SettingsEntity {
 
-    static final short ONLY_ROW = 1;
+    /** Whose it is (migration V16): given and checked by Hibernate, from the current account (AccountScope). */
+    @TenantId
+    @Column(name = "account_id", nullable = false, updatable = false)
+    private Long accountId;
 
     @Id
-    private Short id;
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
 
     @Column(name = "usual_minutes", nullable = false)
     private int usualMinutes;
@@ -40,8 +47,10 @@ public class SettingsEntity {
     @Column(name = "rest_seconds", nullable = false)
     private int restSeconds;
 
-    /** For JPA. */
+    /** For JPA, and a new account's settings: 30 minutes, no date, Advanced off, 2-minute rests (the defaults V1 to V14 gave). */
     protected SettingsEntity() {
+        this.usualMinutes = 30;
+        this.restSeconds = 120;
     }
 
     /** The date and its name come together: both or neither. */

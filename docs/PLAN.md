@@ -549,6 +549,11 @@ Decided by Connor on 5 Dec 2026, going through the builder's questions:
   sign-in, practice already on a device moves into the account with nothing lost. Keep it
   in mind now: every record should be easy to give an owner, so adding accounts later is
   not a rewrite. DESIGN.md has the screens.
+  Done first (6 Dec 2026, V16): every piper's tunes, sets, formats, plans, log, settings and
+  usual lengths belong to an account, and the API sees only the current account's (Hibernate's
+  `@TenantId`, `AccountScope`); a lookup by id uses a query, so another piper's isn't found.
+  What was there is account 1's. Until sign-in, every request is account 1's. The tune-name
+  catalogue, its key votes and the names to review stay shared: they hold no one's data.
 - **Solo and band practice are separate** (Connor, 5 Dec 2026). A piper doesn't mix their
   own material and their band's in one session: their own in a block, then the band's.
   Version 1 covers solo material only, and there is no band space at all until it is built

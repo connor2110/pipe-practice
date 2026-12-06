@@ -16,11 +16,17 @@ import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
 import java.util.ArrayList;
 import java.util.List;
+import org.hibernate.annotations.TenantId;
 
 /** One of the piper's own formats: a name and the tune type of each slot, in order. */
 @Entity
 @Table(name = "format")
 public class FormatEntity {
+
+    /** Whose it is (migration V16): given and checked by Hibernate, from the current account (AccountScope). */
+    @TenantId
+    @Column(name = "account_id", nullable = false, updatable = false)
+    private Long accountId;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
