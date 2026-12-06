@@ -11,11 +11,13 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
  * The whole app against a real PostgreSQL in Docker (Testcontainers). Skipped where Docker isn't
- * available, such as the Surface; GitHub's CI runs them.
+ * available, such as the Surface; GitHub's CI runs them. Each context's pool is kept small, so
+ * the many kept contexts don't run the shared database out of connections.
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
-@SpringBootTest
+// A small pool each: the tests make a few connections at a time, and every kept context holds one.
+@SpringBootTest(properties = "spring.datasource.hikari.maximum-pool-size=4")
 @AutoConfigureMockMvc
 @Testcontainers(disabledWithoutDocker = true)
 @ImportTestcontainers(PostgresContainer.class)
