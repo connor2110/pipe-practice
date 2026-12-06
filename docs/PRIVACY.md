@@ -68,7 +68,7 @@ When you use it, Birl sends Anthropic:
   whether each is in rotation or a focus tune), fixed sets, session plans and settings, as each
   message needs them;
 - **when you ask about your practice**, such as what you haven't played lately: how many times
-  you've played each tune, and the date you last played it.
+  you've played each tune in the last four weeks, and the date you last played it.
 
 Birl doesn't send your name, your email address, your tunes' notes, or the rest of your practice
 log (which nights you practised, and what you played on each).

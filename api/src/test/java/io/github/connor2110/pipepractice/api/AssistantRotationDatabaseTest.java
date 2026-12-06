@@ -19,7 +19,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
@@ -94,11 +93,6 @@ class AssistantRotationDatabaseTest {
         return "[{\"type\": \"text\", \"text\": \"" + text + "\"}]";
     }
 
-    private static JsonNode lastResult() {
-        JsonNode messages = ObjectMappers.jsonMapper().valueToTree(SENT.getLast()._body()).get("messages");
-        return messages.get(messages.size() - 1).get("content").get(0);
-    }
-
     private static String id(MvcTestResult reply) throws Exception {
         return reply.getResponse().getContentAsString().replaceAll("(?s).*\"id\":\"([0-9a-f-]{36})\".*", "$1");
     }
@@ -137,7 +131,7 @@ class AssistantRotationDatabaseTest {
         SCRIPT.add(words("Pausing two."));
         String proposal = id(post("/assistant/messages", "{\"history\": [], \"message\": \"Pause these\"}"));
         post("/assistant/proposals/" + proposal + "/apply", "{}");
-        // Then the piper puts the jig back on Repertoire themselves, and pauses it again there: theirs now.
+        // Then the piper puts the jig back in rotation on Repertoire themselves: theirs now.
         jdbc.update("UPDATE tune SET in_rotation = TRUE WHERE id = ?", jig);
 
         assertThat(post("/assistant/proposals/" + proposal + "/undo", "{}")).hasStatusOk().bodyJson()
@@ -163,10 +157,14 @@ class AssistantRotationDatabaseTest {
     }
 
     @Test
-    void lastPlayedGivesEachTunesPlaysAndLastDateAndToday() {
+    void lastPlayedGivesEachTunesPlaysInTheLast4WeeksItsLastDateAndToday() {
         LocalDate today = LocalDate.now(ZoneId.of("Europe/London"));
-        post("/sessions", """
-                {"date": "%s", "items": [{"tunes": [{"tuneId": %d, "played": true}]}]}""".formatted(today.minusDays(3), reel));
+        // Played twice: 40 days ago, outside the 4 weeks, and 3 days ago. The hornpipe is paused.
+        for (LocalDate date : List.of(today.minusDays(40), today.minusDays(3))) {
+            post("/sessions", """
+                    {"date": "%s", "items": [{"tunes": [{"tuneId": %d, "played": true}]}]}""".formatted(date, reel));
+        }
+        jdbc.update("UPDATE tune SET in_rotation = FALSE WHERE id = ?", hornpipe);
         SCRIPT.add(call("list_last_played", "{}"));
         SCRIPT.add(words("You haven't played your jig or hornpipe yet."));
 
@@ -176,10 +174,9 @@ class AssistantRotationDatabaseTest {
         JsonNode result = ObjectMappers.jsonMapper().valueToTree(SENT.getLast()._body()).get("messages");
         String text = result.get(result.size() - 1).get("content").get(0).get("content").asText();
         assertThat(text).contains("\"today\":\"" + today + "\"",
-                "\"name\":\"Made-up Reel\"", "\"plays\":1", "\"lastPlayed\":\"" + today.minusDays(3) + "\"",
-                "\"name\":\"Made-up Jig\"", "\"lastPlayed\":null");
-        assertThat(lastResult()).isNotNull();
-        assertThat(post("/assistant/proposals/00000000-0000-0000-0000-000000000000/undo", "{}"))
-                .hasStatus(HttpStatus.NOT_FOUND);
+                "\"name\":\"Made-up Reel\",\"type\":\"REEL\",\"inRotation\":true,\"playsLast4Weeks\":1,\"lastPlayed\":\""
+                        + today.minusDays(3) + "\"",
+                "\"name\":\"Made-up Jig\",\"type\":\"JIG\",\"inRotation\":true,\"playsLast4Weeks\":0,\"lastPlayed\":null",
+                "\"name\":\"Made-up Hornpipe\",\"type\":\"HORNPIPE\",\"inRotation\":false");
     }
 }

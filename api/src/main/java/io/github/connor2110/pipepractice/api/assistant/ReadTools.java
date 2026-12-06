@@ -39,10 +39,11 @@ class ReadTools {
     }
 
     /**
-     * A tune with how often and when it was last played, from the practice log: only that, not the
-     * nights themselves (docs/PRIVACY.md, "The assistant").
+     * A tune with how often it was played in the last 4 weeks (Progress's own window) and when it
+     * was last played at all, from the practice log: only that, not the nights themselves
+     * (docs/PRIVACY.md, "The assistant").
      */
-    record LastPlayed(long id, String name, TuneType type, boolean inRotation, int plays, LocalDate lastPlayed) {
+    record LastPlayed(long id, String name, TuneType type, boolean inRotation, int playsLast4Weeks, LocalDate lastPlayed) {
     }
 
     @Bean
@@ -50,9 +51,9 @@ class ReadTools {
         return new AssistantTool() {
             @Override
             public Tool definition() {
-                return tool("list_last_played", "Each of the piper's tunes with how many times it has been played and "
-                        + "the date it was last played (null if never), and today's date: for questions such as what "
-                        + "hasn't been played lately.", Map.of());
+                return tool("list_last_played", "Each of the piper's tunes with how many times it was played in the "
+                        + "last 4 weeks (playsLast4Weeks, not an all-time count), the date it was last played at all "
+                        + "(null if never), and today's date: for questions such as what hasn't been played lately.", Map.of());
             }
 
             @Override
