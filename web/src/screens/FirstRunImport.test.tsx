@@ -71,6 +71,8 @@ test('a new piper adds their tunes from a file: the import opens with it, and th
   const panel = await screen.findByRole('dialog', { name: 'Assistant' })
   expect(await within(panel).findByText('I found 2 tunes in your list.')).toBeInTheDocument()
   expect(sent).toHaveLength(1)
+  // The panel used the status step 1 already had: one look, so no second one can fail and strand the piper.
+  expect(vi.mocked(fetch).mock.calls.filter(([path]) => path === '/api/assistant')).toHaveLength(1)
   expect(sent[0]?.message).toBe('Add the tunes in this file.')
   expect(sent[0]?.file?.name).toBe('my tunes.docx')
   expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled()

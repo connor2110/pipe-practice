@@ -121,18 +121,19 @@ export function Assistant({ shown, onChanged }: {
  * opened with the tune list the piper just picked, straight into its import preview. The round
  * button stays off at first run; this is the only way in there.
  */
-export function AssistantImport({ file, onChanged, onClose }: {
+export function AssistantImport({ file, allowance: given, onChanged, onClose }: {
   file: File
+  /** This month's messages, from the status first run already loaded (which showed the link). */
+  allowance: Allowance | null
   onChanged: () => void
   onClose: () => void
 }) {
   const { online } = useOnline()
-  const status = useLoad(() => api.assistant().catch(() => ({ enabled: false, allowance: null })), 'assistant')
+  // Its own copy, kept up to date by each reply. No second look at the status: one that failed
+  // would leave the piper with neither the panel nor the link.
   const [allowance, setAllowance] = useState<Allowance | null>(null)
-  // Off on the server (or its status unknown): nothing to open. First run shows no link then.
-  if (status.state !== 'ready' || !status.value.enabled) return null
   return (
-    <Panel allowance={allowance ?? status.value.allowance} online={online} onAllowance={setAllowance}
+    <Panel allowance={allowance ?? given} online={online} onAllowance={setAllowance}
       onChanged={onChanged} onClose={onClose} open startWith={file} />
   )
 }
