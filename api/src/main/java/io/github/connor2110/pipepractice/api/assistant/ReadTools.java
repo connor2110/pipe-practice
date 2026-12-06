@@ -7,6 +7,7 @@ import static io.github.connor2110.pipepractice.api.assistant.Schemas.tool;
 import com.anthropic.models.messages.Tool;
 import io.github.connor2110.pipepractice.api.name.TuneNames;
 import io.github.connor2110.pipepractice.api.tune.TuneService;
+import io.github.connor2110.pipepractice.engine.model.TuneKey;
 import io.github.connor2110.pipepractice.engine.model.TuneType;
 import java.util.Arrays;
 import java.util.List;
@@ -26,6 +27,14 @@ class ReadTools {
     private static final int MATCHES = 5;
     private static final int NAMES = 100;
 
+    /**
+     * A tune as Claude gets it: all it needs to place or plan, but not the piper's notes, which
+     * can say anything and which nothing the assistant does needs (docs/PRIVACY.md, "The assistant").
+     */
+    record ListedTune(long id, String name, TuneType type, int lengthSeconds, Integer parts, boolean inRotation,
+            boolean focus, TuneKey key) {
+    }
+
     @Bean
     AssistantTool listTunes(TuneService tunes) {
         return new AssistantTool() {
@@ -37,7 +46,8 @@ class ReadTools {
 
             @Override
             public Object run(Map<String, Object> input) {
-                return tunes.list();
+                return tunes.list().stream().map(tune -> new ListedTune(tune.id(), tune.name(), tune.type(),
+                        tune.lengthSeconds(), tune.parts(), tune.inRotation(), tune.focus(), tune.key())).toList();
             }
         };
     }

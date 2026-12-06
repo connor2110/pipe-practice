@@ -50,8 +50,36 @@ worked) to keep Birl running and secure. [How long: 14 days is suggested.]
 - **Apple and Google**: only to sign you in. Birl never sees your Apple or Google password.
   Their own privacy policies cover what they keep.
 - **GitHub** hosts Birl's code and builds the app, but holds none of your data.
+- **Anthropic**, only if you use the assistant (below): it runs the Claude AI model that reads
+  your messages and lists. Anthropic is in the United States.
 
-Birl doesn't sell or share your data with anyone else. Your data stays in the UK.
+Birl doesn't sell or share your data with anyone else. Apart from what you send to the assistant,
+your data stays in the UK.
+
+### The assistant
+
+The assistant is optional. If you never open it, nothing goes to Anthropic.
+
+When you use it, Birl sends Anthropic:
+- **what you type to the assistant**, and the conversation so far;
+- **any file you send it**, such as a tune list. Birl reads the file for this one message and
+  doesn't keep it;
+- **what the assistant looks up to answer you**: your tunes (names, types, lengths, keys, and
+  whether each is in rotation or a focus tune), fixed sets, session plans and settings, as each
+  message needs them.
+
+Birl doesn't send your name, your email address, your tunes' notes or your practice log.
+
+- **Anthropic's use:** Anthropic uses this only to answer you, on Birl's behalf. Under its terms
+  for businesses it doesn't train its models on it. [Connor: check Anthropic's current commercial
+  terms and how long it keeps API data, and say so here.]
+- **Transfer to the US:** this is a transfer outside the UK. [Connor: name the safeguard. The UK
+  extension to the EU-US Data Privacy Framework, if Anthropic is certified under it, or the
+  International Data Transfer Addendum in Anthropic's data processing terms.]
+- **What Birl keeps:** each change the assistant proposes and whether you said yes, so you can
+  undo it. That record is part of your account: it's in "Download my data" and goes when you
+  delete your account. Birl doesn't keep the conversation itself.
+- **Lawful basis:** contract. You ask for the assistant's help, and this is how it gives it.
 
 ### How long
 
@@ -101,5 +129,10 @@ takes effect.
 4. **How long the technical log is kept:** 14 days is suggested.
 5. **Account linking:** if an Apple and a Google sign-in for the same person become one account
    (DESIGN.md leaves this open), say so here.
-6. **Later releases:** subscriptions (Stripe), push reminders and "edit by asking" (the Claude
-   API) each add something to this notice before they ship.
+6. **Later releases:** subscriptions (Stripe) and push reminders each add something to this notice
+   before they ship. The assistant's section is drafted above (release 6). It must be settled
+   before any piper other than Connor uses the assistant (PLAN.md).
+7. **The assistant and Anthropic:** two facts to check and fill in. First, how long Anthropic keeps
+   API data and whether it trains on it, from its current commercial terms. Second, the safeguard
+   for the transfer to the US. Signing Anthropic's data processing addendum, if it's offered for
+   the account, is the usual way to have both in writing.
