@@ -3,6 +3,7 @@ import { api, type TuneProgress } from '../api'
 import { typeHeading } from '../format'
 import { useLoad } from '../useLoad'
 import { Settings } from './Settings'
+import { Failed, PlaceholderRows } from '../Waiting'
 
 /**
  * Progress: the streak as two large figures, then plays in the last 4 weeks, one bar per tune,
@@ -16,13 +17,14 @@ export function Progress({ date }: { date: string }) {
   }
 
   if (loaded.state === 'loading') {
-    return <main className="screen" aria-busy="true" />
+    // A list loading: placeholder rows, no loader (DESIGN.md).
+    return <main className="screen" aria-busy="true"><h1 className="title">Progress</h1><PlaceholderRows /></main>
   }
   if (loaded.state === 'failed') {
     return (
       <main className="screen">
         <h1 className="title">Progress</h1>
-        <p role="alert">{loaded.message}</p>
+        <Failed message={loaded.message} retry={loaded.retry} />
       </main>
     )
   }

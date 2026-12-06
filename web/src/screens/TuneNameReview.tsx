@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { api, ApiError, type TuneType, type TuneTypeInfo, type UnlistedName } from '../api'
+import { friendlyError, api, type TuneType, type TuneTypeInfo, type UnlistedName } from '../api'
 import { longDate } from '../format'
 import { useLoad } from '../useLoad'
+import { Failed, PlaceholderRows } from '../Waiting'
 
 /**
  * Tune names to review (PLAN.md, "Learn from the names pipers type"): the names pipers added that
@@ -23,7 +24,7 @@ export function TuneNameReview({ onClose }: { onClose: () => void }) {
       setDone(new Set([...done, rowKey(row)]))
       setProblem(null)
     } catch (error) {
-      setProblem(error instanceof ApiError ? error.message : String(error))
+      setProblem(friendlyError(error))
     }
   }
 
@@ -36,8 +37,8 @@ export function TuneNameReview({ onClose }: { onClose: () => void }) {
         everyone, putting its spelling or type right first, or dismiss it.
       </p>
       {problem && <p role="alert">{problem}</p>}
-      {loaded.state === 'loading' && <p className="secondary" aria-busy="true">Loading…</p>}
-      {loaded.state === 'failed' && <p role="alert">{loaded.message}</p>}
+      {loaded.state === 'loading' && <PlaceholderRows rows={3} />}
+      {loaded.state === 'failed' && <Failed message={loaded.message} retry={loaded.retry} />}
       {loaded.state === 'ready' && (() => {
         const [names, types] = loaded.value
         const left = names.filter((row) => !done.has(rowKey(row)))

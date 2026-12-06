@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ArrowDown, ArrowUp, GripVertical } from 'lucide-react'
-import { api, ApiError, type FixedSet, type TuneProgress, type TuneTypeInfo } from '../api'
+import { friendlyError, api, type FixedSet, type TuneProgress, type TuneTypeInfo } from '../api'
 import { minutesAndSeconds, sinceLastPlayed, typeHeading } from '../format'
 import { Sheet } from '../Sheet'
 import { moved, useReorder } from '../useReorder'
@@ -37,13 +37,19 @@ export function EditFixedSet({ set, tunes, types, lengths, date, onClose }: {
     describe: (index) => byId.get(tuneIds[index] ?? -1)?.name ?? 'A tune',
   })
 
+  // While a save is on its way: "Saving…", and it can't be pressed twice (DESIGN.md).
+  const [saving, setSaving] = useState(false)
+
   async function save() {
+    if (saving) return
+    setSaving(true)
     try {
       const body = { name: name.trim(), tuneIds, inRotation }
       await (set ? api.changeFixedSet(set.id, body) : api.addFixedSet(body))
       onClose(true)
     } catch (error) {
-      setProblem(error instanceof ApiError ? error.message : String(error))
+      setSaving(false)
+      setProblem(friendlyError(error))
     }
   }
 
@@ -54,7 +60,7 @@ export function EditFixedSet({ set, tunes, types, lengths, date, onClose }: {
       onClose(true)
     } catch (error) {
       setConfirming(false)
-      setProblem(error instanceof ApiError ? error.message : String(error))
+      setProblem(friendlyError(error))
     }
   }
 
@@ -66,7 +72,7 @@ export function EditFixedSet({ set, tunes, types, lengths, date, onClose }: {
       onClose(true)
     } catch (error) {
       setConfirming(false)
-      setProblem(error instanceof ApiError ? error.message : String(error))
+      setProblem(friendlyError(error))
     }
   }
 
@@ -124,8 +130,9 @@ export function EditFixedSet({ set, tunes, types, lengths, date, onClose }: {
       {!inRotation && <p className="secondary">Paused: the set won't be recommended. Its tunes still are, on their own.</p>}
 
       {problem && <p role="alert">{problem}</p>}
-      <button type="button" className="primary-button" disabled={name.trim() === '' || tuneIds.length === 0} onClick={save}>
-        Save
+      <button type="button" className="primary-button" disabled={saving || name.trim() === '' || tuneIds.length === 0}
+        onClick={save}>
+        {saving ? 'Saving…' : 'Save'}
       </button>
       {set && !confirming && (
         <button type="button" className="link-button delete-link" onClick={() => setConfirming(true)}>Delete this set</button>

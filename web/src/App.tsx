@@ -11,6 +11,7 @@ import { Tonight } from './screens/Tonight'
 import { readInProgress } from './screens/tonightInProgress'
 import { useLoad } from './useLoad'
 import { useWide } from './useWide'
+import { Loader } from './Waiting'
 
 const TABS = [
   { name: 'Tonight', Icon: Moon },
@@ -32,7 +33,8 @@ export function App({ date: given }: { date?: string }) {
   const [firstRun, setFirstRun] = useState<'tonight' | 'plans' | null>(null)
 
   if (setup.state === 'loading') {
-    return <main className="screen" aria-busy="true" />
+    // Opening the app: the loader, large, until the first screen is ready (DESIGN.md).
+    return <main className="screen opening"><Loader size={96} /></main>
   }
   const fresh = setup.state === 'ready' && setup.value[0].length === 0 && setup.value[1].tunes.length === 0
   if (fresh && firstRun === null) {

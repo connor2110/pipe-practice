@@ -109,7 +109,9 @@ export function Playing({ items, log, current, restSeconds = 0, onMove, onWhole,
         )}
       </section>
 
-      {log.error && <p role="alert">Couldn't save that: {log.error}</p>}
+      {log.error && (
+        <p className={log.retrying ? 'secondary' : undefined} role={log.retrying ? 'status' : 'alert'}>{log.error}</p>
+      )}
 
       <div className="playing-actions">
         {partly ? (
