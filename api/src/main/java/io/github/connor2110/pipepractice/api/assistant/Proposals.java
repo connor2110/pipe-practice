@@ -2,8 +2,10 @@ package io.github.connor2110.pipepractice.api.assistant;
 
 import io.github.connor2110.pipepractice.api.ConflictException;
 import io.github.connor2110.pipepractice.api.NotFoundException;
+import io.github.connor2110.pipepractice.api.fixedset.FixedSetRepository;
 import io.github.connor2110.pipepractice.api.name.TuneNames;
 import io.github.connor2110.pipepractice.api.name.UnlistedTuneNames;
+import io.github.connor2110.pipepractice.api.tune.TuneRepository;
 import io.github.connor2110.pipepractice.api.tune.TuneRequest;
 import io.github.connor2110.pipepractice.api.tune.TuneResponse;
 import io.github.connor2110.pipepractice.api.tune.TuneService;
@@ -50,12 +52,17 @@ public class Proposals {
 
     private final ProposalRepository proposals;
     private final TuneService tunes;
+    private final TuneRepository stored;
+    private final FixedSetRepository fixedSets;
     private final UnlistedTuneNames catalogue;
     private final ObjectMapper json;
 
-    Proposals(ProposalRepository proposals, TuneService tunes, UnlistedTuneNames catalogue, ObjectMapper json) {
+    Proposals(ProposalRepository proposals, TuneService tunes, TuneRepository stored, FixedSetRepository fixedSets,
+            UnlistedTuneNames catalogue, ObjectMapper json) {
         this.proposals = proposals;
         this.tunes = tunes;
+        this.stored = stored;
+        this.fixedSets = fixedSets;
         this.catalogue = catalogue;
         this.json = json;
     }
@@ -167,15 +174,18 @@ public class Proposals {
         List<Long> added = json.readValue(proposal.getMade(), new TypeReference<List<Long>>() { });
         int removed = 0;
         int kept = 0;
+        // Checked first, not caught: an exception out of TuneService.delete would mark this whole
+        // transaction for rollback, and the undo would fail.
         for (long tune : added) {
-            try {
-                tunes.delete(tune);
-                removed++;
-            } catch (ConflictException inUse) {
-                kept++;
-            } catch (NotFoundException gone) {
-                // Already deleted by the piper: nothing to take back.
+            if (stored.findOneById(tune).isEmpty()) {
+                continue; // Deleted by the piper since: nothing to take back.
             }
+            if (!fixedSets.containingTune(tune).isEmpty()) {
+                kept++; // In a set since: it's theirs now.
+                continue;
+            }
+            tunes.delete(tune);
+            removed++;
         }
         proposal.undone();
         String text = "Took " + count(removed) + " back out."
