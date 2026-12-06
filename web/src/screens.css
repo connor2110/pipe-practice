@@ -91,7 +91,7 @@
 
 .big-figure {
   font-family: var(--font-tune);
-  font-weight: 500;
+  font-weight: 700;
   font-size: 44px;
   line-height: 1;
   color: var(--accent);
@@ -628,7 +628,7 @@
 
 .sheet-title {
   font-family: var(--font-tune);
-  font-weight: 500;
+  font-weight: 700;
   font-size: 22px;
   margin: 0 0 8px;
 }
@@ -655,7 +655,7 @@
    single centred column at any width. */
 .sidebar-name {
   font-family: var(--font-tune);
-  font-weight: 500;
+  font-weight: 700;
   font-size: 26px;
   padding: 0 12px 16px;
 }
@@ -765,6 +765,7 @@
 /* A timed block's countdown: big and centred, to read at a glance mid-tune. */
 .countdown {
   font-size: 72px;
+  font-weight: 700;
   text-align: center;
   margin: 24px 0 8px;
 }
