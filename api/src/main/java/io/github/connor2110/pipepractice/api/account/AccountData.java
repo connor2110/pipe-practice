@@ -26,7 +26,14 @@ public class AccountData {
      */
     @Transactional(readOnly = true)
     public String asJson(long account) {
-        return jdbc.queryForObject("""
+        String sql = EVERYTHING.replace("?1", "?");
+        // Every placeholder is the account.
+        Object[] accounts = repeat(account, (int) sql.chars().filter(c -> c == '?').count());
+        return jdbc.queryForObject(sql, String.class, accounts);
+    }
+
+    /** The document's query; each ?1 is the account. */
+    private static final String EVERYTHING = """
                 SELECT jsonb_pretty(jsonb_build_object(
                   'account', (SELECT to_jsonb(a) - 'id' FROM account a WHERE a.id = ?1),
                   'settings', (SELECT to_jsonb(s) - 'id' - 'account_id' FROM settings s WHERE s.account_id = ?1),
@@ -60,8 +67,7 @@ public class AccountData {
                             ORDER BY ps.date, ps.id), '[]')
                           FROM practice_session ps WHERE ps.account_id = ?1)
                 ))
-                """.replace("?1", "?"), String.class, repeat(account, 10));
-    }
+                """;
 
     /**
      * Removes the account and everything of it, for good: the log first, then plans, sets,
