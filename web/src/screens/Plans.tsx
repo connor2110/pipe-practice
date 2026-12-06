@@ -6,6 +6,7 @@ import {
 import { capitalised, minutesAndSeconds, pluralOf, typeChip } from '../format'
 import { Sheet } from '../Sheet'
 import { useLoad } from '../useLoad'
+import { moved, useReorder } from '../useReorder'
 
 /** What the editor needs to describe blocks and their rough lengths. */
 interface Catalogue {
@@ -80,11 +81,10 @@ export function Plans({ date, buildOwn = false }: {
         </p>
       )}
       {order !== null && (
-        <RotationOrder plans={plans} order={order} onChange={setOrder} onCancel={() => setOrder(null)}
-          onSaved={() => {
-            setOrder(null)
-            setVersion(version + 1)
-          }} />
+        <RotationOrder plans={plans} order={order} onChange={setOrder} onDone={() => {
+          setOrder(null)
+          setVersion(version + 1)
+        }} />
       )}
       {plans.length === 0 && chosen !== 'new' && (
         <p className="secondary">A plan is the shape of a session: a few 3/4 marches, then MSRs, then a piobaireachd.</p>
@@ -121,12 +121,20 @@ function PlanEditor({ plan, catalogue, suggestedName, onSaved, startAdding = fal
   function move(index: number, by: number) {
     const to = index + by
     if (to < 0 || to >= blocks.length) return
-    const next = [...blocks]
-    const [block] = next.splice(index, 1)
-    if (block) next.splice(to, 0, block)
-    setBlocks(next)
+    setBlocks(moved(blocks, index, to))
     setMoving(to)
   }
+  const reorder = useReorder({
+    count: blocks.length,
+    onMove: (from, to) => {
+      setBlocks(moved(blocks, from, to))
+      setMoving(moving === from ? to : null)
+    },
+    describe: (index) => {
+      const block = blocks[index]
+      return block ? describe(block, catalogue) : 'A block'
+    },
+  })
 
   async function save() {
     try {
@@ -159,9 +167,9 @@ function PlanEditor({ plan, catalogue, suggestedName, onSaved, startAdding = fal
         {blocks.map((block, index) => {
           const what = describe(block, catalogue)
           return (
-            <li key={index} className="block-row">
+            <li key={index} className="block-row" {...reorder.row(index)}>
               <button type="button" className="grip" aria-pressed={moving === index}
-                aria-label={`Move ${what}`} onClick={() => setMoving(moving === index ? null : index)}>
+                aria-label={`Move ${what}`} {...reorder.grip(index, () => setMoving(moving === index ? null : index))}>
                 <GripVertical size={20} aria-hidden="true" />
               </button>
               <span className="block-text">
@@ -191,6 +199,7 @@ function PlanEditor({ plan, catalogue, suggestedName, onSaved, startAdding = fal
           )
         })}
       </ol>
+      {reorder.announcer}
 
       <button type="button" className="chip add-block" onClick={() => setAdding(true)}>Add block</button>
       {adding && (
@@ -226,55 +235,71 @@ function PlanEditor({ plan, catalogue, suggestedName, onSaved, startAdding = fal
   )
 }
 
-/** The order the plans rotate in (A, B, C, A...), moved up or down, then saved. */
-function RotationOrder({ plans, order, onChange, onCancel, onSaved }: {
+/**
+ * The order the plans rotate in (A, B, C, A...). Each move, by dragging the grip, its arrow keys
+ * or the arrows, is saved straight away; if the save fails, the plan goes back and says so. One
+ * move is saved at a time: while it is, the others wait, so the saved order is always the one on
+ * screen and a failure goes back to the order last saved.
+ */
+function RotationOrder({ plans, order, onChange, onDone }: {
   plans: SessionPlan[]
   order: number[]
   onChange: (order: number[]) => void
-  onCancel: () => void
-  onSaved: () => void
+  onDone: () => void
 }) {
   const [problem, setProblem] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
   const name = (id: number) => plans.find((plan) => plan.id === id)?.name ?? 'A plan'
-  function move(index: number, by: number) {
-    const next = [...order]
-    const [id] = next.splice(index, 1)
-    if (id !== undefined) next.splice(index + by, 0, id)
+  async function move(from: number, to: number) {
+    if (saving || to < 0 || to >= order.length || to === from) return
+    const before = order
+    const next = moved(order, from, to)
     onChange(next)
-  }
-  async function save() {
+    setProblem(null)
+    setSaving(true)
     try {
-      await api.reorderPlans(order)
-      onSaved()
-    } catch (error) {
-      setProblem(error instanceof ApiError ? error.message : String(error))
+      await api.reorderPlans(next)
+    } catch {
+      onChange(before)
+      setProblem(`Couldn't save the new order, so ${name(order[from] ?? -1)} is back where it was.`)
+    } finally {
+      setSaving(false)
     }
   }
+  const reorder = useReorder({
+    count: order.length,
+    onMove: (from, to) => void move(from, to),
+    describe: (index) => name(order[index] ?? -1),
+    disabled: saving,
+  })
   return (
     <section className="choice" aria-label="Rotation order">
       <p>The plans take turns in this order.</p>
       <ol className="hairline-list">
         {order.map((id, index) => (
-          <li key={id} className="block-row">
+          <li key={id} className="block-row" {...reorder.row(index)}>
+            <button type="button" className="grip" aria-label={`Move ${name(id)}`} {...reorder.grip(index)}>
+              <GripVertical size={20} aria-hidden="true" />
+            </button>
             <span className="block-text">{index + 1}. {name(id)}</span>
             <span className="stepper">
-              <button type="button" className="chip" aria-label={`Move ${name(id)} up`} disabled={index === 0}
-                onClick={() => move(index, -1)}><ArrowUp size={18} aria-hidden="true" /></button>
+              <button type="button" className="chip" aria-label={`Move ${name(id)} up`} disabled={saving || index === 0}
+                onClick={() => void move(index, index - 1)}><ArrowUp size={18} aria-hidden="true" /></button>
               <button type="button" className="chip" aria-label={`Move ${name(id)} down`}
-                disabled={index === order.length - 1} onClick={() => move(index, 1)}><ArrowDown size={18} aria-hidden="true" /></button>
+                disabled={saving || index === order.length - 1} onClick={() => void move(index, index + 1)}>
+                <ArrowDown size={18} aria-hidden="true" />
+              </button>
             </span>
           </li>
         ))}
       </ol>
+      {reorder.announcer}
       {problem && <p role="alert">{problem}</p>}
-      <div className="outlined-pair">
-        <button type="button" className="chip" onClick={save}>Save the order</button>
-        <button type="button" className="chip" onClick={onCancel}>Cancel</button>
-      </div>
+      {/* Done waits for a move being saved, so a failure is still here to be read. */}
+      <button type="button" className="chip" disabled={saving} onClick={onDone}>Done</button>
     </section>
   )
 }
-
 
 /** Choosing a block to add: a format, a number of tunes of a type, any fixed set, or one set. */
 /**

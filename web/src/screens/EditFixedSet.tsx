@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { ArrowDown, ArrowUp } from 'lucide-react'
+import { ArrowDown, ArrowUp, GripVertical } from 'lucide-react'
 import { api, ApiError, type FixedSet, type TuneProgress, type TuneTypeInfo } from '../api'
 import { minutesAndSeconds, sinceLastPlayed, typeHeading } from '../format'
 import { Sheet } from '../Sheet'
+import { moved, useReorder } from '../useReorder'
 
 /**
  * Add or edit a fixed set (DESIGN.md "Edit a fixed set"): its name, its tunes in playing order
@@ -28,11 +29,13 @@ export function EditFixedSet({ set, tunes, types, lengths, date, onClose }: {
   const total = tuneIds.reduce((sum, id) => sum + (lengths.get(id) ?? 0), 0)
 
   function move(index: number, by: number) {
-    const next = [...tuneIds]
-    const [id] = next.splice(index, 1)
-    if (id !== undefined) next.splice(index + by, 0, id)
-    setTuneIds(next)
+    setTuneIds(moved(tuneIds, index, index + by))
   }
+  const reorder = useReorder({
+    count: tuneIds.length,
+    onMove: (from, to) => setTuneIds(moved(tuneIds, from, to)),
+    describe: (index) => byId.get(tuneIds[index] ?? -1)?.name ?? 'A tune',
+  })
 
   async function save() {
     try {
@@ -92,7 +95,10 @@ export function EditFixedSet({ set, tunes, types, lengths, date, onClose }: {
           const tune = byId.get(id)
           const tuneName = tune?.name ?? 'A tune'
           return (
-            <li key={`${id}-${index}`} className="block-row">
+            <li key={`${id}-${index}`} className="block-row" {...reorder.row(index)}>
+              <button type="button" className="grip" aria-label={`Move ${tuneName}`} {...reorder.grip(index)}>
+                <GripVertical size={20} aria-hidden="true" />
+              </button>
               <span className="block-text"><span className="tune-name">{tuneName}</span></span>
               <span className="stepper">
                 <button type="button" className="chip" aria-label={`Move ${tuneName} up`} disabled={index === 0}
@@ -108,6 +114,7 @@ export function EditFixedSet({ set, tunes, types, lengths, date, onClose }: {
           )
         })}
       </ol>
+      {reorder.announcer}
       <button type="button" className="chip add-block" onClick={() => setChoosing(true)}>Add a tune from your repertoire</button>
 
       <label className="field switch-row">
