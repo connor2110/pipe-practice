@@ -363,7 +363,7 @@ test('offline: a grey block at the top of Tonight, then briefly "Back online" wh
   render(<App date="2026-12-05" />)
   await screen.findByRole('button', { name: 'Strathspey A: not played' })
   act(() => goOnline(false))
-  expect(screen.getByRole('region', { name: 'Offline' })).toBeInTheDocument()
+  expect(await screen.findByRole('region', { name: 'Offline' })).toBeInTheDocument()
   expect(screen.queryByText('Not saved yet. Trying again.')).not.toBeInTheDocument()
 
   act(() => goOnline(true))
@@ -376,7 +376,7 @@ test('offline mid-session: no block and no error, the ticks kept on the phone an
   await screen.findByRole('button', { name: 'Strathspey A: not played' })
   act(() => goOnline(false))
   failingStarts = 1
-  expect(screen.getByRole('region', { name: 'Offline' })).toBeInTheDocument()
+  expect(await screen.findByRole('region', { name: 'Offline' })).toBeInTheDocument()
 
   await userEvent.click(screen.getByRole('button', { name: 'Strathspey A: not played' }))
   await waitFor(() => expect(writes()).toEqual(['POST /api/sessions']))
