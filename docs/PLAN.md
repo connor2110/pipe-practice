@@ -326,18 +326,33 @@ Document it with OpenAPI.
    work: account deletion also needs a web page that works without the app, and Google
    sign-in won't work in a wrapped web view, so keep sign-in code easy to swap for a
    native version.
-6. **Later, for subscribers: edit a session by asking.** The piper types or dictates
-   "make tonight 45 minutes, drop one piobaireachd, swap the 9/8s for 3/4s".
-   - The AI only turns the sentence into the same edit actions the buttons use. The
-     engine still picks the tunes, so it stays deterministic.
-   - It proposes the change and the piper confirms it. Nothing is applied unasked.
-   - Needs sign-in (release 3) and a per-user daily cap, so nobody can run up the bill.
-   - Dictation mangles piping terms ("p roots" for piobaireachd), so the instructions
-     list the common mishearings.
-   - Use the Claude API through the official Java SDK. Start with the smallest model
-     (Claude Haiku 5.5); move up only if it misreads requests.
-   - Rough cost (an estimate from list prices in Nov 2026, not measured): about $0.001
-     a request, so a few pence per piper per month. Check current prices when building.
+6. **The AI assistant: being built now** (Connor, 6 Dec 2026: "build this now, since
+   everything else is paused"; builder note 23). DESIGN.md, "AI assistant, for a later
+   release", has its shape, rules and signed-off screens. A chat box that manages Birl
+   for the piper; its first two jobs are importing a tune list from a Word file, PDF or
+   spreadsheet, and building or changing plans on request ("a 45-minute plan with an MSR
+   focus"). It replaces the earlier "edit a session by asking" idea.
+   - **The rule:** the assistant never decides what is due; the engine still does.
+   - **How:** Claude's Messages API with tools, through Anthropic's Java SDK, the loop
+     run by Birl's API. Its tools are Birl's own operations, run as the signed-in piper:
+     look-ups, and proposals. A proposal changes nothing; the piper sees it and confirms,
+     and then Birl's own code makes the change, with the same checks as the screens.
+     Nothing deletes; nothing touches the account, payment or the tune-name catalogue.
+   - **Limits:** a monthly allowance per piper, a size and type limit on uploads (not
+     kept once read), and a cap on how long one request runs. With no API key set the
+     assistant is off and the rest of the app works.
+   - **Order:** (1) the tools and the loop; (2) import with a preview, matched against
+     the catalogue, never guessing a type; (3) the model test; (4) plans on request;
+     (5) the chat box.
+   - **The model test:** Claude Sonnet 5.5 against Claude Haiku 5.5 (not Opus) on a set of
+     tune lists (.docx, .pdf, .xlsx, tidy and messy) and a dozen plan requests, with the
+     right answers written down: right names and types, wrong ones not flagged, plans
+     matching the request, tokens and cost per task, time. The cheaper model unless it
+     gets noticeably more wrong. A run costs real money: Connor's go-ahead first.
+   - **Connor's to do:** an Anthropic API account, a key and a spending limit (the key in
+     the git-ignored `.env`, never the repo or the browser); real tune lists for the
+     test, kept in the private folder, never committed. Before other pipers use it, the
+     privacy notice says tune lists and chat messages are sent to Anthropic.
 7. **Ideas Connor likes for later** (no order yet):
    - **Learn from the names pipers type** (Connor, 5 Dec 2026): record each tune name and
      type a piper adds that isn't in the catalogue, so the most common can be checked and

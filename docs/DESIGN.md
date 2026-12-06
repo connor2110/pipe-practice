@@ -598,6 +598,138 @@ Not designed yet:
   Capacitor.
 - Apple's privacy manifest file and icon specification (the pages would not load).
 
+## AI assistant, for a later release
+
+Asked for by Connor (6 Dec 2026). This is the "AI editing" release already in the
+plan, now with a shape. It comes after release 3, because it needs sign-in. Nothing
+here is signed off, and the screens are not designed.
+
+### What it is
+
+A chat box in the corner of the app that helps the piper manage Birl. The two jobs
+Connor asked for first:
+1. **Import a tune list.** The piper uploads a Word file, a PDF or a spreadsheet of
+   their tunes, and the assistant adds them to the repertoire.
+2. **Build and manage plans.** "Build me a 45-minute plan with an MSR focus, and
+   another with a piobaireachd focus."
+
+Ideas for after those, none agreed:
+- Read a photo: a handwritten list or a tune book's contents page.
+- Bulk changes: "pause all my hornpipes", "make these four my focus tunes".
+- Set up for a date: "I'm competing on 14 March with an MSR and a piobaireachd".
+- Log by telling it: "last night I played the MSR and two jigs".
+- Answer questions: "what haven't I played in a month?", "why is this in tonight's
+  session?"
+- Build a fixed set from named tunes.
+- Take a new piper through first run by conversation.
+
+### The rule that keeps Birl predictable
+
+**The assistant never decides what is due.** The scheduling engine still does that,
+deterministically. The assistant only changes what goes into it: tunes, fixed sets,
+plans and settings.
+
+### How it works
+
+- The chat box talks to Birl's own API, never straight to Anthropic. The API key
+  stays on the server with the other secrets.
+- The API sends the conversation to Claude with a short list of tools. Each tool is
+  one of Birl's own operations: list my tunes, look a name up in the catalogue, add
+  tunes, create a plan, change a plan, change a setting.
+- Claude asks to use a tool; Birl's code runs it as the signed-in piper and returns
+  the result.
+- Proposed by the planning session: Claude's Messages API with tools defined in the
+  Spring API, using Anthropic's Java SDK. Birl hosts the loop, so every action runs
+  inside Birl's own checks. Not agreed, and the model is not chosen (see cost).
+- Imports use the catalogue: each name is matched to get its spelling and type, and
+  the assistant asks about any it can't place. It never guesses a tune's type.
+
+### Locking it down
+
+1. **Tools are the only doors.** No web access, no running code, no direct database
+   access. If there is no tool for something, it cannot happen.
+2. **The piper's identity comes from their sign-in, never from the model.** Whatever
+   it is told, it can reach only that piper's own data.
+3. **Uploaded files are data, not instructions.** Text in a document cannot give the
+   assistant any power it doesn't already have through the tools.
+4. **Every change is confirmed.** The assistant shows what it will do ("Add these 35
+   tunes?", with the list) and nothing is saved until the piper agrees.
+5. **No destructive tools.** It can pause but not delete. It cannot touch the
+   account, sign-in, payment or the tune-name catalogue.
+6. **The same checks as the screens.** Each tool goes through the validation the API
+   already has.
+7. **It stays on the subject.** Its instructions limit it to managing Birl; anything
+   else is declined.
+8. **Limits.** A monthly message allowance per piper, a size and type limit on
+   uploads, and a cap on how long one request can run. Uploads are not kept after
+   they are read.
+9. **A record.** What the assistant changed is logged for the piper, and can be
+   undone.
+
+### Cost
+
+Rough estimates only, from assumed sizes and Anthropic's list prices as of November
+2026. Measure real use before deciding anything.
+
+| Model | Importing a 35-tune list | One plan request | A month (1 import, 10 requests) |
+|---|---|---|---|
+| Claude Opus 5.5 | about 10–15 cents | about 10–15 cents | about $1–1.50 |
+| Claude Sonnet 5.5 | about 5–7 cents | about 5–8 cents | about $0.50–0.75 |
+| Claude Haiku 5.5 | under 1 cent | under 1 cent | about 3–5 cents |
+
+- Opus 5.5 would take most of a subscription of a couple of pounds.
+- The model is Connor's decision. Suggested: test all three on real tune lists
+  (Connor's and Brodie's) and take the cheapest that gets them right.
+- So the assistant belongs with the paywall decision: it is the one feature with a
+  cost per use.
+
+### What must be true first
+
+- Sign-in is live (release 3), so there is a piper to act for.
+- The privacy notice says that tune lists and chat messages are sent to Anthropic.
+- Connor has an Anthropic API account and a spending limit on it; he sets those up
+  himself.
+
+### The assistant's screens
+
+Drawn by the planning session on the design canvas (6 Dec 2026), six boards under
+"AI assistant (later release)". Signed off by Connor (6 Dec 2026).
+
+- **Closed.** A round accent button with a speech-bubble line icon, bottom right,
+  just above the tab bar, on the four main screens. Not on the playing screen, first
+  run or sign-in. Hidden when offline or when the assistant is switched off.
+- **Open.** A panel titled "Assistant" with "Close": a full-height sheet on a phone,
+  a side panel on a wide screen. Before anything is asked it shows one sentence
+  ("Ask me to change your tunes, sets, plans or settings. I'll show you every change
+  before it's saved.") and four starting points: add tunes from a file, build a
+  plan, pause or unpause tunes, what haven't I played lately.
+- **The message bar.** A paperclip to attach a file, the text box, and a round send
+  button. Under it, in small grey text, the allowance: "28 of 40 messages left this
+  month". The figure 40 is a placeholder until the cost test is done.
+- **Messages.** The piper's on the right in accent with white text; the assistant's
+  on the left, white with a hairline border. Plain text only. No avatars, no typing
+  dots: while it works, the "playing through" loader at 56px.
+- **Import preview.** After a file is sent: one sentence with the counts ("I found
+  36 tunes. 34 match the catalogue. 2 need a type from you. Nothing is saved yet."),
+  a card "To add" with a count per type and "See all", and a card "Need a type"
+  listing each tune it couldn't place with a gold "Choose type" tag. Buttons: "Add 34
+  tunes" (primary), "Fix the 2 first", "Cancel". Gold is right here: those tunes
+  need the piper's attention.
+- **Plan preview.** Each proposed plan is a card: its name, its total time with
+  rests, and its blocks. Buttons: "Save both plans", "Save one", "Change something".
+- **After a change.** One line saying what was done, with "Undo" under it.
+- **A change that needs a yes.** The assistant says exactly what will change, naming
+  the tunes, then two buttons: the action ("Pause 3 tunes") and "Don't". It also
+  says what it can't do ("I can't set a date to unpause them").
+- **Off the subject.** One line: "I can only help with Birl: your tunes, sets, plans
+  and settings."
+- **Limits and things going wrong,** each one plain sentence: the month's messages
+  used up, with the date they start again; a file it can't read, with what it does
+  accept; a change it isn't allowed to make, with what the piper can do instead; the
+  assistant unreachable, with "Try again" and "Nothing was changed".
+- **Not drawn:** the wide-screen side panel, the dark version, and the full list
+  behind "See all".
+
 ## Still to design
 
 Nothing outstanding for version 1. Connor signed off every section above on 4 Dec
@@ -607,5 +739,6 @@ Not designed yet, by the release that needs it:
 - Release 2: designed above.
 - Release 3: sign-in is designed above. The privacy notice itself still needs writing.
 
-For later releases: the paywall, the AI "tell me what to change" editor, and the
-app store release (researched above, not designed).
+For later releases: the paywall and the app store release (researched above, not
+designed). The AI assistant's screens are designed above and signed off (6 Dec 2026),
+apart from the wide-screen side panel, the dark version and the list behind "See all".
