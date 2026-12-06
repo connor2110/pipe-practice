@@ -43,6 +43,12 @@ Connor's to do: the AWS account, billing and the server itself (`infra/`, with i
    ```
 7. Run `./deploy.sh` once by hand, then `./backup.sh` and `./restore-test.sh`, and check all three pass.
 8. Point `usebirl.co.uk` at the server's static IP: an A record at GoDaddy, where the domain's DNS is. Caddy gets the certificate on the first visit.
+9. The tune-name catalogue, which is private and so never in the repo or the image:
+   - Copy the CSV (`name,type`) to `/opt/birl/tune-names/tune-names.csv`.
+   - Set `BIRL_TUNE_NAMES_FILE=/tune-names/tune-names.csv` in `.env`.
+   - Run `./deploy.sh`, or restart the API.
+
+   Each start adds the file's new names and logs how many.
 
 ## Checking on it
 

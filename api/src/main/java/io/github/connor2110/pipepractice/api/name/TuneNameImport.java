@@ -16,7 +16,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,7 +33,8 @@ import org.springframework.transaction.annotation.Transactional;
  * name over 200 characters or a type Birl doesn't have is skipped and counted.
  */
 @Component
-@ConditionalOnProperty("birl.tune-names.file")
+// Set and not blank: the server's compose file passes it through empty when there's no file.
+@ConditionalOnExpression("!'${birl.tune-names.file:}'.isBlank()")
 class TuneNameImport implements ApplicationRunner {
 
     private static final Logger LOG = LoggerFactory.getLogger(TuneNameImport.class);

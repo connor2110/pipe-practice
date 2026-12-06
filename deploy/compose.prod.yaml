@@ -50,6 +50,12 @@ services:
       BIRL_ASSISTANT_MONTHLY_MESSAGES: ${BIRL_ASSISTANT_MONTHLY_MESSAGES:-40}
       # The session cookie only over HTTPS.
       SERVER_SERVLET_SESSION_COOKIE_SECURE: "true"
+      # The tune-name catalogue: private, so never in the repo or the image. Put the CSV in
+      # /opt/birl/tune-names/ and set BIRL_TUNE_NAMES_FILE=/tune-names/tune-names.csv in .env;
+      # left empty, there's no catalogue and names are plain typing.
+      BIRL_TUNE_NAMES_FILE: ${BIRL_TUNE_NAMES_FILE:-}
+    volumes:
+      - ./tune-names:/tune-names:ro
     depends_on:
       db:
         condition: service_healthy
