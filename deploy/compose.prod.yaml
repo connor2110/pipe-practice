@@ -43,6 +43,11 @@ services:
       BIRL_REQUIRE_SIGN_IN: ${BIRL_REQUIRE_SIGN_IN:-true}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      # The assistant (release 6): off unless the key is given. The model and the monthly
+      # messages per piper default to claude-sonnet-5-5 and 40 until the model test settles them.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      BIRL_ASSISTANT_MODEL: ${BIRL_ASSISTANT_MODEL:-claude-sonnet-5-5}
+      BIRL_ASSISTANT_MONTHLY_MESSAGES: ${BIRL_ASSISTANT_MONTHLY_MESSAGES:-40}
       # The session cookie only over HTTPS.
       SERVER_SERVLET_SESSION_COOKIE_SECURE: "true"
     depends_on:

@@ -22,7 +22,7 @@ class AssistantOffDatabaseTest {
 
     @Test
     void withNoKeyTheAssistantIsOff() {
-        assertThat(mvc.get().uri("/assistant").exchange()).bodyJson().isStrictlyEqualTo("{\"enabled\": false}");
+        assertThat(mvc.get().uri("/assistant").exchange()).bodyJson().extractingPath("$.enabled").isEqualTo(false);
         assertThat(mvc.post().uri("/assistant/messages").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"history\": [], \"message\": \"Hi\"}").exchange())
                 .hasStatus(HttpStatus.CONFLICT).bodyJson().extractingPath("$.detail")

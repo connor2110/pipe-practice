@@ -71,7 +71,7 @@ class AssistantDatabaseTest {
         mvc.post().uri("/tunes").contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"Reel A\", \"type\": \"REEL\", \"notes\": \"Made-up note: ask my teacher\"}")
                 .exchange();
 
-        assertThat(mvc.get().uri("/assistant").exchange()).bodyJson().isStrictlyEqualTo("{\"enabled\": true}");
+        assertThat(mvc.get().uri("/assistant").exchange()).bodyJson().extractingPath("$.enabled").isEqualTo(true);
         var reply = mvc.post().uri("/assistant/messages").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"history\": [], \"message\": \"What tunes do I have?\"}").exchange();
 

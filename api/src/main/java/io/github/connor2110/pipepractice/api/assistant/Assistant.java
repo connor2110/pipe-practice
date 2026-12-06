@@ -1,5 +1,8 @@
 package io.github.connor2110.pipepractice.api.assistant;
 
+import com.anthropic.errors.AnthropicException;
+import com.anthropic.errors.BadRequestException;
+import com.anthropic.errors.UnprocessableEntityException;
 import com.anthropic.models.messages.Base64PdfSource;
 import com.anthropic.models.messages.ContentBlock;
 import com.anthropic.models.messages.ContentBlockParam;
@@ -22,6 +25,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.ObjectMapper;
@@ -36,6 +40,40 @@ import tools.jackson.databind.ObjectMapper;
 public class Assistant {
 
     private static final Logger LOG = LoggerFactory.getLogger(Assistant.class);
+
+    /** What the piper is told when Claude can't be reached (DESIGN.md, "Limits and things going wrong"). */
+    public static final String UNREACHABLE = "The assistant can't be reached just now. Nothing was changed. Try again "
+            + "in a minute.";
+
+    /** What the piper is told when Claude won't take the request as it is: trying again won't help. */
+    public static final String REFUSED = "The assistant couldn't take that message. Nothing was changed. Try a shorter "
+            + "message or a smaller file.";
+
+    /**
+     * Claude failed partway, or before it started. Nothing was changed either way; the usage so far
+     * says whether Claude was reached (and paid for) first, for the allowance.
+     */
+    public static final class Stopped extends ResponseStatusException {
+
+        private static final long serialVersionUID = 1L;
+
+        private final transient Usage usage;
+
+        Stopped(HttpStatus status, String reason, Usage usage, Throwable cause) {
+            super(status, reason, cause);
+            this.usage = usage;
+        }
+
+        /** Tokens Claude used before it failed: none if it never answered. */
+        public Usage usage() {
+            return usage;
+        }
+
+        /** Whether Claude answered at least once before it failed. */
+        public boolean reachedClaude() {
+            return usage.steps() > 0;
+        }
+    }
 
     /** At most this many trips to Claude for one message, so one request can't run on. */
     static final int MAX_STEPS = 8;
@@ -140,7 +178,20 @@ public class Assistant {
         long input = 0;
         long output = 0;
         for (int step = 1; step <= MAX_STEPS; step++) {
-            Message response = claude.send(request.build());
+            Message response;
+            try {
+                response = claude.send(request.build());
+            } catch (BadRequestException | UnprocessableEntityException refused) {
+                // Claude won't take this request as it is (too long, a file too large): the same
+                // again would fail the same way. Anything proposed is only a proposal.
+                LOG.warn("Claude refused the request", refused);
+                throw new Stopped(HttpStatus.UNPROCESSABLE_CONTENT, REFUSED, new Usage(input, output, step - 1), refused);
+            } catch (AnthropicException unreachable) {
+                // Down, overloaded, rate-limited, or refusing Birl's key: the piper can only try
+                // again. Anything proposed so far is only a proposal, so nothing was changed.
+                LOG.warn("Claude couldn't be reached", unreachable);
+                throw new Stopped(HttpStatus.SERVICE_UNAVAILABLE, UNREACHABLE, new Usage(input, output, step - 1), unreachable);
+            }
             input += response.usage().inputTokens();
             output += response.usage().outputTokens();
             Usage usage = new Usage(input, output, step);
