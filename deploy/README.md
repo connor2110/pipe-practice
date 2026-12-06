@@ -1,0 +1,55 @@
+# Birl on its server
+
+Release 3's hosting (docs/PLAN.md section 9, "Hosting shape"): one small server running the Compose
+stack, with HTTPS from Caddy, nightly backups to S3 and a weekly restore test. CI checks all of
+this on every pull request (the `production-stack` job), with a local certificate.
+
+**Not before sign-in.** Until release 3's sign-in is built, the API has no accounts: anyone who can
+reach it can read and change everything. Don't point `birlpractice.com` at the server, or open its
+ports to the world, until sign-in is in.
+
+| File | What it is |
+| --- | --- |
+| `compose.prod.yaml` | The database, API and web app from the published images, behind Caddy. Only ports 80 and 443 are open. |
+| `Caddyfile` | HTTPS for `SITE_ADDRESS`, a certificate from Let's Encrypt, security headers, and HTTP sent on to HTTPS. |
+| `.env.example` | What the server's `.env` holds: the database password, the address, where backups go. |
+| `deploy.sh` | Pulls the newest images and recreates what changed. Every 5 minutes, by `birl-deploy.timer`. |
+| `backup.sh` | A dump of the database, checked, then copied to `BACKUP_TARGET`. Nightly, by `birl-backup.timer`. |
+| `restore-test.sh` | Restores the newest backup into a throwaway database and checks it. Weekly, by `birl-restore-test.timer`. |
+| `metrics.sh` | The server's memory, disk and CPU, sent to CloudWatch for the alarms in `infra/alerts.tf`. Every minute, by `birl-metrics.timer`. |
+| `systemd/` | The timers and the services they run. |
+
+## How a change reaches the server
+
+1. A pull request merges to main.
+2. CI builds the images and pushes them to GitHub's registry, `ghcr.io/connor2110/pipe-practice/api` and `/web`, tagged with the commit and `latest`. GitHub's own token signs in: no long-lived keys.
+3. Within 5 minutes the server's `deploy.sh` pulls them and restarts what changed. The API runs any new migrations as it starts.
+
+The packages must be public for the server to pull them without a key. After the first publish, set each one to public in the repository's Packages settings. Alternatively, keep them private and give the server a read-only token.
+
+## Setting up the server (once)
+
+Connor's to do: the AWS account, billing and the server itself (`infra/`, with its README).
+
+1. A Lightsail server in London, Ubuntu 24.04, 2 GB. Only ports 22 (from Connor's address), 80 and 443 open.
+2. Install Docker and the Compose plugin, from Docker's own apt repository.
+3. Copy this folder to `/opt/birl`, owned by root.
+4. Make `/opt/birl/.env` from `.env.example` and fill it in. Run `chmod 600 .env`.
+5. The AWS CLI (installed by `infra/first-boot.sh`): sign in as root with the `birl-server` user's key (`aws configure`, region `eu-west-2`). It can only use the backup bucket and send the server's figures (infra/README.md).
+6. Copy `systemd/*` to `/etc/systemd/system/`, then run:
+   ```
+   systemctl daemon-reload
+   systemctl enable --now birl-deploy.timer birl-backup.timer birl-restore-test.timer birl-metrics.timer
+   ```
+7. Run `./deploy.sh` once by hand, then `./backup.sh` and `./restore-test.sh`, and check all three pass.
+8. Point `birlpractice.com` at the server's static IP. Caddy gets the certificate on the first visit.
+
+## Checking on it
+
+- `systemctl list-timers 'birl-*'`: when each last ran and runs next.
+- `journalctl -u birl-backup -u birl-restore-test --since '-8 days'`: the backups and restore tests, each with its size and counts.
+- `docker compose -f compose.prod.yaml --env-file .env ps`: the four containers and their health.
+
+## Restoring for real
+
+Only after losing the database. Stop the API and web app. Restore the chosen dump into the live database with `pg_restore --clean --if-exists`. Then start them again. Try it with `restore-test.sh` on that dump first.

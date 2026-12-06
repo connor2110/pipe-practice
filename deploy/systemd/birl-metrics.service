@@ -1,0 +1,7 @@
+[Unit]
+Description=Birl: send memory, disk and CPU to CloudWatch
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/birl/metrics.sh

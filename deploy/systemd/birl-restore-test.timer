@@ -1,0 +1,10 @@
+[Unit]
+Description=Birl: test a restore every week
+
+[Timer]
+# Sundays, after that night's backup.
+OnCalendar=Sun *-*-* 04:30:00 Europe/London
+Persistent=true
+
+[Install]
+WantedBy=timers.target

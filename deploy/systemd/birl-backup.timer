@@ -1,0 +1,11 @@
+[Unit]
+Description=Birl: back up the database every night
+
+[Timer]
+# 03:15 UK time, when nobody is practising. Persistent: a night missed (the server off) runs at boot.
+OnCalendar=*-*-* 03:15:00 Europe/London
+Persistent=true
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target
