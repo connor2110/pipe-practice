@@ -349,6 +349,7 @@ Document it with OpenAPI.
      right answers written down: right names and types, wrong ones not flagged, plans
      matching the request, tokens and cost per task, time. The cheaper model unless it
      gets noticeably more wrong. A run costs real money: Connor's go-ahead first.
+     How to run it, and what it costs: docs/MODEL-TEST.md.
    - **Connor's to do:** an Anthropic API account, a key and a spending limit (the key in
      the git-ignored `.env`, never the repo or the browser); real tune lists for the
      test, kept in the private folder, never committed. Before other pipers use it, the
