@@ -54,7 +54,7 @@ class SettingsController {
     }
 
     @GetMapping
-    @Transactional(readOnly = true)
+    @Transactional // A new account's settings are made on first use.
     SettingsBody get() {
         return body(only());
     }
@@ -92,8 +92,8 @@ class SettingsController {
                 usualLengths.piobaireachd(), row.isAdvanced(), row.isTuneKeys(), row.getRestSeconds());
     }
 
-    /** The first migration inserts the only row. */
+    /** The current account's, made with the defaults the first time. */
     private SettingsEntity only() {
-        return settings.findById(SettingsEntity.ONLY_ROW).orElseThrow();
+        return settings.current();
     }
 }

@@ -12,8 +12,9 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
 import java.util.ArrayList;
-import org.hibernate.annotations.SQLRestriction;
 import java.util.List;
+import org.hibernate.annotations.SQLRestriction;
+import org.hibernate.annotations.TenantId;
 
 /**
  * A fixed set: a name, its tunes in playing order, and its own rotation flag. A deleted set the log
@@ -23,6 +24,11 @@ import java.util.List;
 @Table(name = "fixed_set")
 @SQLRestriction("deleted = false")
 public class FixedSetEntity {
+
+    /** Whose it is (migration V16): given and checked by Hibernate, from the current account (AccountScope). */
+    @TenantId
+    @Column(name = "account_id", nullable = false, updatable = false)
+    private Long accountId;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

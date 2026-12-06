@@ -53,6 +53,29 @@ class MigrationsDatabaseTest {
                 .containsExactly("TYPE 6 1", "FORMAT null 2", "TYPE 1 2", "TYPE 1 2");
     }
 
+    @Test
+    void everythingFromBeforeAccountsIsTheFirstAccounts() {
+        JdbcTemplate jdbc = new JdbcTemplate(dataSource);
+        jdbc.execute("DROP SCHEMA IF EXISTS before_accounts CASCADE");
+        migrate("before_accounts", "15");
+        jdbc.update("UPDATE before_accounts.settings SET usual_minutes = 45");
+        jdbc.update("INSERT INTO before_accounts.session_plan (name, rotation_order) VALUES ('Plan A', 1)");
+        jdbc.update("INSERT INTO before_accounts.usual_length (type, length_seconds) VALUES ('REEL', 60)");
+
+        migrate("before_accounts", "16");
+
+        assertThat(jdbc.queryForList("SELECT id, provider FROM before_accounts.account"))
+                .extracting(row -> row.get("id") + " " + row.get("provider")).containsExactly("1 null");
+        assertThat(jdbc.queryForObject("SELECT account_id || ' ' || usual_minutes FROM before_accounts.settings", String.class))
+                .isEqualTo("1 45");
+        assertThat(jdbc.queryForObject("SELECT account_id FROM before_accounts.session_plan", Long.class)).isEqualTo(1L);
+        assertThat(jdbc.queryForObject("SELECT account_id FROM before_accounts.usual_length", Long.class)).isEqualTo(1L);
+        // A second account can have its own plan first in its rotation, and its own settings.
+        jdbc.update("INSERT INTO before_accounts.account (provider, subject) VALUES ('GOOGLE', 'made-up')");
+        jdbc.update("INSERT INTO before_accounts.session_plan (name, rotation_order, account_id) VALUES ('Plan A', 1, 2)");
+        jdbc.update("INSERT INTO before_accounts.settings (usual_minutes, account_id) VALUES (30, 2)");
+    }
+
     private void migrate(String schema, String target) {
         Flyway.configure().dataSource(dataSource).schemas(schema).target(target).load().migrate();
     }
