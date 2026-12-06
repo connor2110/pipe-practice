@@ -698,6 +698,13 @@ Drawn by the planning session on the design canvas (6 Dec 2026), six boards unde
 - **Closed.** A round accent button with a speech-bubble line icon, bottom right,
   just above the tab bar, on the four main screens. Not on the playing screen, first
   run or sign-in. Hidden when offline or when the assistant is switched off.
+- **First run.** Decided by Connor (6 Dec 2026): a new piper can add their tunes from
+  a file at step 1, "Add your tunes", instead of typing them all. Under the "Add"
+  button, a text link in accent: "Add tunes from a file". It opens the assistant's
+  panel straight into the import: the piper picks a file, sees the import preview
+  below, and confirms. The tunes then appear in step 1's list and count towards
+  "Next". The round chat button itself still stays off first run. The link shows
+  only when the assistant is on and the piper is online. Not drawn on the canvas.
 - **Open.** A panel titled "Assistant" with "Close": a full-height sheet on a phone,
   a side panel on a wide screen. Before anything is asked it shows one sentence
   ("Ask me to change your tunes, sets, plans or settings. I'll show you every change
