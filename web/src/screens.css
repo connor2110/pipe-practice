@@ -362,6 +362,33 @@
   color: var(--border-strong);
 }
 
+/* Dragging by the grip doesn't scroll the page; the rest of the row still does. */
+.grip {
+  touch-action: none;
+  cursor: grab;
+}
+
+/* The row being dragged lifts slightly; the others slide aside to show where it lands. No gold. */
+[data-dragging='true'] {
+  position: relative;
+  z-index: 1;
+  background: var(--background);
+  box-shadow: 0 4px 14px rgba(14, 22, 38, 0.18);
+  outline: 1px solid var(--hairline);
+  border-radius: 10px;
+  cursor: grabbing;
+}
+
+[data-reordering='true'] {
+  transition: transform 150ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-reordering='true'] {
+    transition: none;
+  }
+}
+
 .grip[aria-pressed='true'] {
   color: var(--accent);
   outline: 1px solid var(--border);
