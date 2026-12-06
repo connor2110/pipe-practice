@@ -10,6 +10,9 @@ public interface CurrentAccount {
     /** The account the practice from before accounts belongs to (migration V16). */
     long FIRST = 1;
 
+    /** No one signed in: no account has it, so nothing is seen and nothing can be saved. */
+    long NOBODY = 0;
+
     /** The current account's id. */
     long id();
 }

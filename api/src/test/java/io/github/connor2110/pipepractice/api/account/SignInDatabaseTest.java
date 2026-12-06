@@ -1,0 +1,140 @@
+package io.github.connor2110.pipepractice.api.account;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
+
+import io.github.connor2110.pipepractice.api.DatabaseTest;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.config.oauth2.client.CommonOAuth2Provider;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
+import org.springframework.security.oauth2.client.registration.ClientRegistration;
+import org.springframework.security.oauth2.core.oidc.OidcIdToken;
+import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+
+/**
+ * With Google's client set up, pipers sign in (SecurityConfig): nothing but /health and /account
+ * without it, each piper's own data once in, changes only with the CSRF token, and accounts found,
+ * made or refused as DESIGN.md says. Google itself is stood in for; all data is made up.
+ */
+@DatabaseTest
+@TestPropertySource(properties = {"GOOGLE_CLIENT_ID=made-up-client", "GOOGLE_CLIENT_SECRET=made-up-secret"})
+class SignInDatabaseTest {
+
+    @Autowired
+    private MockMvcTester mvc;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private Accounts accounts;
+
+    @BeforeEach
+    void startEmpty() {
+        jdbc.update("DELETE FROM account WHERE id <> 1");
+        jdbc.update("UPDATE account SET provider = NULL, subject = NULL, email = NULL, name = NULL WHERE id = 1");
+        jdbc.execute("TRUNCATE tune RESTART IDENTITY CASCADE");
+    }
+
+    @Test
+    void withoutSigningInOnlyHealthAndTheAccountAnswer() {
+        assertThat(mvc.get().uri("/tunes").exchange()).hasStatus(HttpStatus.UNAUTHORIZED);
+        assertThat(mvc.get().uri("/settings").exchange()).hasStatus(HttpStatus.UNAUTHORIZED);
+        assertThat(mvc.get().uri("/health").exchange()).hasStatusOk();
+        assertThat(mvc.get().uri("/account").exchange()).bodyJson().isLenientlyEqualTo("""
+                {"signInRequired": true, "providers": ["google"], "signedIn": false}
+                """);
+        // Signing in starts with Google.
+        var start = mvc.get().uri("/oauth2/authorization/google").exchange();
+        assertThat(start).hasStatus(HttpStatus.FOUND);
+        assertThat(start.getResponse().getHeader("Location")).startsWith("https://accounts.google.com/");
+    }
+
+    @Test
+    void eachSignedInPiperSeesTheirOwnAndChangesNeedTheToken() {
+        accounts.signIn("GOOGLE", "made-up-1", "first@example.com", "First Piper");
+        accounts.signIn("GOOGLE", "made-up-2", "second@example.com", "Second Piper");
+
+        assertThat(mvc.post().uri("/tunes").with(as("made-up-1"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"Reel A\", \"type\": \"REEL\"}").exchange())
+                .hasStatus(HttpStatus.FORBIDDEN);
+        assertThat(mvc.post().uri("/tunes").with(as("made-up-1")).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"Reel A\", \"type\": \"REEL\"}").exchange())
+                .hasStatus(HttpStatus.CREATED);
+
+        assertThat(mvc.get().uri("/tunes").with(as("made-up-1")).exchange())
+                .bodyJson().extractingPath("$[*].name").asArray().containsExactly("Reel A");
+        assertThat(mvc.get().uri("/tunes").with(as("made-up-2")).exchange())
+                .bodyJson().extractingPath("$.length()").isEqualTo(0);
+        assertThat(mvc.get().uri("/account").with(as("made-up-2")).exchange())
+                .bodyJson().isLenientlyEqualTo("""
+                        {"signInRequired": true, "signedIn": true, "provider": "GOOGLE", "email": "second@example.com",
+                         "name": "Second Piper"}
+                        """);
+        assertThat(mvc.post().uri("/sign-out").with(as("made-up-2")).with(csrf()).exchange()).hasStatus(HttpStatus.NO_CONTENT);
+    }
+
+    @Test
+    void theFirstToSignInTakesOverTheFirstAccountAndOthersGetTheirOwn() {
+        assertThat(accounts.signIn("GOOGLE", "made-up-1", "first@example.com", "First Piper")).isEqualTo(CurrentAccount.FIRST);
+        long second = accounts.signIn("GOOGLE", "made-up-2", "second@example.com", "Second Piper");
+        assertThat(second).isNotEqualTo(CurrentAccount.FIRST);
+        // Signing in again finds the same account, and brings its email and name up to date.
+        assertThat(accounts.signIn("GOOGLE", "made-up-2", "new@example.com", "Second Piper")).isEqualTo(second);
+        assertThat(accounts.find(second)).hasValueSatisfying(account -> assertThat(account.email()).isEqualTo("new@example.com"));
+        // The same email through the other service is told which to use.
+        assertThatExceptionOfType(Accounts.SignedUpTheOtherWay.class)
+                .isThrownBy(() -> accounts.signIn("APPLE", "made-up-3", "FIRST@example.com", null))
+                .satisfies(refused -> assertThat(refused.provider()).isEqualTo("GOOGLE"));
+    }
+
+    @Test
+    void comingBackFromGoogleKeepsTheAccountInTheSessionOrSaysWhichServiceToUse() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        SecurityConfig.signedIn(request, response, google("made-up-1", "first@example.com"), accounts);
+
+        assertThat(response.getRedirectedUrl()).isEqualTo("/");
+        assertThat(accounts.idOf("GOOGLE", "made-up-1")).contains(CurrentAccount.FIRST);
+
+        accounts.signIn("APPLE", "made-up-apple", "second@example.com", null);
+        MockHttpServletRequest refused = new MockHttpServletRequest();
+        MockHttpServletResponse toTheApp = new MockHttpServletResponse();
+        SecurityConfig.signedIn(refused, toTheApp, google("made-up-2", "second@example.com"), accounts);
+
+        assertThat(toTheApp.getRedirectedUrl()).isEqualTo("/?sign-in=apple");
+        assertThat(refused.getSession(false)).isNull();
+    }
+
+    /** Google's client, as SignInClients sets it up from the test's properties. */
+    private static final ClientRegistration GOOGLE = CommonOAuth2Provider.GOOGLE.getBuilder("google")
+            .clientId("made-up-client").clientSecret("made-up-secret").build();
+
+    /** Signed in with Google as this piper. */
+    private static RequestPostProcessor as(String subject) {
+        return oidcLogin().clientRegistration(GOOGLE).idToken(token -> token.subject(subject));
+    }
+
+    private static OAuth2AuthenticationToken google(String subject, String email) {
+        OidcIdToken token = new OidcIdToken("made-up-token", Instant.now(), Instant.now().plusSeconds(60),
+                Map.of("sub", subject, "email", email, "name", "A Piper"));
+        DefaultOidcUser user = new DefaultOidcUser(List.of(new SimpleGrantedAuthority("OIDC_USER")), token);
+        return new OAuth2AuthenticationToken(user, user.getAuthorities(), "google");
+    }
+}
