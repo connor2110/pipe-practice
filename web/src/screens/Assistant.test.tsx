@@ -61,6 +61,7 @@ beforeEach(() => {
     if (path === '/api/assistant/proposals/p-1/undo') return Response.json({ text: 'Took 3 tunes back out.', added: 3, left: [] })
     if (path === '/api/assistant/proposals/p-2/apply') return Response.json({ text: 'Saved MSR focus.', added: 1, left: [] })
     if (path === '/api/assistant/proposals/p-4/apply') return Response.json({ text: 'Saved Short MSR.', added: 1, left: [] })
+    if (path === '/api/assistant/proposals/p-3/apply') return Response.json({ text: 'Paused 2 tunes.', added: 2, left: [] })
     if (path === '/api/tune-types') return Response.json(types)
     if (path === '/api/formats') return Response.json(formats)
     if (path === '/api/fixed-sets') return Response.json([])
@@ -95,6 +96,7 @@ test('opened, it says what it does, offers starting points and shows the allowan
 
   expect(within(panel).getByText(/I'll show you every change before it's saved/)).toBeInTheDocument()
   expect(within(panel).getByRole('button', { name: 'Add tunes from a file' })).toBeInTheDocument()
+  expect(within(panel).getByRole('button', { name: "What haven't I played lately?" })).toBeInTheDocument()
   expect(within(panel).getByText('28 of 40 messages left this month')).toBeInTheDocument()
   expect(within(panel).getByRole('button', { name: 'Send' })).toBeDisabled()
 
@@ -144,6 +146,28 @@ test('a tune list becomes a preview; nothing is added until Add, and Undo takes 
   expect(await within(panel).findByText('Took 3 tunes back out.')).toBeInTheDocument()
   expect(within(panel).queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
   expect(onChanged).toHaveBeenCalledTimes(2)
+})
+
+test('pausing names the tunes, with the action and "Don\'t", and is saved on a yes', async () => {
+  replies.push(() => Response.json({
+    text: "I'll pause these two. I can't set a date to unpause them.", stoppedEarly: false, allowance,
+    proposals: [{ id: 'p-3', kind: 'SET_ROTATION', tunes: null, plan: null,
+      rotation: { inRotation: false, tunes: [{ id: 1, name: 'Made-up Reel' }, { id: 2, name: 'Made-up Jig' }], alreadySo: ['Made-up Air'] } }],
+  }))
+  const panel = await openIt()
+  await userEvent.click(within(panel).getByRole('button', { name: 'Pause or unpause tunes' }))
+  expect(within(panel).getByLabelText('Message')).toHaveValue('Pause ')
+  await userEvent.type(within(panel).getByLabelText('Message'), 'my reel and jig until March{Enter}')
+
+  const card = await within(panel).findByRole('region', { name: 'Pause 2 tunes' })
+  expect(within(card).getByText('Made-up Reel')).toBeInTheDocument()
+  expect(within(card).getByText('Already paused: Made-up Air')).toBeInTheDocument()
+  expect(within(panel).getByText(/I can't set a date to unpause them/)).toBeInTheDocument()
+  expect(within(panel).getByRole('button', { name: "Don't" })).toBeInTheDocument()
+
+  await userEvent.click(within(panel).getByRole('button', { name: 'Pause 2 tunes' }))
+  expect(calls.some((call) => call.path === '/api/assistant/proposals/p-3/apply')).toBe(true)
+  expect(await within(panel).findByText('Paused 2 tunes.')).toBeInTheDocument()
 })
 
 test('Cancel saves nothing', async () => {

@@ -82,6 +82,10 @@ public class TuneEntity {
         this.inRotation = inRotation;
     }
 
+    void setInRotation(boolean inRotation) {
+        this.inRotation = inRotation;
+    }
+
     void setFocus(boolean focus) {
         this.focus = focus;
     }

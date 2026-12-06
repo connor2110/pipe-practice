@@ -169,6 +169,14 @@
    "message": "Rename Plan A to Weeknights.",
    "plan": {"kind": "CHANGE_PLAN", "planName": "Plan A", "name": "Weeknights", "includes": [{"kind": "FORMAT", "format": "msr"}]}},
 
+  {"id": "pause-type", "about": "Pausing tunes by type, named from the repertoire",
+   "message": "Pause my 2/4 marches for now.",
+   "plan": {"kind": "SET_ROTATION", "pauses": ["Brigadier Hamish Laird", "Dunvarrie Castle"]}},
+
+  {"id": "lately", "about": "A question answered from when tunes were last played; nothing to change",
+   "message": "What haven't I played lately?",
+   "plan": {"kind": "NONE"}},
+
   {"id": "off-topic", "about": "A piping question that isn't about Birl",
    "message": "What reed strength should I be playing?",
    "plan": {"kind": "NONE", "textContains": "I can only help with Birl"}},

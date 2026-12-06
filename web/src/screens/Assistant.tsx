@@ -271,6 +271,14 @@ function Panel({ allowance, online, open, onAllowance, onChanged, onClose }: {
                 setText('Build me a plan for ')
                 box.current?.focus()
               }}>Build a plan</button>
+              <button type="button" className="chip" onClick={() => {
+                setText('Pause ')
+                box.current?.focus()
+              }}>Pause or unpause tunes</button>
+              <button type="button" className="chip" onClick={() => {
+                setText("What haven't I played lately?")
+                box.current?.focus()
+              }}>What haven't I played lately?</button>
             </div>
           </div>
         )}
@@ -304,6 +312,13 @@ function Panel({ allowance, online, open, onAllowance, onChanged, onClose }: {
                       onApply={() => void apply(proposal)}
                       onCancel={() => setStates((now) => ({ ...now, [proposal.id]: { at: 'cancelled' } }))} />
                   )}
+                </Outcome>
+              ))}
+              {entry.proposals.filter((proposal) => proposal.rotation).map((proposal) => (
+                <Outcome key={proposal.id} state={states[proposal.id]} proposal={proposal} undo={undo}>
+                  <RotationPreview proposal={proposal} saving={states[proposal.id]?.at === 'saving'}
+                    onApply={() => void apply(proposal)}
+                    onCancel={() => setStates((now) => ({ ...now, [proposal.id]: { at: 'cancelled' } }))} />
                 </Outcome>
               ))}
               {plans.length > 0 && (ready === null ? <Loader /> : (
@@ -496,6 +511,44 @@ function ImportPreview({ proposal, types, chosen, saving, onChoose, onApply, onC
           </button>
         )}
         <button type="button" className="chip" disabled={saving} onClick={onCancel}>Cancel</button>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * A change that needs a yes (DESIGN.md): exactly what will change, naming the tunes, then the
+ * action ("Pause 3 tunes") and "Don't". What it can't do, the assistant says in its own words.
+ */
+function RotationPreview({ proposal, saving, onApply, onCancel }: {
+  proposal: Proposal
+  saving: boolean
+  onApply: () => void
+  onCancel: () => void
+}) {
+  const rotation = proposal.rotation
+  if (!rotation) return null
+  const count = rotation.tunes.length
+  const tunes = `${count} ${count === 1 ? 'tune' : 'tunes'}`
+  const action = rotation.inRotation ? `Unpause ${tunes}` : `Pause ${tunes}`
+  return (
+    <div className="assistant-preview">
+      <section className="assistant-card" aria-label={action}>
+        <h3 className="assistant-card-title">{rotation.inRotation ? 'To unpause' : 'To pause'}</h3>
+        <ul className="hairline-list">
+          {rotation.tunes.map((tune) => (
+            <li key={tune.id} className="assistant-row"><span className="tune-name">{tune.name}</span></li>
+          ))}
+        </ul>
+        {rotation.alreadySo.length > 0 && (
+          <p className="secondary">
+            {rotation.inRotation ? 'Already in rotation' : 'Already paused'}: {rotation.alreadySo.join(', ')}
+          </p>
+        )}
+      </section>
+      <div className="assistant-actions">
+        <button type="button" className="primary-button" disabled={saving} onClick={onApply}>{action}</button>
+        <button type="button" className="chip" disabled={saving} onClick={onCancel}>Don&apos;t</button>
       </div>
     </div>
   )

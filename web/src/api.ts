@@ -326,8 +326,10 @@ export interface ImportTune {
 /** A change the assistant proposes: nothing is saved until the piper says yes. */
 export interface Proposal {
   id: string
-  kind: 'ADD_TUNES' | 'ADD_PLAN' | 'CHANGE_PLAN'
+  kind: 'ADD_TUNES' | 'ADD_PLAN' | 'CHANGE_PLAN' | 'SET_ROTATION'
   tunes: { tunes: ImportTune[]; alreadyHave: string[] } | null
+  /** Tunes to pause (inRotation false) or unpause, by name; and any that are that way already. */
+  rotation?: { inRotation: boolean; tunes: { id: number; name: string }[]; alreadySo: string[] } | null
   /** A plan to add (no planId) or a change to one, with it as it was. Blocks as Claude gave them. */
   plan: {
     planId: number | null

@@ -42,6 +42,7 @@ public class Proposals {
     static final String ADD_TUNES = "ADD_TUNES";
     static final String ADD_PLAN = "ADD_PLAN";
     static final String CHANGE_PLAN = "CHANGE_PLAN";
+    static final String SET_ROTATION = "SET_ROTATION";
 
     /** At most this many tunes in one list. */
     static final int MAX_TUNES = 300;
@@ -51,10 +52,22 @@ public class Proposals {
     }
 
     /**
-     * A proposal as the app shows it (DESIGN.md, "Import preview" and "Plan preview"): the tunes to
-     * add, or the plan to add or change (one of the two, by kind).
+     * A proposal as the app shows it (DESIGN.md, "Import preview", "Plan preview" and "A change that
+     * needs a yes"): the tunes to add, the plan to add or change, or tunes to pause or unpause (one
+     * of the three, by kind).
      */
-    public record Proposal(UUID id, String kind, TuneImport tunes, PlanProposal plan) {
+    public record Proposal(UUID id, String kind, TuneImport tunes, PlanProposal plan, RotationProposal rotation) {
+    }
+
+    /** A tune to pause or unpause, by id, with its name for the piper to read. */
+    public record RotationTune(long id, String name) {
+    }
+
+    /**
+     * Tunes to pause ({@code inRotation} false) or unpause (true), named; and any the piper named
+     * that are that way already, which nothing changes.
+     */
+    public record RotationProposal(boolean inRotation, List<RotationTune> tunes, List<String> alreadySo) {
     }
 
     /**
@@ -136,7 +149,7 @@ public class Proposals {
         }
         TuneImport preview = new TuneImport(List.copyOf(toAdd), List.copyOf(alreadyHave));
         ProposalEntity saved = proposals.save(new ProposalEntity(ADD_TUNES, json.writeValueAsString(preview)));
-        return new Proposal(saved.getId(), ADD_TUNES, preview, null);
+        return new Proposal(saved.getId(), ADD_TUNES, preview, null, null);
     }
 
     /**
@@ -148,7 +161,7 @@ public class Proposals {
         plans.check(plan);
         PlanProposal preview = new PlanProposal(null, plan, null);
         ProposalEntity saved = proposals.save(new ProposalEntity(ADD_PLAN, json.writeValueAsString(preview)));
-        return new Proposal(saved.getId(), ADD_PLAN, null, preview);
+        return new Proposal(saved.getId(), ADD_PLAN, null, preview, null);
     }
 
     /** Proposes a change to one of the piper's plans, checked the same way, keeping it as it is for Undo. */
@@ -158,7 +171,37 @@ public class Proposals {
         plans.check(plan);
         PlanProposal preview = new PlanProposal(planId, plan, before);
         ProposalEntity saved = proposals.save(new ProposalEntity(CHANGE_PLAN, json.writeValueAsString(preview)));
-        return new Proposal(saved.getId(), CHANGE_PLAN, null, preview);
+        return new Proposal(saved.getId(), CHANGE_PLAN, null, preview, null);
+    }
+
+    /**
+     * Proposes pausing or unpausing these tunes (DESIGN.md, "A change that needs a yes"). Each must
+     * be one of the piper's; a tune already that way is named, not changed. A paused tune stays in
+     * the repertoire, and Birl doesn't bring it up until it's unpaused.
+     */
+    @Transactional
+    public Proposal proposeRotation(List<Long> ids, boolean inRotation) {
+        if (ids.isEmpty() || ids.size() > MAX_TUNES) {
+            throw new IllegalArgumentException("Give between 1 and " + MAX_TUNES + " tune ids");
+        }
+        List<RotationTune> change = new ArrayList<>();
+        List<String> already = new ArrayList<>();
+        for (long tuneId : new java.util.LinkedHashSet<>(ids)) {
+            TuneEntity tune = stored.findOneById(tuneId)
+                    .orElseThrow(() -> new IllegalArgumentException("No tune with id " + tuneId + " (see list_tunes)"));
+            if (tune.isInRotation() == inRotation) {
+                already.add(tune.getName());
+            } else {
+                change.add(new RotationTune(tuneId, tune.getName()));
+            }
+        }
+        if (change.isEmpty()) {
+            throw new IllegalArgumentException("Those tunes are " + (inRotation ? "in rotation" : "paused")
+                    + " already: nothing to change");
+        }
+        RotationProposal preview = new RotationProposal(inRotation, List.copyOf(change), List.copyOf(already));
+        ProposalEntity saved = proposals.save(new ProposalEntity(SET_ROTATION, json.writeValueAsString(preview)));
+        return new Proposal(saved.getId(), SET_ROTATION, null, null, preview);
     }
 
     private TuneImport.Tune place(String name, TuneType given, boolean fromList) {
@@ -199,6 +242,9 @@ public class Proposals {
         if (proposal.isApplied()) {
             throw new ConflictException("That's already done");
         }
+        if (proposal.getKind().equals(SET_ROTATION)) {
+            return applyRotation(proposal);
+        }
         if (!proposal.getKind().equals(ADD_TUNES)) {
             return applyPlan(proposal);
         }
@@ -219,6 +265,51 @@ public class Proposals {
         String text = "Added " + count(added.size()) + "."
                 + (left.isEmpty() ? "" : " " + left.size() + " still need" + (left.size() == 1 ? "s" : "") + " a type.");
         return new Done(text, added.size(), left);
+    }
+
+    /**
+     * Pauses or unpauses the tunes, each as it is now: one deleted since is passed over, and one
+     * already that way isn't counted. Notes which it changed, for Undo.
+     */
+    private Done applyRotation(ProposalEntity proposal) {
+        RotationProposal preview = json.readValue(proposal.getPayload(), RotationProposal.class);
+        List<Long> changed = new ArrayList<>();
+        for (RotationTune tune : preview.tunes()) {
+            Optional<TuneEntity> now = stored.findOneById(tune.id());
+            if (now.isPresent() && now.get().isInRotation() != preview.inRotation()) {
+                tunes.setInRotation(tune.id(), preview.inRotation());
+                changed.add(tune.id());
+            }
+        }
+        proposal.applied(json.writeValueAsString(changed));
+        String text = preview.inRotation() ? "Put " + count(changed.size()) + " back in rotation."
+                : "Paused " + count(changed.size()) + ".";
+        return new Done(text, changed.size(), List.of());
+    }
+
+    /**
+     * Takes a pause or unpause back: each tune it changed goes back, unless the piper has changed
+     * it again since (or deleted it), which is theirs, and left.
+     */
+    private Done undoRotation(ProposalEntity proposal) {
+        RotationProposal preview = json.readValue(proposal.getPayload(), RotationProposal.class);
+        List<Long> changed = json.readValue(proposal.getMade(), new TypeReference<List<Long>>() { });
+        int back = 0;
+        int kept = 0;
+        for (long tuneId : changed) {
+            Optional<TuneEntity> now = stored.findOneById(tuneId);
+            if (now.isPresent() && now.get().isInRotation() == preview.inRotation()) {
+                tunes.setInRotation(tuneId, !preview.inRotation());
+                back++;
+            } else {
+                kept++;
+            }
+        }
+        proposal.undone();
+        String text = (preview.inRotation() ? "Paused " + count(back) + " again." : "Put " + count(back) + " back in rotation.")
+                + (kept == 0 ? "" : " " + kept + " left as " + (kept == 1 ? "it is" : "they are")
+                        + ", as you've changed " + (kept == 1 ? "it" : "them") + " since.");
+        return new Done(text, back, List.of());
     }
 
     /** Adds or changes the plan, through PlanService as the Plans screen does, checked again now. */
@@ -246,6 +337,9 @@ public class Proposals {
         ProposalEntity proposal = find(id);
         if (!proposal.isApplied() || proposal.isUndone()) {
             throw new ConflictException("There's nothing to undo");
+        }
+        if (proposal.getKind().equals(SET_ROTATION)) {
+            return undoRotation(proposal);
         }
         if (!proposal.getKind().equals(ADD_TUNES)) {
             return undoPlan(proposal);

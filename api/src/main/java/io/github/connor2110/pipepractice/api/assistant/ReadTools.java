@@ -6,9 +6,12 @@ import static io.github.connor2110.pipepractice.api.assistant.Schemas.tool;
 
 import com.anthropic.models.messages.Tool;
 import io.github.connor2110.pipepractice.api.name.TuneNames;
+import io.github.connor2110.pipepractice.api.session.PracticeData;
 import io.github.connor2110.pipepractice.api.tune.TuneService;
+import io.github.connor2110.pipepractice.engine.Progress;
 import io.github.connor2110.pipepractice.engine.model.TuneKey;
 import io.github.connor2110.pipepractice.engine.model.TuneType;
+import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -33,6 +36,36 @@ class ReadTools {
      */
     record ListedTune(long id, String name, TuneType type, int lengthSeconds, Integer parts, boolean inRotation,
             boolean focus, TuneKey key) {
+    }
+
+    /**
+     * A tune with how often and when it was last played, from the practice log: only that, not the
+     * nights themselves (docs/PRIVACY.md, "The assistant").
+     */
+    record LastPlayed(long id, String name, TuneType type, boolean inRotation, int plays, LocalDate lastPlayed) {
+    }
+
+    @Bean
+    AssistantTool listLastPlayed(PracticeData data) {
+        return new AssistantTool() {
+            @Override
+            public Tool definition() {
+                return tool("list_last_played", "Each of the piper's tunes with how many times it has been played and "
+                        + "the date it was last played (null if never), and today's date: for questions such as what "
+                        + "hasn't been played lately.", Map.of());
+            }
+
+            @Override
+            public Object run(Map<String, Object> input) {
+                LocalDate today = LocalDate.now(AssistantAllowance.UK);
+                PracticeData.Snapshot snapshot = data.asOf(today);
+                List<LastPlayed> tunes = Progress.of(snapshot.repertoire(), snapshot.log(), today).tunes().stream()
+                        .map(tune -> new LastPlayed(Long.parseLong(tune.tune().id()), tune.tune().name(), tune.tune().type(),
+                                tune.tune().inRotation(), tune.plays(), tune.lastPlayed().orElse(null)))
+                        .toList();
+                return Map.of("today", today, "tunes", tunes);
+            }
+        };
     }
 
     @Bean
