@@ -73,9 +73,9 @@ services:
     image: caddy:2.10-alpine
     restart: unless-stopped
     environment:
-      # The address Caddy serves and gets a certificate for: birlpractice.com on the server;
+      # The address Caddy serves and gets a certificate for: usebirl.co.uk on the server;
       # "localhost" gives a local certificate, for trying the stack (CI does).
-      SITE_ADDRESS: ${SITE_ADDRESS:-birlpractice.com}
+      SITE_ADDRESS: ${SITE_ADDRESS:-usebirl.co.uk}
     ports:
       - "80:80"
       - "443:443"

@@ -42,7 +42,7 @@ Connor's to do: the AWS account, billing and the server itself (`infra/`, with i
    systemctl enable --now birl-deploy.timer birl-backup.timer birl-restore-test.timer birl-metrics.timer
    ```
 7. Run `./deploy.sh` once by hand, then `./backup.sh` and `./restore-test.sh`, and check all three pass.
-8. Point `birlpractice.com` at the server's static IP. Caddy gets the certificate on the first visit.
+8. Point `usebirl.co.uk` at the server's static IP: an A record at GoDaddy, where the domain's DNS is. Caddy gets the certificate on the first visit.
 
 ## Checking on it
 
