@@ -42,6 +42,11 @@ public class AssistantAllowance {
         this.limit = limit;
     }
 
+    /** Messages a month. 0 switches the assistant off. */
+    public int limit() {
+        return limit;
+    }
+
     static LocalDate thisMonth() {
         return LocalDate.now(UK).withDayOfMonth(1);
     }

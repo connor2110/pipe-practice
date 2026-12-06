@@ -3,7 +3,10 @@ package io.github.connor2110.pipepractice.api;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.anthropic.core.ObjectMappers;
+import com.anthropic.core.JsonValue;
+import com.anthropic.core.http.Headers;
 import com.anthropic.errors.AnthropicIoException;
+import com.anthropic.errors.BadRequestException;
 import com.anthropic.models.messages.Message;
 import io.github.connor2110.pipepractice.api.assistant.AssistantModel;
 import java.time.LocalDate;
@@ -34,7 +37,12 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 class AssistantAllowanceDatabaseTest {
 
     static final AtomicInteger CALLS = new AtomicInteger();
+    /** Claude down from the start. */
     static final AtomicBoolean DOWN = new AtomicBoolean();
+    /** Claude answers once (asking for the piper's tunes), then goes down. */
+    static final AtomicBoolean DOWN_AFTER_FIRST = new AtomicBoolean();
+    /** Claude refuses the request as it is (a 400). */
+    static final AtomicBoolean REFUSES = new AtomicBoolean();
 
     @TestConfiguration
     static class StandIn {
@@ -42,16 +50,25 @@ class AssistantAllowanceDatabaseTest {
         @Primary
         AssistantModel standInClaude() {
             return params -> {
-                CALLS.incrementAndGet();
-                if (DOWN.get()) {
+                int call = CALLS.incrementAndGet();
+                if (DOWN.get() || (DOWN_AFTER_FIRST.get() && call > 1)) {
                     throw new AnthropicIoException("Made-up network failure", new java.io.IOException("made up"));
                 }
+                if (REFUSES.get()) {
+                    throw BadRequestException.builder().headers(Headers.builder().build())
+                            .body(JsonValue.from(java.util.Map.of("type", "error", "error",
+                                    java.util.Map.of("type", "invalid_request_error", "message", "Made up: prompt is too long"))))
+                            .build();
+                }
+                String content = DOWN_AFTER_FIRST.get()
+                        ? "[{\"type\": \"tool_use\", \"id\": \"toolu_1\", \"name\": \"list_tunes\", \"input\": {}}]"
+                        : "[{\"type\": \"text\", \"text\": \"Hello.\"}]";
                 try {
                     return ObjectMappers.jsonMapper().readValue("""
                             {"id": "msg_made_up", "type": "message", "role": "assistant", "model": "claude-sonnet-5-5",
-                             "content": [{"type": "text", "text": "Hello."}], "stop_reason": "end_turn",
+                             "content": %s, "stop_reason": "%s",
                              "stop_sequence": null, "usage": {"input_tokens": 100, "output_tokens": 10}}
-                            """, Message.class);
+                            """.formatted(content, DOWN_AFTER_FIRST.get() ? "tool_use" : "end_turn"), Message.class);
                 } catch (Exception e) {
                     throw new IllegalStateException(e);
                 }
@@ -70,6 +87,8 @@ class AssistantAllowanceDatabaseTest {
         Tables.empty(jdbc);
         CALLS.set(0);
         DOWN.set(false);
+        DOWN_AFTER_FIRST.set(false);
+        REFUSES.set(false);
     }
 
     private MvcTestResult send(String json) {
@@ -109,6 +128,27 @@ class AssistantAllowanceDatabaseTest {
 
         assertThat(hello()).hasStatus(HttpStatus.SERVICE_UNAVAILABLE).bodyJson().extractingPath("$.detail")
                 .isEqualTo("The assistant can't be reached just now. Nothing was changed. Try again in a minute.");
+        assertThat(mvc.get().uri("/assistant").exchange()).bodyJson().extractingPath("$.allowance.used").isEqualTo(0);
+    }
+
+    @Test
+    void aMessageClaudeAnsweredBeforeFailingIsKeptWithWhatItUsed() {
+        DOWN_AFTER_FIRST.set(true);
+
+        assertThat(hello()).hasStatus(HttpStatus.SERVICE_UNAVAILABLE);
+        assertThat(CALLS.get()).isEqualTo(2);
+        // Claude's first answer was paid for: the message is used, and its tokens counted.
+        assertThat(jdbc.queryForList("SELECT messages || ' ' || input_tokens || ' ' || output_tokens FROM assistant_month",
+                String.class)).containsExactly("1 100 10");
+    }
+
+    @Test
+    void aRequestClaudeWontTakeSaysSoWithoutTryAgainAndCostsNothing() {
+        REFUSES.set(true);
+
+        assertThat(hello()).hasStatus(HttpStatus.UNPROCESSABLE_CONTENT).bodyJson().extractingPath("$.detail")
+                .isEqualTo("The assistant couldn't take that message. Nothing was changed. Try a shorter message or a "
+                        + "smaller file.");
         assertThat(mvc.get().uri("/assistant").exchange()).bodyJson().extractingPath("$.allowance.used").isEqualTo(0);
     }
 

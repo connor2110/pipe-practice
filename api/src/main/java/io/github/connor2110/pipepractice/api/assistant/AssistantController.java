@@ -74,17 +74,18 @@ class AssistantController {
      */
     @GetMapping
     StatusBody status() {
-        return assistant.enabled() ? new StatusBody(true, allowance.current()) : new StatusBody(false, null);
+        return on() ? new StatusBody(true, allowance.current()) : new StatusBody(false, null);
     }
 
     /**
      * The piper's message, answered. It takes one of the month's messages (none left is a 429,
-     * saying when they start again); one that never reached Claude is given back. The file is read
+     * saying when they start again); one that never reached Claude is given back, and one that did
+     * is kept, with what it used, whatever failed after. The file is read
      * first, so one Birl can't read costs nothing.
      */
     @PostMapping("/messages")
     MessageReply message(@Valid @RequestBody MessageRequest body) {
-        if (!assistant.enabled()) {
+        if (!on()) {
             throw new ConflictException("The assistant isn't switched on here");
         }
         UploadedFile file = body.file() == null ? null : UploadedFile.read(body.file().name(), body.file().data());
@@ -97,12 +98,23 @@ class AssistantController {
         try {
             reply = assistant.answer(body.history().stream().map(turn -> new Assistant.Turn(turn.role(), turn.text()))
                     .toList(), body.message(), file);
-        } catch (RuntimeException failed) {
-            allowance.giveBack(month);
-            throw failed;
+        } catch (Assistant.Stopped stopped) {
+            // Given back only if Claude never answered: once it has, the message is used and its
+            // tokens were paid for, so they're counted, whatever failed after.
+            if (stopped.reachedClaude()) {
+                allowance.spent(month, stopped.usage());
+            } else {
+                allowance.giveBack(month);
+            }
+            throw stopped;
         }
         allowance.spent(month, reply.usage());
         return new MessageReply(reply.text(), reply.usage(), reply.stoppedEarly(), reply.proposals(), allowance.current());
+    }
+
+    /** On here: a key for Claude, and an allowance of at least one message (0 switches it off). */
+    private boolean on() {
+        return assistant.enabled() && allowance.limit() > 0;
     }
 
     /** The piper's yes to a proposal: Birl's own code makes it, and says what it did. */
