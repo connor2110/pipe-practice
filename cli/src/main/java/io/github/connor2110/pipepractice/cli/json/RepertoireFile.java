@@ -150,6 +150,17 @@ public record RepertoireFile(
             throw new IllegalArgumentException(
                     "A block needs exactly one of format, type, fixedSet, anyFixedSet or timed: " + block);
         }
+        // Several tunes of one type are one item (docs/PLAN.md section 9), as the app saves them:
+        // "2 sets of 3" is one set of 6, at most 20. Piobaireachd are each an item of their own.
+        if (kinds.getFirst() instanceof ItemKind.OfType(TuneType type, int size)) {
+            long tunes = (long) size * count;
+            if (tunes > 20) {
+                throw new IllegalArgumentException("A block of one type takes at most 20 tunes: " + block);
+            }
+            return type == TuneType.PIOBAIREACHD
+                    ? new Block(new ItemKind.OfType(type, 1), (int) tunes)
+                    : new Block(new ItemKind.OfType(type, (int) tunes), 1);
+        }
         return new Block(kinds.getFirst(), count);
     }
 

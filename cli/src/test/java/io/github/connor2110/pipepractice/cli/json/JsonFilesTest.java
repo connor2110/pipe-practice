@@ -122,6 +122,34 @@ class JsonFilesTest {
     }
 
     @Test
+    void severalSetsOfOneTypeAreOneItem() throws IOException {
+        Path file = write("""
+                { "settings": { "usualMinutes": 30 },
+                  "sessionPlans": [ { "id": "A", "name": "A", "position": 1,
+                                      "blocks": [ { "type": "6/8 march", "size": 3, "count": 2 }, { "format": "msr", "count": 2 },
+                                                  { "type": "piobaireachd", "count": 2 } ] } ] }
+                """);
+
+        // Piobaireachd are the exception: each an item of its own, so a short night can drop one.
+        assertThat(JsonFiles.readSetup(file).plans().getFirst().blocks()).containsExactly(
+                new Block(new ItemKind.OfType(TuneType.MARCH_6_8, 6), 1),
+                new Block(new ItemKind.OfFormat("msr"), 2),
+                new Block(new ItemKind.OfType(TuneType.PIOBAIREACHD, 1), 2));
+    }
+
+    @Test
+    void aBlockOfOneTypeTakesAtMostTwentyTunes() throws IOException {
+        Path file = write("""
+                { "settings": { "usualMinutes": 30 },
+                  "sessionPlans": [ { "id": "A", "name": "A", "position": 1,
+                                      "blocks": [ { "type": "reel", "size": 5, "count": 5 } ] } ] }
+                """);
+
+        assertThatIllegalArgumentException().isThrownBy(() -> JsonFiles.readSetup(file))
+                .withMessageStartingWith("A block of one type takes at most 20 tunes");
+    }
+
+    @Test
     void aTuneCanBeAFocusTuneAndHaveAKeyAndAPlanAWarmUp() throws IOException {
         Path file = write("""
                 { "settings": { "usualMinutes": 30 },
