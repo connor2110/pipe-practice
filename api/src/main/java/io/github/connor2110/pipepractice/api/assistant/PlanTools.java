@@ -19,6 +19,8 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
 
 /**
@@ -109,8 +111,19 @@ class PlanTools {
         };
     }
 
+    /**
+     * A read-only transaction for a tool that reads an entity's collections (a set's tunes, a
+     * format's slots). The tools run outside any transaction, and those collections load lazily, so
+     * without one they fail (LazyInitializationException; the model test, 6 Dec 2026).
+     */
+    private static TransactionTemplate reading(PlatformTransactionManager transactions) {
+        TransactionTemplate template = new TransactionTemplate(transactions);
+        template.setReadOnly(true);
+        return template;
+    }
+
     @Bean
-    AssistantTool listFormats(FormatRepository formats) {
+    AssistantTool listFormats(FormatRepository formats, PlatformTransactionManager transactions) {
         return new AssistantTool() {
             @Override
             public Tool definition() {
@@ -124,15 +137,16 @@ class PlanTools {
                 List<Object> all = new ArrayList<>();
                 Format.BUILT_IN.forEach(format -> all.add(Map.of("id", format.id(), "name", format.name(), "slots",
                         format.slots().stream().map(Enum::name).toList())));
-                formats.findAll().forEach(format -> all.add(Map.of("id", String.valueOf(format.getId()), "name",
-                        format.getName(), "slots", format.getSlots().stream().map(Enum::name).toList())));
+                reading(transactions).executeWithoutResult(status -> formats.findAll().forEach(format -> all.add(Map.of(
+                        "id", String.valueOf(format.getId()), "name", format.getName(),
+                        "slots", format.getSlots().stream().map(Enum::name).toList()))));
                 return all;
             }
         };
     }
 
     @Bean
-    AssistantTool listFixedSets(FixedSetRepository sets) {
+    AssistantTool listFixedSets(FixedSetRepository sets, PlatformTransactionManager transactions) {
         return new AssistantTool() {
             @Override
             public Tool definition() {
@@ -142,8 +156,9 @@ class PlanTools {
 
             @Override
             public Object run(Map<String, Object> input) {
-                return sets.findAll().stream().map(set -> Map.of("id", set.getId(), "name", set.getName(),
-                        "tuneIds", set.getTuneIds(), "inRotation", set.isInRotation())).toList();
+                return reading(transactions).execute(status -> sets.findAll().stream().map(set -> Map.of("id", set.getId(),
+                        "name", set.getName(), "tuneIds", List.copyOf(set.getTuneIds()), "inRotation", set.isInRotation()))
+                        .toList());
             }
         };
     }
