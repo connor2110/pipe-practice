@@ -91,6 +91,6 @@ class FormatController {
     }
 
     private FormatEntity find(long id) {
-        return formats.findById(id).orElseThrow(() -> new NotFoundException("format", id));
+        return formats.findOneById(id).orElseThrow(() -> new NotFoundException("format", id));
     }
 }

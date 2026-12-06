@@ -13,11 +13,17 @@ import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
 import java.util.ArrayList;
 import java.util.List;
+import org.hibernate.annotations.TenantId;
 
 /** A session plan: its name, its place in the rotation, and its blocks in order. */
 @Entity
 @Table(name = "session_plan")
 public class SessionPlanEntity {
+
+    /** Whose it is (migration V16): given and checked by Hibernate, from the current account (AccountScope). */
+    @TenantId
+    @Column(name = "account_id", nullable = false, updatable = false)
+    private Long accountId;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

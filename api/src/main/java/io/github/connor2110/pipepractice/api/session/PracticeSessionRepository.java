@@ -9,6 +9,12 @@ import org.springframework.data.repository.query.Param;
 
 public interface PracticeSessionRepository extends JpaRepository<PracticeSessionEntity, Long> {
 
+    /**
+     * The current account's practicesession with this id, by a query, so AccountScope's account
+     * restriction always applies (a lookup by id alone might not): another piper's is not found.
+     */
+    Optional<PracticeSessionEntity> findOneById(Long id);
+
     /** The log up to and including a date, oldest first; sessions on one date in the order logged. */
     List<PracticeSessionEntity> findAllByDateLessThanEqualOrderByDateAscIdAsc(LocalDate date);
 

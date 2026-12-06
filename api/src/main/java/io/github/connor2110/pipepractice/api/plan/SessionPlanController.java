@@ -149,7 +149,7 @@ class SessionPlanController {
     }
 
     private SessionPlanEntity find(long id) {
-        return plans.findById(id).orElseThrow(() -> new NotFoundException("session plan", id));
+        return plans.findOneById(id).orElseThrow(() -> new NotFoundException("session plan", id));
     }
 
     /** The request's blocks, checked: the right fields for each kind, and formats and sets that exist. */

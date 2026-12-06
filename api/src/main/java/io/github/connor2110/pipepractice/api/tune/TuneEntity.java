@@ -13,6 +13,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Duration;
 import org.hibernate.annotations.SQLRestriction;
+import org.hibernate.annotations.TenantId;
 
 /**
  * A row of the tune table. The engine's {@link Tune} is made from it with {@link #toEngine(boolean)}. A
@@ -22,6 +23,11 @@ import org.hibernate.annotations.SQLRestriction;
 @Table(name = "tune")
 @SQLRestriction("deleted = false")
 public class TuneEntity {
+
+    /** Whose it is (migration V16): given and checked by Hibernate, from the current account (AccountScope). */
+    @TenantId
+    @Column(name = "account_id", nullable = false, updatable = false)
+    private Long accountId;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

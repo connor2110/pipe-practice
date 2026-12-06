@@ -158,7 +158,7 @@ class SessionController {
     }
 
     private PracticeSessionEntity find(long id) {
-        return sessions.findById(id).orElseThrow(() -> new NotFoundException("session", id));
+        return sessions.findOneById(id).orElseThrow(() -> new NotFoundException("session", id));
     }
 
     /**

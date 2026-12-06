@@ -122,6 +122,6 @@ public class TuneService {
     }
 
     private TuneEntity find(long id) {
-        return tunes.findById(id).orElseThrow(() -> new NotFoundException("tune", id));
+        return tunes.findOneById(id).orElseThrow(() -> new NotFoundException("tune", id));
     }
 }

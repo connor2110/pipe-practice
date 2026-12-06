@@ -110,7 +110,7 @@ class FixedSetController {
     }
 
     private FixedSetEntity find(long id) {
-        return sets.findById(id).orElseThrow(() -> new NotFoundException("fixed set", id));
+        return sets.findOneById(id).orElseThrow(() -> new NotFoundException("fixed set", id));
     }
 
     /** The tunes with these ids; a 400 naming the first that doesn't exist. */
