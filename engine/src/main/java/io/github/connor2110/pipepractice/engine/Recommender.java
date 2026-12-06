@@ -105,7 +105,7 @@ public final class Recommender {
         }
         Need need = new Need(request.repertoire(), request.log(), request.date());
         LengthFitter.Fitting fitting = new LengthFitter.Fitting(
-                plan.blocks(), builder::buildByBlock, need::of, length);
+                plan.blocks(), builder::buildByBlock, need::of, length, request.settings().rest());
         return tooLong ? lengthFitter.shrink(fitting) : lengthFitter.grow(fitting);
     }
 

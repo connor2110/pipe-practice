@@ -31,6 +31,7 @@ final class SessionBuilder {
     private final LocalDate date;
     private final Optional<LocalDate> finalDaysStart;
     private final List<Block> blocks;
+    private final Duration rest;
 
     SessionBuilder(RecommendationRequest request, List<Block> blocks) {
         this.repertoire = request.repertoire();
@@ -38,6 +39,7 @@ final class SessionBuilder {
         this.date = request.date();
         this.finalDaysStart = DateCoverage.finalDaysStart(request.settings(), request.date());
         this.blocks = blocks;
+        this.rest = request.settings().rest();
     }
 
     /**
@@ -46,7 +48,7 @@ final class SessionBuilder {
      */
     Session build(List<Integer> counts) {
         Built built = fill(counts);
-        return new Session(built.items().stream().flatMap(List::stream).toList(), built.notices());
+        return new Session(built.items().stream().flatMap(List::stream).toList(), built.notices(), rest);
     }
 
     /** The same session, as the items of each block in block order (for a {@link LengthFitter}). */

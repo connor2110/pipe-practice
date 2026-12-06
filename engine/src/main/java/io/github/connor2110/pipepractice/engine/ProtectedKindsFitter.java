@@ -56,7 +56,7 @@ public final class ProtectedKindsFitter implements LengthFitter {
         List<Integer> counts = new ArrayList<>(fitting.plannedCounts());
         while (true) {
             List<List<PracticeItem>> session = fitting.build().apply(counts);
-            if (Fitting.total(session).compareTo(fitting.length()) <= 0) {
+            if (fitting.total(session).compareTo(fitting.length()) <= 0) {
                 return List.copyOf(counts);
             }
             Optional<Placed> next = nextToDrop(fitting, session);
@@ -141,7 +141,7 @@ public final class ProtectedKindsFitter implements LengthFitter {
             List<List<PracticeItem>> longer = fitting.build().apply(trial);
             List<PracticeItem> blockItems = longer.get(block);
             boolean added = blockItems.size() > session.get(block).size();
-            if (!added || Fitting.total(longer).compareTo(fitting.length()) > 0) {
+            if (!added || fitting.total(longer).compareTo(fitting.length()) > 0) {
                 continue;
             }
             int need = fitting.need().applyAsInt(blockItems.getLast());

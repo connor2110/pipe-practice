@@ -36,6 +36,10 @@ public class SettingsEntity {
     @Column(name = "tune_keys", nullable = false)
     private boolean tuneKeys;
 
+    /** The rest between every two items of a session, in seconds: 0 to 600, in half minutes. */
+    @Column(name = "rest_seconds", nullable = false)
+    private int restSeconds;
+
     /** For JPA. */
     protected SettingsEntity() {
     }
@@ -66,8 +70,20 @@ public class SettingsEntity {
         return tuneKeys;
     }
 
+    void setRestSeconds(int restSeconds) {
+        if (restSeconds < 0 || restSeconds > 600 || restSeconds % 30 != 0) {
+            throw new IllegalArgumentException("A rest is 0 to 10 minutes, in half minutes");
+        }
+        this.restSeconds = restSeconds;
+    }
+
+    public int getRestSeconds() {
+        return restSeconds;
+    }
+
     public Settings toEngine() {
-        return new Settings(Duration.ofMinutes(usualMinutes), Optional.ofNullable(targetDate));
+        return new Settings(Duration.ofMinutes(usualMinutes), Optional.ofNullable(targetDate),
+                Duration.ofSeconds(restSeconds));
     }
 
     public int getUsualMinutes() {

@@ -32,8 +32,14 @@ public record RepertoireFile(
         List<FixedSetJson> fixedSets,
         List<SessionPlanJson> sessionPlans) {
 
-    /** {@code targetDate} is optional, as "2027-01-09". */
-    public record SettingsJson(int usualMinutes, String targetDate) {
+    /**
+     * {@code targetDate} is optional, as "2027-01-09". {@code rest} is the rest between every two
+     * items, as "m:ss": optional, 2:00 unless given, as in the app; "0:00" for none.
+     */
+    public record SettingsJson(int usualMinutes, String targetDate, String rest) {
+
+        /** The app's rest unless the file says otherwise (PLAN.md section 9). */
+        static final String USUAL_REST = "2:00";
     }
 
     /**
@@ -79,7 +85,8 @@ public record RepertoireFile(
         List<SessionPlan> plans = map(sessionPlans, plan -> new SessionPlan(plan.id(), plan.name(), plan.position(),
                 map(plan.blocks(), RepertoireFile::toBlock)));
         Settings engineSettings = new Settings(Duration.ofMinutes(settings.usualMinutes()),
-                Optional.ofNullable(settings.targetDate()).map(LocalDate::parse));
+                Optional.ofNullable(settings.targetDate()).map(LocalDate::parse),
+                Lengths.parse(Objects.requireNonNullElse(settings.rest(), SettingsJson.USUAL_REST)));
         return new PracticeSetup(repertoire, plans, engineSettings);
     }
 
