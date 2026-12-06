@@ -145,6 +145,12 @@ class AccountsDatabaseTest {
     }
 
     @Test
+    void withoutSignInThereIsNoAccountToDelete() {
+        assertThat(mvc.delete().uri("/account").exchange()).hasStatus(HttpStatus.CONFLICT);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM account WHERE id = 1", Integer.class)).isEqualTo(1);
+    }
+
+    @Test
     void aPipersLogHoldsOnlyTheirOwnTunes() {
         long mine = addTune("Reel A");
         actAs(second);

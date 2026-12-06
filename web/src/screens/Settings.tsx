@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Minus, Plus } from 'lucide-react'
 import { friendlyError, api, type PiobaireachdSize, type Settings as SettingsData, type TuneType, type TuneTypeInfo } from '../api'
 import { longDate, minutesAndSeconds } from '../format'
+import { Sheet } from '../Sheet'
 import { useLoad } from '../useLoad'
 import { useInstall } from '../install'
 import { AddToHomeScreen } from './Installed'
@@ -241,13 +242,17 @@ const SERVICES: Record<string, string> = { GOOGLE: 'Google', APPLE: 'Apple' }
  * with which service, and Sign out, which clears what the phone keeps and returns to the sign-in
  * screen. Nothing is lost by it (DESIGN.md): earlier nights still waiting are sent first, and if
  * anything on the phone still hasn't reached Birl (offline, or tonight's last ticks), it says so
- * and the piper chooses. Nothing with sign-in off. (Download and delete come with their own change.)
+ * and the piper chooses. Then "Download my data" (a JSON file of everything kept), and "Delete my
+ * account": a sheet like deleting a tune, whose first offer is the download. Nothing with sign-in off.
  */
 function AccountRow({ date }: { date: string }) {
   const account = useLoad(() => api.account(), 'settings-account')
   const [problem, setProblem] = useState<string | null>(null)
   const [signingOut, setSigningOut] = useState(false)
   const [waiting, setWaiting] = useState(false)
+  // "Delete my account": the sheet open, then the deletion under way.
+  const [deleting, setDeleting] = useState(false)
+  const [removing, setRemoving] = useState(false)
   if (account.state !== 'ready' || !account.value.signInRequired || !account.value.signedIn) return null
   const { provider, email, name } = account.value
 
@@ -273,6 +278,19 @@ function AccountRow({ date }: { date: string }) {
     }
   }
 
+  async function deleteAccount() {
+    setRemoving(true)
+    setProblem(null)
+    try {
+      await api.deleteAccount()
+      forgetThePhonesCopy()
+      window.location.assign('/')
+    } catch (error) {
+      setProblem(friendlyError(error))
+      setRemoving(false)
+    }
+  }
+
   return (
     <section className="settings-row" aria-label="Account">
       <h2 className="block-label group-heading">Account</h2>
@@ -294,9 +312,28 @@ function AccountRow({ date }: { date: string }) {
           {signingOut ? 'Signing out…' : 'Sign out'}
         </button>
       )}
+      <a className="link-button" href={DOWNLOAD} download>Download my data</a>
+      <button type="button" className="link-button delete-link" onClick={() => setDeleting(true)}>Delete my account</button>
+      {deleting && (
+        <Sheet title="Delete your account?" onClose={() => setDeleting(false)}>
+          <p>Everything is removed from Birl's servers and from this phone: your tunes, sets, plans and practice log.
+            It can't be undone.</p>
+          {problem && <p role="alert">{problem}</p>}
+          <a className="primary-button" href={DOWNLOAD} download>Download my data first</a>
+          <div className="outlined-pair">
+            <button type="button" className="chip" disabled={removing} onClick={() => void deleteAccount()}>
+              {removing ? 'Deleting…' : 'Delete account'}
+            </button>
+            <button type="button" className="chip" onClick={() => setDeleting(false)}>Cancel</button>
+          </div>
+        </Sheet>
+      )}
     </section>
   )
 }
+
+/** Everything kept for the piper, as a file (the API names it birl-data-<day>.json). */
+const DOWNLOAD = '/api/account/data'
 
 /** The install prompt stays here after "Not now" (DESIGN.md); nothing once Birl is installed. */
 function HomeScreen() {
