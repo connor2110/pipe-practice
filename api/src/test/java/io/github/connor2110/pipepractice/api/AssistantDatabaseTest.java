@@ -68,7 +68,7 @@ class AssistantDatabaseTest {
 
     @Test
     void theAssistantLooksUpThePipersOwnTunesThroughBirl() {
-        mvc.post().uri("/tunes").contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"Reel A\", \"type\": \"REEL\"}")
+        mvc.post().uri("/tunes").contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"Reel A\", \"type\": \"REEL\", \"notes\": \"Made-up note: ask my teacher\"}")
                 .exchange();
 
         assertThat(mvc.get().uri("/assistant").exchange()).bodyJson().isStrictlyEqualTo("{\"enabled\": true}");
@@ -83,6 +83,8 @@ class AssistantDatabaseTest {
         String toolResult = ObjectMappers.jsonMapper().valueToTree(SENT.get(1)._body()).get("messages").get(2)
                 .get("content").get(0).get("content").asText();
         assertThat(toolResult).contains("\"name\":\"Reel A\"", "\"type\":\"REEL\"");
+        // Not the piper's notes: the assistant doesn't need them (docs/PRIVACY.md).
+        assertThat(toolResult).doesNotContain("notes", "teacher");
     }
 
     @Test
