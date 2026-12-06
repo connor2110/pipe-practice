@@ -6,6 +6,7 @@ import { useLoad } from '../useLoad'
 import { useInstall } from '../install'
 import { AddToHomeScreen } from './Installed'
 import { TuneNameReview } from './TuneNameReview'
+import { readInProgress, sendLeftovers, unsaved } from './tonightInProgress'
 import { Failed, PlaceholderRows } from '../Waiting'
 
 // Dates here are calendar days with no time of day, so the arithmetic is all in UTC: a local time
@@ -219,6 +220,7 @@ function SettingsForm({ settings, types, date, backTo, onClose, onReview }: {
         )}
       </section>
 
+      <AccountRow date={date} />
       <HomeScreen />
       <p className="secondary">Version {__APP_VERSION__}</p>
       {problem && <p role="alert">{problem}</p>}
@@ -229,6 +231,80 @@ function SettingsForm({ settings, types, date, backTo, onClose, onReview }: {
       <button type="button" className="link-button" onClick={onReview}>Tune names to review</button>
     </main>
   )
+}
+
+const SERVICES: Record<string, string> = { GOOGLE: 'Google', APPLE: 'Apple' }
+
+/**
+ * The piper's account, in Settings (DESIGN.md, "Account, in Settings"): who they're signed in as,
+ * with which service, and Sign out, which clears what the phone keeps and returns to the sign-in
+ * screen. Nothing is lost by it (DESIGN.md): earlier nights still waiting are sent first, and if
+ * anything on the phone still hasn't reached Birl (offline, or tonight's last ticks), it says so
+ * and the piper chooses. Nothing with sign-in off. (Download and delete come with their own change.)
+ */
+function AccountRow({ date }: { date: string }) {
+  const account = useLoad(() => api.account(), 'settings-account')
+  const [problem, setProblem] = useState<string | null>(null)
+  const [signingOut, setSigningOut] = useState(false)
+  const [waiting, setWaiting] = useState(false)
+  if (account.state !== 'ready' || !account.value.signInRequired || !account.value.signedIn) return null
+  const { provider, email, name } = account.value
+
+  async function signOut(anyway: boolean) {
+    setSigningOut(true)
+    setProblem(null)
+    try {
+      if (!anyway) {
+        const left = await sendLeftovers(date)
+        const tonight = readInProgress(date)
+        if (left.length > 0 || (tonight !== null && unsaved(tonight))) {
+          setWaiting(true)
+          setSigningOut(false)
+          return
+        }
+      }
+      await api.signOut()
+      forgetThePhonesCopy()
+      window.location.assign('/')
+    } catch (error) {
+      setProblem(friendlyError(error))
+      setSigningOut(false)
+    }
+  }
+
+  return (
+    <section className="settings-row" aria-label="Account">
+      <h2 className="block-label group-heading">Account</h2>
+      <p>
+        {name && <>{name}<br /></>}
+        <span className="secondary">{email ?? 'No email'}, with {SERVICES[provider ?? ''] ?? 'a service'}</span>
+      </p>
+      {problem && <p role="alert">{problem}</p>}
+      {waiting ? (
+        <div role="group" aria-label="Sign out?">
+          <p role="alert">Some practice on this phone hasn't reached Birl yet. Signing out now loses it.</p>
+          <div className="outlined-pair">
+            <button type="button" className="chip" disabled={signingOut} onClick={() => void signOut(true)}>Sign out anyway</button>
+            <button type="button" className="chip" onClick={() => setWaiting(false)}>Not yet</button>
+          </div>
+        </div>
+      ) : (
+        <button type="button" className="chip" disabled={signingOut} onClick={() => void signOut(false)}>
+          {signingOut ? 'Signing out…' : 'Sign out'}
+        </button>
+      )}
+    </section>
+  )
+}
+
+/** Everything Birl keeps on the phone (its "birl." keys), so the next piper on it starts clean. */
+function forgetThePhonesCopy() {
+  try {
+    Object.keys(localStorage).filter((key) => key.startsWith('birl.')).forEach((key) => localStorage.removeItem(key))
+    localStorage.setItem('birl.signIn', 'signed-out')
+  } catch {
+    // Storage off: nothing was kept.
+  }
 }
 
 /** The install prompt stays here after "Not now" (DESIGN.md); nothing once Birl is installed. */

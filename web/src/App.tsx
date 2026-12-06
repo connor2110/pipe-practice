@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ChartBar, List, Moon, Music, Settings as SettingsIcon } from 'lucide-react'
-import { api } from './api'
+import { api, SIGNED_OUT_EVENT } from './api'
 import { today } from './format'
 import { FirstRun } from './screens/FirstRun'
+import { SignIn } from './screens/SignIn'
 import { Plans } from './screens/Plans'
 import { Progress } from './screens/Progress'
 import { Repertoire } from './screens/Repertoire'
@@ -23,9 +24,71 @@ const TABS = [
 type TabName = (typeof TABS)[number]['name']
 
 /**
- * The app. A piper with no tunes and no plans yet gets the first run; everyone else the four tabs.
+ * What the phone last knew (DESIGN.md: once signed in, the app works offline; only the first
+ * sign-in needs a connection): "signed-in", or "signed-out" on a server that asks for sign-in.
+ * Nothing kept means the server didn't ask, or hasn't been reached yet.
  */
-export function App({ date: given }: { date?: string }) {
+const SIGN_IN = 'birl.signIn'
+
+function lastKnown(): string | null {
+  try {
+    return localStorage.getItem(SIGN_IN)
+  } catch {
+    return null
+  }
+}
+
+function keep(state: 'signed-in' | 'signed-out' | null) {
+  try {
+    if (state === null) localStorage.removeItem(SIGN_IN)
+    else localStorage.setItem(SIGN_IN, state)
+  } catch {
+    // Storage off: the app still works; offline it just can't tell.
+  }
+}
+
+/**
+ * The app. With sign-in on (release 3), a piper not signed in gets the sign-in screen first, and
+ * again if the server ever says their session has gone. With it off, the app is as before.
+ */
+export function App({ date }: { date?: string }) {
+  const [attempt, setAttempt] = useState(0)
+  const account = useLoad(() => api.account(), `account-${attempt}`)
+  useEffect(() => {
+    // The server says no one is signed in (a session that has gone): ask again who is, so the
+    // sign-in screen shows what the server offers. Offline, the phone now knows to ask for sign-in.
+    const onSignedOut = () => {
+      keep('signed-out')
+      setAttempt((tries) => tries + 1)
+    }
+    window.addEventListener(SIGNED_OUT_EVENT, onSignedOut)
+    return () => window.removeEventListener(SIGNED_OUT_EVENT, onSignedOut)
+  }, [])
+
+  if (account.state === 'loading') {
+    return <main className="screen opening"><Loader size={96} /></main>
+  }
+  if (account.state === 'failed') {
+    // Can't reach Birl: a piper who has signed in carries on with what the phone keeps; one who
+    // hasn't is told signing in needs a connection.
+    if (lastKnown() === 'signed-out') {
+      return <SignIn providers={[]} offline onRetry={() => setAttempt(attempt + 1)} />
+    }
+    return <Practice date={date} />
+  }
+  const { signInRequired, signedIn, providers } = account.value
+  const needed = signInRequired === true && !signedIn
+  keep(signInRequired === true ? (needed ? 'signed-out' : 'signed-in') : null)
+  if (needed) {
+    return <SignIn providers={providers} />
+  }
+  return <Practice date={date} />
+}
+
+/**
+ * Practice: a piper with no tunes and no plans yet gets the first run; everyone else the four tabs.
+ */
+function Practice({ date: given }: { date?: string }) {
   // The night is fixed when the app opens, so a session played past midnight stays on the night it
   // began; the next night starts with the next visit.
   const [date] = useState(() => given ?? today())

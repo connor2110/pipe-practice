@@ -875,3 +875,29 @@
 .failed .chip {
   margin-top: 4px;
 }
+
+/* Sign in (DESIGN.md, "Sign-in and account"): the app's name, a line, and a button per service. */
+.sign-in {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-top: 15vh;
+}
+
+.sign-in-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sign-in-buttons a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+/* A link that looks like the outlined buttons: their text colour, not a link's. */
+.sign-in-buttons a.chip {
+  color: var(--text);
+}
