@@ -5,8 +5,8 @@ stack, with HTTPS from Caddy, nightly backups to S3 and a weekly restore test. C
 this on every pull request (the `production-stack` job), with a local certificate.
 
 **Not without sign-in.** With `GOOGLE_CLIENT_ID` empty, the API has no sign-in: anyone who can reach
-it can read and change everything. Don't point `birlpractice.com` at the server, or open its ports
-to the world, until Google's client is in `.env` and the app's sign-in screen is built.
+it could read and change everything. So on the server the API refuses to start without it
+(`BIRL_REQUIRE_SIGN_IN`, true unless `.env` sets it false, as only CI's local trial does).
 
 | File | What it is |
 | --- | --- |

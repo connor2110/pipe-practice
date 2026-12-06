@@ -17,8 +17,10 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.config.oauth2.client.CommonOAuth2Provider;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
 import org.springframework.security.oauth2.core.oidc.OidcIdToken;
@@ -91,6 +93,16 @@ class SignInDatabaseTest {
     }
 
     @Test
+    void aSignInWhoseAccountHasGoneIsAskedToSignInAgain() {
+        // Signed in, but no account (deleted since): told to sign in again, never a server error.
+        assertThat(mvc.get().uri("/tunes").with(as("made-up-gone")).exchange()).hasStatus(HttpStatus.UNAUTHORIZED);
+        assertThat(mvc.post().uri("/tunes").with(as("made-up-gone")).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"Reel A\", \"type\": \"REEL\"}").exchange())
+                .hasStatus(HttpStatus.UNAUTHORIZED);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM tune", Integer.class)).isZero();
+    }
+
+    @Test
     void theFirstToSignInTakesOverTheFirstAccountAndOthersGetTheirOwn() {
         assertThat(accounts.signIn("GOOGLE", "made-up-1", "first@example.com", "First Piper")).isEqualTo(CurrentAccount.FIRST);
         long second = accounts.signIn("GOOGLE", "made-up-2", "second@example.com", "Second Piper");
@@ -115,11 +127,17 @@ class SignInDatabaseTest {
 
         accounts.signIn("APPLE", "made-up-apple", "second@example.com", null);
         MockHttpServletRequest refused = new MockHttpServletRequest();
+        MockHttpSession session = (MockHttpSession) refused.getSession(true);
         MockHttpServletResponse toTheApp = new MockHttpServletResponse();
-        SecurityConfig.signedIn(refused, toTheApp, google("made-up-2", "second@example.com"), accounts);
+        OAuth2AuthenticationToken second = google("made-up-2", "second@example.com");
+        SecurityContextHolder.getContext().setAuthentication(second);
+        SecurityConfig.signedIn(refused, toTheApp, second, accounts);
 
+        // Not signed in: the session is gone, and so is the sign-in, so nothing carries on as them.
         assertThat(toTheApp.getRedirectedUrl()).isEqualTo("/?sign-in=apple");
-        assertThat(refused.getSession(false)).isNull();
+        assertThat(session.isInvalid()).isTrue();
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+        assertThat(accounts.idOf("GOOGLE", "made-up-2")).isEmpty();
     }
 
     /** Google's client, as SignInClients sets it up from the test's properties. */

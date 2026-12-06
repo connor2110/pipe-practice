@@ -101,6 +101,7 @@ jobs:
           BACKUP_TARGET=$RUNNER_TEMP/backups
           BIRL_IMAGES=local
           BIRL_VERSION=ci
+          BIRL_REQUIRE_SIGN_IN=false
           ENV
           docker compose -f compose.prod.yaml --env-file .env up -d --wait
 
