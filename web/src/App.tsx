@@ -133,9 +133,11 @@ function Tabs({ date, first, buildOwn }: { date: string; first: TabName; buildOw
   // The assistant saved or undid something: the screens load afresh (Tonight only with no
   // session under way, as when coming back to it).
   const [changes, setChanges] = useState(0)
+  // Counted from the latest value, not this render's: two saves at once ("Save both plans") each
+  // reload the screens.
   function changed() {
-    setChanges(changes + 1)
-    if (readInProgress(date) === null) setVisit(visit + 1)
+    setChanges((n) => n + 1)
+    if (readInProgress(date) === null) setVisit((v) => v + 1)
   }
 
   function open(name: TabName) {

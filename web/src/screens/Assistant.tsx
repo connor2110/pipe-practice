@@ -144,15 +144,23 @@ function Panel({ allowance, online, open, onAllowance, onChanged, onClose }: {
     return { catalogue: value, restSeconds: settings.restSeconds ?? 120 }
   }, 'assistant-catalogue')
 
+  // The latest onClose, so a new function from each render of the parent doesn't re-run the
+  // effect below (which would take focus back to the message box after every answer).
+  const close = useRef(onClose)
+  useEffect(() => {
+    close.current = onClose
+  }, [onClose])
+
+  // Once each time the panel opens: focus to the message box, and Escape to close.
   useEffect(() => {
     if (!open) return
     box.current?.focus()
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
+      if (event.key === 'Escape') close.current()
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [open, onClose])
+  }, [open])
 
   useEffect(() => {
     end.current?.scrollIntoView?.({ block: 'end' })

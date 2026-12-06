@@ -60,6 +60,7 @@ beforeEach(() => {
     if (path === '/api/assistant/proposals/p-1/apply') return Response.json({ text: 'Added 3 tunes.', added: 3, left: [] })
     if (path === '/api/assistant/proposals/p-1/undo') return Response.json({ text: 'Took 3 tunes back out.', added: 3, left: [] })
     if (path === '/api/assistant/proposals/p-2/apply') return Response.json({ text: 'Saved MSR focus.', added: 1, left: [] })
+    if (path === '/api/assistant/proposals/p-4/apply') return Response.json({ text: 'Saved Short MSR.', added: 1, left: [] })
     if (path === '/api/tune-types') return Response.json(types)
     if (path === '/api/formats') return Response.json(formats)
     if (path === '/api/fixed-sets') return Response.json([])
@@ -169,6 +170,31 @@ test('a proposed plan shows its blocks and its time with rests, and is saved on 
 
   await userEvent.click(within(panel).getByRole('button', { name: 'Save MSR focus' }))
   expect(await within(panel).findByText('Saved MSR focus.')).toBeInTheDocument()
+})
+
+test('saving two plans at once tells the screens twice, and focus stays where the piper put it', async () => {
+  replies.push(() => Response.json({ ...planReply, proposals: [
+    ...planReply.proposals,
+    { id: 'p-4', kind: 'ADD_PLAN', tunes: null, plan: { planId: null, before: null, plan: { name: 'Short MSR', blocks: [
+      { kind: 'FORMAT', format: 'msr' }] } } },
+  ] }))
+  const onChanged = vi.fn()
+  const { rerender } = render(<Assistant shown onChanged={onChanged} />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Assistant' }))
+  const panel = screen.getByRole('dialog', { name: 'Assistant' })
+  await userEvent.type(within(panel).getByLabelText('Message'), 'Two plans{Enter}')
+
+  // The piper is on a preview's button when the screen around it re-renders (as after a save).
+  const one = (await within(panel).findAllByRole('button', { name: 'Save this one' }))[0] as HTMLElement
+  one.focus()
+  rerender(<Assistant shown onChanged={onChanged} />)
+  expect(one).toHaveFocus()
+
+  await userEvent.click(within(panel).getByRole('button', { name: 'Save both plans' }))
+
+  expect(await within(panel).findByText('Saved MSR focus.')).toBeInTheDocument()
+  expect(await within(panel).findByText('Saved Short MSR.')).toBeInTheDocument()
+  expect(onChanged).toHaveBeenCalledTimes(2)
 })
 
 test('the conversation so far goes with the next message', async () => {
