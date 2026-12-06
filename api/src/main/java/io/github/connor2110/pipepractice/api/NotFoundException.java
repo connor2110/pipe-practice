@@ -9,6 +9,10 @@ public class NotFoundException extends ResponseStatusException {
     private static final long serialVersionUID = 1L;
 
     public NotFoundException(String what, long id) {
+        this(what, String.valueOf(id));
+    }
+
+    public NotFoundException(String what, String id) {
         super(HttpStatus.NOT_FOUND, "No " + what + " with id " + id);
     }
 }

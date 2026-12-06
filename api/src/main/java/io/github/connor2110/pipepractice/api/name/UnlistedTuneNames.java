@@ -72,6 +72,17 @@ public class UnlistedTuneNames {
         return plain.strip().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
     }
 
+    /**
+     * The catalogue's entries for this name exactly, however it's cased or spaced, and with or
+     * without a leading "The" (the same tune): for the assistant's import, which must place a name
+     * from the catalogue or not at all. Several when one name is in the catalogue under two types.
+     */
+    public List<TuneNames.Suggestion> matching(String name) {
+        return jdbc.query("SELECT n.name, n.type FROM tune_name n WHERE " + CATALOGUE_KEY_NO_THE + " = ? ORDER BY n.name, n.type",
+                (row, i) -> new TuneNames.Suggestion(row.getString(1), TuneType.valueOf(row.getString(2))),
+                CURLY, PLAIN, withoutThe(key(name)));
+    }
+
     /** A piper has added (or renamed or retyped) a tune: counted if the catalogue hasn't the name. */
     @Transactional
     public void noteAdded(String name, TuneType type) {

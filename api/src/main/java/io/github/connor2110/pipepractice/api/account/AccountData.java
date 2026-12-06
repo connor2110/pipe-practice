@@ -21,7 +21,7 @@ public class AccountData {
     /**
      * Everything kept for the account, as one JSON document: the account, settings and usual
      * lengths, tunes, fixed sets with their tunes, own formats with their slots, plans with their
-     * blocks, and the log with its items and tunes. PostgreSQL writes it (to_jsonb), so every
+     * blocks, the log with its items and tunes, and the assistant's proposals. PostgreSQL writes it (to_jsonb), so every
      * column is there as stored; the account's id is left out of each row.
      */
     @Transactional(readOnly = true)
@@ -65,7 +65,9 @@ public class AccountData {
                                   ORDER BY pi.position), '[]')
                                 FROM played_item pi WHERE pi.practice_session_id = ps.id))
                             ORDER BY ps.date, ps.id), '[]')
-                          FROM practice_session ps WHERE ps.account_id = ?1)
+                          FROM practice_session ps WHERE ps.account_id = ?1),
+                  'assistantProposals', (SELECT coalesce(jsonb_agg(to_jsonb(ap) - 'account_id' ORDER BY ap.created_at), '[]')
+                                         FROM assistant_proposal ap WHERE ap.account_id = ?1)
                 ))
                 """;
 

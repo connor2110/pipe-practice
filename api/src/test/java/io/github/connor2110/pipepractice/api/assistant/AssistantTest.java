@@ -48,6 +48,12 @@ class AssistantTest {
             if ("bad".equals(input.get("word"))) {
                 throw new IllegalArgumentException("Not that word");
             }
+            if ("gone".equals(input.get("word"))) {
+                throw new io.github.connor2110.pipepractice.api.NotFoundException("tune", 7);
+            }
+            if ("broken".equals(input.get("word"))) {
+                throw new IllegalStateException("A bug");
+            }
             return Map.of("said", input.get("word"));
         }
     };
@@ -131,6 +137,23 @@ class AssistantTest {
         JsonNode unknown = third.get(third.size() - 1).get("content").get(0);
         assertThat(unknown.get("is_error").asBoolean()).isTrue();
         assertThat(unknown.get("content").asText()).isEqualTo("There is no tool called delete_everything");
+    }
+
+    @Test
+    void birlsOwnRefusalOrABugGoesBackToClaudeRatherThanEndingTheConversation() {
+        claude.replies.add(toolCall("toolu_1", "echo", "{\"word\": \"gone\"}"));
+        claude.replies.add(toolCall("toolu_2", "echo", "{\"word\": \"broken\"}"));
+        claude.replies.add(words("Something went wrong."));
+
+        Assistant.Reply reply = assistant(claude).answer(List.of(), "Go");
+
+        assertThat(reply.text()).isEqualTo("Something went wrong.");
+        JsonNode second = body(claude.requests.get(1)).get("messages");
+        assertThat(second.get(second.size() - 1).get("content").get(0).get("content").asText()).isEqualTo("No tune with id 7");
+        JsonNode third = body(claude.requests.get(2)).get("messages");
+        JsonNode broken = third.get(third.size() - 1).get("content").get(0);
+        assertThat(broken.get("is_error").asBoolean()).isTrue();
+        assertThat(broken.get("content").asText()).isEqualTo("That didn't work: Birl hit a problem. Nothing was changed.");
     }
 
     @Test
