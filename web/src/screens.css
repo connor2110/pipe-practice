@@ -901,3 +901,100 @@
 .sign-in-buttons a.chip {
   color: var(--text);
 }
+
+/* The practice calendar on Progress (DESIGN.md): a month, Monday first; practised dates are
+   filled accent circles, today a ring until practised, dates to come faint. No gold. */
+.calendar {
+  margin: 8px 0 24px;
+}
+
+.calendar-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.calendar-title {
+  margin: 0;
+}
+
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tap);
+  height: var(--tap);
+  border: none;
+  background: none;
+  color: var(--text);
+}
+
+.icon-button:disabled {
+  color: var(--hairline);
+}
+
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  text-align: center;
+  margin-top: 4px;
+}
+
+.calendar-weekday {
+  font-size: 0.8125rem;
+  padding-bottom: 4px;
+}
+
+.calendar-day {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin: 0 auto;
+  border-radius: 50%;
+  color: var(--text-secondary);
+}
+
+.calendar-grid > [role='listitem'] {
+  display: flex;
+}
+
+.calendar-day.practised {
+  border: none;
+  background: var(--accent);
+  color: var(--text-on-accent);
+  font-weight: 600;
+}
+
+.calendar-day.today {
+  box-shadow: inset 0 0 0 2px var(--border-strong);
+  color: var(--text);
+}
+
+.calendar-day.future {
+  color: var(--hairline);
+}
+
+.calendar-count {
+  margin: 8px 0 0;
+}
+
+/* Wide screens: the calendar beside the streak figures. */
+@media (min-width: 900px) {
+  .progress-top {
+    display: flex;
+    gap: 48px;
+    align-items: flex-start;
+  }
+
+  .progress-top .streak-figures {
+    flex: none;
+  }
+
+  .progress-top .calendar {
+    flex: 0 1 360px;
+    margin-top: 12px;
+  }
+}

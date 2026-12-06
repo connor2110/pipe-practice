@@ -229,6 +229,24 @@ class SessionsDatabaseTest {
     }
 
     @Test
+    void theCalendarMarksTheDatesTheStreakCounts() {
+        for (String[] night : new String[][] {{"2026-11-28", "true"}, {"2026-12-02", "true"}, {"2026-12-03", "false"},
+                {"2026-12-05", "true"}, {"2026-12-09", "true"}}) {
+            post("/sessions", """
+                    {"date": "%s", "sessionPlanId": %d, "items": [{"tunes": [{"tuneId": %d, "played": %s}]}]}
+                    """.formatted(night[0], planA, reel1, night[1]));
+        }
+
+        // December up to the 6th: the 3rd was logged with nothing played, the 9th hasn't come.
+        assertThat(mvc.get().uri("/progress/calendar").param("date", "2026-12-06").exchange()).bodyJson()
+                .isStrictlyEqualTo("""
+                        {"month": "2026-12", "practised": ["2026-12-02", "2026-12-05"], "firstPractised": "2026-11-28"}
+                        """);
+        assertThat(mvc.get().uri("/progress/calendar").param("date", "2026-12-06").param("month", "2026-11").exchange())
+                .bodyJson().extractingPath("$.practised").asArray().containsExactly("2026-11-28");
+    }
+
+    @Test
     void sessionsAfterTheDateAskedAboutAreLeftOut() {
         post("/sessions", """
                 {"date": "2026-12-10", "sessionPlanId": %d, "items": [{"tunes": [{"tuneId": %d, "played": true}]}]}

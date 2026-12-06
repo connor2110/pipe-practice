@@ -2,15 +2,20 @@ import { useState } from 'react'
 import { api, type TuneProgress } from '../api'
 import { typeHeading } from '../format'
 import { useLoad } from '../useLoad'
+import { Calendar } from './Calendar'
+import { NightLog } from './NightLog'
 import { Settings } from './Settings'
 import { Failed, PlaceholderRows } from '../Waiting'
 
 /**
- * Progress: the streak as two large figures, then plays in the last 4 weeks, one bar per tune,
- * grouped by type. Bars of tunes that are behind are gold.
+ * Progress: the streak as two large figures and, under them (beside them on a wide screen), the
+ * practice calendar; then plays in the last 4 weeks, one bar per tune, grouped by type. Bars of
+ * tunes that are behind are gold. Tapping a practised date in the calendar opens that night's log.
  */
 export function Progress({ date }: { date: string }) {
   const [settings, setSettings] = useState(false)
+  // A night opened from the calendar.
+  const [night, setNight] = useState<string | null>(null)
   const loaded = useLoad(() => Promise.all([api.progress(date), api.tuneTypes()]), date)
   if (settings) {
     return <Settings date={date} onClose={() => setSettings(false)} />
@@ -29,6 +34,9 @@ export function Progress({ date }: { date: string }) {
     )
   }
   const [progress, types] = loaded.value
+  if (night !== null) {
+    return <NightLog date={night} progress={progress} onBack={() => setNight(null)} />
+  }
   const most = Math.max(1, ...progress.tunes.map((tune) => tune.plays))
   return (
     <main className="screen">
@@ -36,6 +44,7 @@ export function Progress({ date }: { date: string }) {
         <h1 className="title">Progress</h1>
         <button type="button" className="link-button" onClick={() => setSettings(true)}>Settings</button>
       </div>
+      <div className="progress-top">
       <div className="streak-figures">
         <div>
           <span className={`big-figure figures${progress.streaks.current === 0 ? ' secondary' : ''}`}>
@@ -47,6 +56,8 @@ export function Progress({ date }: { date: string }) {
           <span className="big-figure figures secondary">{progress.streaks.longest}</span>
           <span className="secondary">longest run</span>
         </div>
+      </div>
+      <Calendar date={date} onOpen={setNight} />
       </div>
       {progress.streaks.longest === 0 && (
         <p className="secondary">After your first session, your plays and streak show here.</p>

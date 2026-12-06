@@ -643,6 +643,14 @@ Decided by Connor on 5 Dec 2026, going through the builder's questions:
   on the review panel. Loading the file at start makes the catalogue match it (#61): a
   name taken out of the file leaves the catalogue, while names approved on the review
   panel stay; a missing or empty file changes nothing.
+- **Practice calendar on Progress** (Connor, 6 Dec 2026, with the details he confirmed): a
+  month at a time, Monday first, under the streak figures (beside them on a wide screen);
+  each practised date a filled accent circle, no gold; "14 of 30 days" under the month;
+  arrows never past this month or before the first practised date; tapping a practised
+  date opens that night's log. A date counts by the streak's own rule (at least one tune
+  played), worked out by the engine (`Streaks.practisedDates`) from the log with nothing
+  stored, so the calendar and the streak always agree. `GET /progress/calendar` gives a
+  month's dates; the app only lays out the grid.
 - **Drag to reorder** (Connor, 5 Dec 2026): plans in the rotation, the blocks in a plan
   and the tunes in a fixed set drag by their grip, with a finger or a mouse, without
   scrolling the page; the others move aside. The grip still takes focus and the arrow
