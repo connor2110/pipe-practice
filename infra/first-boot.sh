@@ -1,8 +1,10 @@
-#!/bin/bash
+#!/bin/sh
 # The server's first boot (Lightsail user data, run once as root): Docker and its Compose plugin from
 # Docker's own repository, the AWS CLI for the backups, and unattended security updates. Setting up
 # Birl itself is deploy/README.md.
-set -euo pipefail
+# Plain sh, not bash: Lightsail wraps user data in its own script and runs it with sh, which ignores
+# the first line, so a bash-only option (pipefail) stopped it before it started (6 Dec 2026).
+set -eu
 export DEBIAN_FRONTEND=noninteractive
 
 apt-get update

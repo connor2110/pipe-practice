@@ -118,6 +118,12 @@ jobs:
           # The API's own docs stay off on the server.
           test "$(curl --silent --insecure --output /dev/null --write-out '%{http_code}' https://localhost/api/v3/api-docs)" != 200
 
+      - name: The metrics' sums run with the server's awk (mawk)
+        run: |
+          figures=$(docker run --rm -v "$PWD/deploy:/deploy:ro" ubuntu:24.04 bash /deploy/metrics.sh --print)
+          echo "$figures"
+          echo "$figures" | grep -Eq '^memory=[0-9]+\.[0-9] disk=[0-9]+ cpu=[0-9]+\.[0-9]$'
+
       - name: A backup restores
         working-directory: deploy
         run: |

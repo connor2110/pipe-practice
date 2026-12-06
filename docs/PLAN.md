@@ -377,6 +377,16 @@ Document it with OpenAPI.
 
 ## 9. Decided (3-5 Dec 2026)
 
+- **Deploys at 6am, later** (Connor, 6 Dec 2026). Once pipers are using Birl, new versions go
+  live only at 06:00 UK time. Until then, while it's Connor alone and fixes are landing, the
+  5-minute timer stays. When Connor says pipers are using it:
+  - change `birl-deploy.timer` to `OnCalendar=*-*-* 06:00:00 Europe/London`;
+  - keep `./deploy.sh` on the server for an urgent fix by hand;
+  - move the nightly backup so it finishes before 06:00, so there's always a fresh dump from just
+    before a deploy.
+
+  The last two are the planning session's suggestions.
+
 - **Session plans rotate in order.** Tonight's is the one after the plan last logged.
 - **A fixed set's own count is separate,** compared only with other fixed sets. Playing
   a set also counts as a play of each tune played in it (changed 4 Dec 2026: see below).
@@ -523,7 +533,8 @@ anything above that disagrees):
   fixed set's plays count for its tunes, a set played often puts its tunes ahead; the
   engine catches the others up wherever the plan gives it a slot.
 - **The name:** Birl. The repository and folder stay `pipe-practice`. The
-  domain is `birlpractice.com`, registered by Connor on 5 Dec 2026. Connor is content with the
+  domain is `usebirl.co.uk`, registered by Connor at GoDaddy (he told the planning session on 6 Dec
+  2026; earlier notes said `birlpractice.com`). The DNS is at GoDaddy. Connor is content with the
   name as it stands (5 Dec 2026).
 - **Design:** [`DESIGN.md`](DESIGN.md), signed off by Connor, for release 1. The app
   follows the phone's light or dark setting, with no switch of its own; its colours are
