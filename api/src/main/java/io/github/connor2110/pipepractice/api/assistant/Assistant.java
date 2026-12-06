@@ -1,5 +1,6 @@
 package io.github.connor2110.pipepractice.api.assistant;
 
+import com.anthropic.errors.AnthropicException;
 import com.anthropic.models.messages.Base64PdfSource;
 import com.anthropic.models.messages.ContentBlock;
 import com.anthropic.models.messages.ContentBlockParam;
@@ -22,6 +23,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.ObjectMapper;
@@ -36,6 +38,10 @@ import tools.jackson.databind.ObjectMapper;
 public class Assistant {
 
     private static final Logger LOG = LoggerFactory.getLogger(Assistant.class);
+
+    /** What the piper is told when Claude can't be reached (DESIGN.md, "Limits and things going wrong"). */
+    public static final String UNREACHABLE = "The assistant can't be reached just now. Nothing was changed. Try again "
+            + "in a minute.";
 
     /** At most this many trips to Claude for one message, so one request can't run on. */
     static final int MAX_STEPS = 8;
@@ -140,7 +146,15 @@ public class Assistant {
         long input = 0;
         long output = 0;
         for (int step = 1; step <= MAX_STEPS; step++) {
-            Message response = claude.send(request.build());
+            Message response;
+            try {
+                response = claude.send(request.build());
+            } catch (AnthropicException unreachable) {
+                // Down, overloaded, or refusing Birl's key: the piper can only try again. Anything
+                // proposed so far is only a proposal, so nothing was changed.
+                LOG.warn("Claude couldn't be reached", unreachable);
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, UNREACHABLE);
+            }
             input += response.usage().inputTokens();
             output += response.usage().outputTokens();
             Usage usage = new Usage(input, output, step);

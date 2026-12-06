@@ -7,22 +7,33 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 /** The assistant, for the app's chat box (DESIGN.md, "The assistant's screens"). */
 @RestController
 @RequestMapping("/assistant")
 class AssistantController {
 
-    record StatusBody(boolean enabled) {
+    /** @param allowance this month's messages, when the assistant is on */
+    record StatusBody(boolean enabled, AssistantAllowance.Allowance allowance) {
+    }
+
+    /** The assistant's reply, with what's left of the month's allowance after it. */
+    record MessageReply(String text, Assistant.Usage usage, boolean stoppedEarly, List<Proposals.Proposal> proposals,
+            AssistantAllowance.Allowance allowance) {
     }
 
     record TurnBody(@NotNull @Pattern(regexp = "user|assistant") String role, @NotBlank @Size(max = 8000) String text) {
@@ -45,28 +56,53 @@ class AssistantController {
     record ApplyRequest(Map<String, TuneType> chosen) {
     }
 
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMMM", Locale.UK);
+
     private final Assistant assistant;
     private final Proposals proposals;
+    private final AssistantAllowance allowance;
 
-    AssistantController(Assistant assistant, Proposals proposals) {
+    AssistantController(Assistant assistant, Proposals proposals, AssistantAllowance allowance) {
         this.assistant = assistant;
         this.proposals = proposals;
+        this.allowance = allowance;
     }
 
-    /** Whether the assistant is on here (an API key set), so the app shows its button or not. */
+    /**
+     * Whether the assistant is on here (an API key set), so the app shows its button or not; and,
+     * when it is, the piper's allowance this month.
+     */
     @GetMapping
     StatusBody status() {
-        return new StatusBody(assistant.enabled());
+        return assistant.enabled() ? new StatusBody(true, allowance.current()) : new StatusBody(false, null);
     }
 
+    /**
+     * The piper's message, answered. It takes one of the month's messages (none left is a 429,
+     * saying when they start again); one that never reached Claude is given back. The file is read
+     * first, so one Birl can't read costs nothing.
+     */
     @PostMapping("/messages")
-    Assistant.Reply message(@Valid @RequestBody MessageRequest body) {
+    MessageReply message(@Valid @RequestBody MessageRequest body) {
         if (!assistant.enabled()) {
             throw new ConflictException("The assistant isn't switched on here");
         }
         UploadedFile file = body.file() == null ? null : UploadedFile.read(body.file().name(), body.file().data());
-        return assistant.answer(body.history().stream().map(turn -> new Assistant.Turn(turn.role(), turn.text())).toList(),
-                body.message(), file);
+        LocalDate month = allowance.take().orElseThrow(() -> {
+            AssistantAllowance.Allowance now = allowance.current();
+            return new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "You've used this month's " + now.limit()
+                    + " messages. They start again on " + DAY.format(now.startsAgain()) + ".");
+        });
+        Assistant.Reply reply;
+        try {
+            reply = assistant.answer(body.history().stream().map(turn -> new Assistant.Turn(turn.role(), turn.text()))
+                    .toList(), body.message(), file);
+        } catch (RuntimeException failed) {
+            allowance.giveBack(month);
+            throw failed;
+        }
+        allowance.spent(month, reply.usage());
+        return new MessageReply(reply.text(), reply.usage(), reply.stoppedEarly(), reply.proposals(), allowance.current());
     }
 
     /** The piper's yes to a proposal: Birl's own code makes it, and says what it did. */
