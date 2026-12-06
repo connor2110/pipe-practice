@@ -8,7 +8,7 @@ import { Settings } from './screens/Settings'
 // Made-up accounts.
 const signedOut: Account = { signInRequired: true, providers: ['google'], signedIn: false, provider: null, email: null, name: null }
 const signedIn: Account = { signInRequired: true, providers: ['google'], signedIn: true, provider: 'GOOGLE',
-  email: 'piper@example.com', name: 'A Piper' }
+  email: 'piper@example.com', name: 'A Piper', id: 42 }
 
 let account: Account | 'unreachable' | 'missing'
 let plans: number
@@ -189,4 +189,53 @@ test('a server from before sign-in (no /account) gets the app as it is today', a
 
   await waitFor(() => expect(requests.some((r) => r.path === '/api/session-plans')).toBe(true))
   expect(screen.queryByRole('link', { name: 'Continue with Google' })).not.toBeInTheDocument()
+})
+
+test("another piper signing in on the phone never gets the last piper's unsent practice", async () => {
+  localStorage.setItem('birl.owner', '7')
+  anUnsentNight()
+  render(<App date="2026-12-05" />)
+
+  await waitFor(() => expect(requests.some((r) => r.path === '/api/session-plans')).toBe(true))
+  expect(localStorage.getItem('birl.unsent')).toBeNull()
+  expect(localStorage.getItem('birl.owner')).toBe('42')
+  expect(localStorage.getItem('birl.signIn')).toBe('signed-in')
+  expect(requests.some((r) => r.method === 'POST' && r.path === '/api/sessions')).toBe(false)
+})
+
+test("the same piper, or practice from before sign-in, keeps what the phone holds", async () => {
+  anUnsentNight()
+  sessions = 503 // So it waits on the phone, rather than being sent at once.
+  render(<App date="2026-12-05" />)
+
+  await waitFor(() => expect(localStorage.getItem('birl.owner')).toBe('42'))
+  expect(localStorage.getItem('birl.unsent')).not.toBeNull()
+})
+
+test('a server without /account, even after the phone stored "signed-out", opens as before', async () => {
+  account = 'missing'
+  localStorage.setItem('birl.signIn', 'signed-out')
+  render(<App date="2026-12-05" />)
+
+  await waitFor(() => expect(requests.some((r) => r.path === '/api/session-plans')).toBe(true))
+  expect(screen.queryByText(/Signing in needs a connection/)).not.toBeInTheDocument()
+  expect(localStorage.getItem('birl.signIn')).toBeNull()
+})
+
+test("the same account keeps what the phone holds even with a new email, and two pipers without one stay apart", async () => {
+  // A piper's email changes: still their account, so their unsent night stays.
+  localStorage.setItem('birl.owner', '42')
+  anUnsentNight()
+  sessions = 503
+  account = { ...signedIn, email: 'new-address@example.com' }
+  const { unmount } = render(<App date="2026-12-05" />)
+  await waitFor(() => expect(requests.some((r) => r.path === '/api/session-plans')).toBe(true))
+  expect(localStorage.getItem('birl.unsent')).not.toBeNull()
+  unmount()
+
+  // Another piper, with no email either: a different account, so the night goes.
+  account = { ...signedIn, email: null, id: 43 }
+  render(<App date="2026-12-05" />)
+  await waitFor(() => expect(localStorage.getItem('birl.owner')).toBe('43'))
+  expect(localStorage.getItem('birl.unsent')).toBeNull()
 })

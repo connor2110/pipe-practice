@@ -16,9 +16,11 @@ class AccountController {
      * @param providers the services to offer ("google", "apple")
      * @param signedIn whether this request is a signed-in piper's
      * @param provider, email, name the account's, when signed in
+     * @param id the account's number, when signed in: it never changes, unlike the email, so the app
+     *     knows whose practice the phone holds
      */
     record AccountBody(boolean signInRequired, List<String> providers, boolean signedIn, String provider,
-            String email, String name) {
+            String email, String name, Long id) {
     }
 
     private final SignInMode mode;
@@ -38,10 +40,11 @@ class AccountController {
             csrf.getToken();
         }
         if (!mode.required()) {
-            return new AccountBody(false, List.of(), true, null, null, null);
+            return new AccountBody(false, List.of(), true, null, null, null, null);
         }
         return accounts.find(current.id())
-                .map(account -> new AccountBody(true, mode.providers(), true, account.provider(), account.email(), account.name()))
-                .orElseGet(() -> new AccountBody(true, mode.providers(), false, null, null, null));
+                .map(account -> new AccountBody(true, mode.providers(), true, account.provider(), account.email(), account.name(),
+                        account.id()))
+                .orElseGet(() -> new AccountBody(true, mode.providers(), false, null, null, null, null));
     }
 }

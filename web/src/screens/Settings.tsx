@@ -7,6 +7,7 @@ import { useInstall } from '../install'
 import { AddToHomeScreen } from './Installed'
 import { TuneNameReview } from './TuneNameReview'
 import { readInProgress, sendLeftovers, unsaved } from './tonightInProgress'
+import { forgetThePhonesCopy } from '../phonesCopy'
 import { Failed, PlaceholderRows } from '../Waiting'
 
 // Dates here are calendar days with no time of day, so the arithmetic is all in UTC: a local time
@@ -295,16 +296,6 @@ function AccountRow({ date }: { date: string }) {
       )}
     </section>
   )
-}
-
-/** Everything Birl keeps on the phone (its "birl." keys), so the next piper on it starts clean. */
-function forgetThePhonesCopy() {
-  try {
-    Object.keys(localStorage).filter((key) => key.startsWith('birl.')).forEach((key) => localStorage.removeItem(key))
-    localStorage.setItem('birl.signIn', 'signed-out')
-  } catch {
-    // Storage off: nothing was kept.
-  }
 }
 
 /** The install prompt stays here after "Not now" (DESIGN.md); nothing once Birl is installed. */

@@ -71,7 +71,7 @@ class SignInDatabaseTest {
     @Test
     void eachSignedInPiperSeesTheirOwnAndChangesNeedTheToken() {
         accounts.signIn("GOOGLE", "made-up-1", "first@example.com", "First Piper");
-        accounts.signIn("GOOGLE", "made-up-2", "second@example.com", "Second Piper");
+        long second = accounts.signIn("GOOGLE", "made-up-2", "second@example.com", "Second Piper");
 
         assertThat(mvc.post().uri("/tunes").with(as("made-up-1"))
                 .contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"Reel A\", \"type\": \"REEL\"}").exchange())
@@ -87,8 +87,8 @@ class SignInDatabaseTest {
         assertThat(mvc.get().uri("/account").with(as("made-up-2")).exchange())
                 .bodyJson().isLenientlyEqualTo("""
                         {"signInRequired": true, "signedIn": true, "provider": "GOOGLE", "email": "second@example.com",
-                         "name": "Second Piper"}
-                        """);
+                         "name": "Second Piper", "id": %d}
+                        """.formatted(second));
         assertThat(mvc.post().uri("/sign-out").with(as("made-up-2")).with(csrf()).exchange()).hasStatus(HttpStatus.NO_CONTENT);
     }
 

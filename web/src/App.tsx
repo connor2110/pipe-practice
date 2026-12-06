@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ChartBar, List, Moon, Music, Settings as SettingsIcon } from 'lucide-react'
-import { api, SIGNED_OUT_EVENT } from './api'
+import { api, ApiError, type Account, SIGNED_OUT_EVENT } from './api'
+import { ownedBy } from './phonesCopy'
 import { today } from './format'
 import { FirstRun } from './screens/FirstRun'
 import { SignIn } from './screens/SignIn'
@@ -47,13 +48,18 @@ function keep(state: 'signed-in' | 'signed-out' | null) {
   }
 }
 
+/** What a server from before sign-in is: no sign-in, as before accounts. */
+const NO_SIGN_IN: Account = { signInRequired: false, providers: [], signedIn: true, provider: null, email: null, name: null }
+
 /**
  * The app. With sign-in on (release 3), a piper not signed in gets the sign-in screen first, and
  * again if the server ever says their session has gone. With it off, the app is as before.
  */
 export function App({ date }: { date?: string }) {
   const [attempt, setAttempt] = useState(0)
-  const account = useLoad(() => api.account(), `account-${attempt}`)
+  // A server from before sign-in has no /account (404): that's sign-in off, not "can't reach Birl".
+  const account = useLoad(() => api.account().catch((error: unknown) =>
+    error instanceof ApiError && error.status === 404 ? Promise.resolve(NO_SIGN_IN) : Promise.reject(error)), `account-${attempt}`)
   useEffect(() => {
     // The server says no one is signed in (a session that has gone): ask again who is, so the
     // sign-in screen shows what the server offers. Offline, the phone now knows to ask for sign-in.
@@ -76,8 +82,11 @@ export function App({ date }: { date?: string }) {
     }
     return <Practice date={date} />
   }
-  const { signInRequired, signedIn, providers } = account.value
+  const { signInRequired, signedIn, providers, id } = account.value
   const needed = signInRequired === true && !signedIn
+  // What the phone keeps is this account's: another's, left by a session that ran out, goes first.
+  // Keyed on the account's number, which never changes and is never shared (an email can be both).
+  if (signInRequired === true && signedIn && typeof id === 'number') ownedBy(String(id))
   keep(signInRequired === true ? (needed ? 'signed-out' : 'signed-in') : null)
   if (needed) {
     return <SignIn providers={providers} />
