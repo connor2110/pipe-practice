@@ -57,7 +57,7 @@ function AddTunes({ types, tunes, onAdded, onImported, onNext }: {
 }) {
   const { online } = useOnline()
   // "Add tunes from a file" shows only when the server has the assistant on.
-  const assistant = useLoad(() => api.assistant().then((status) => status.enabled).catch(() => false), 'first-run-assistant')
+  const assistant = useLoad(() => api.assistant().catch(() => ({ enabled: false, allowance: null })), 'first-run-assistant')
   const picker = useRef<HTMLInputElement>(null)
   const [importing, setImporting] = useState<File | null>(null)
   const [type, setType] = useState<TuneType>('MARCH_2_4')
@@ -100,7 +100,8 @@ function AddTunes({ types, tunes, onAdded, onImported, onNext }: {
       </p>
       <button type="button" className="chip wide-chip" disabled={name.trim() === ''} onClick={add}>Add</button>
       {problem && <p role="alert">{problem}</p>}
-      {online && assistant.state === 'ready' && assistant.value && (
+      {/* Hidden while an import is open, so a second file can't be picked and lost. */}
+      {online && assistant.state === 'ready' && assistant.value.enabled && importing === null && (
         <>
           {/* The file picker opens from the tap itself, which a browser allows; then the panel. */}
           <button type="button" className="link-button" onClick={() => picker.current?.click()}>
@@ -112,8 +113,9 @@ function AddTunes({ types, tunes, onAdded, onImported, onNext }: {
           }} />
         </>
       )}
-      {importing !== null && (
-        <AssistantImport file={importing} onChanged={onImported} onClose={() => setImporting(null)} />
+      {importing !== null && assistant.state === 'ready' && (
+        <AssistantImport file={importing} allowance={assistant.value.allowance} onChanged={onImported}
+          onClose={() => setImporting(null)} />
       )}
 
       {types.map((t) => {
