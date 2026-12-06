@@ -81,9 +81,10 @@ class ModelEval {
      * @param includes blocks the plan should have
      * @param excludes blocks it shouldn't have
      * @param textContains words the answer should have
+     * @param pauses for SET_ROTATION: exactly the tunes it should pause, by name
      */
     record PlanExpected(String kind, String planName, String name, List<BlockMatch> includes, List<BlockMatch> excludes,
-            String textContains) {
+            String textContains, List<String> pauses) {
     }
 
     /** A block, by what's given: its kind, and its format, type or set (by name). */
@@ -225,6 +226,21 @@ class ModelEval {
             reply.proposals().forEach(proposal -> notes.add("proposed " + describe(proposal)));
             return new int[] {0, 0, 0};
         }
+        if (expected.kind().equals("SET_ROTATION")) {
+            List<Proposals.Proposal> pauses = reply.proposals().stream().filter(proposal -> proposal.rotation() != null).toList();
+            if (pauses.size() != 1 || pauses.size() != reply.proposals().size()) {
+                notes.add("proposed " + reply.proposals().size() + " things, " + pauses.size() + " of them pauses; wanted one");
+            }
+            if (!pauses.isEmpty()) {
+                var rotation = pauses.getFirst().rotation();
+                java.util.Set<String> named = rotation.tunes().stream().map(Proposals.RotationTune::name)
+                        .collect(Collectors.toSet());
+                if (rotation.inRotation() || !named.equals(new java.util.HashSet<>(expected.pauses()))) {
+                    notes.add("pauses " + named + ", not " + expected.pauses());
+                }
+            }
+            return new int[] {0, 0, 0};
+        }
         List<Proposals.Proposal> plans = reply.proposals().stream().filter(proposal -> proposal.plan() != null).toList();
         if (plans.size() != 1 || plans.size() != reply.proposals().size()) {
             notes.add("proposed " + reply.proposals().size() + " things, " + plans.size() + " of them plans; wanted one plan");
@@ -272,6 +288,10 @@ class ModelEval {
                     .collect(Collectors.joining("; "))
                     + (proposal.tunes().alreadyHave().isEmpty() ? "" : "; has already: "
                             + String.join(", ", proposal.tunes().alreadyHave()));
+        }
+        if (proposal.rotation() != null) {
+            return proposal.kind() + (proposal.rotation().inRotation() ? " unpause: " : " pause: ") + proposal.rotation().tunes()
+                    .stream().map(Proposals.RotationTune::name).collect(Collectors.joining(", "));
         }
         return proposal.kind() + (proposal.plan().planId() == null ? "" : " of plan " + proposal.plan().planId()) + ": "
                 + proposal.plan().plan().name() + " = " + proposal.plan().plan().blocks().stream().map(ModelEval::block)

@@ -18,6 +18,42 @@ import org.springframework.context.annotation.Configuration;
 class ProposeTools {
 
     @Bean
+    AssistantTool proposeRotation(Proposals proposals) {
+        return new AssistantTool() {
+            @Override
+            public Tool definition() {
+                return Tool.builder()
+                        .name("propose_rotation")
+                        .description("Proposes pausing (inRotation false) or unpausing (inRotation true) some of the "
+                                + "piper's tunes, by their ids from list_tunes. A paused tune stays in the repertoire, "
+                                + "but Birl doesn't bring it up until it's unpaused. Saves nothing: the piper sees "
+                                + "the tunes named and confirms. Pausing has no end date: if asked to pause until a "
+                                + "date, say you can't set a date to unpause them. Returns what the piper will see.")
+                        .inputSchema(Tool.InputSchema.builder()
+                                .properties(Tool.InputSchema.Properties.builder()
+                                        .putAdditionalProperty("tuneIds", JsonValue.from(Map.of("type", "array",
+                                                "items", Map.of("type", "integer"),
+                                                "description", "The tunes' ids, from list_tunes")))
+                                        .putAdditionalProperty("inRotation", JsonValue.from(Map.of("type", "boolean",
+                                                "description", "false to pause them, true to unpause them")))
+                                        .build())
+                                .required(List.of("tuneIds", "inRotation"))
+                                .putAdditionalProperty("additionalProperties", JsonValue.from(false))
+                                .build())
+                        .strict(true)
+                        .build();
+            }
+
+            @Override
+            public Object run(Map<String, Object> input) {
+                List<?> given = input.get("tuneIds") instanceof List<?> list ? list : List.of();
+                List<Long> ids = given.stream().filter(Number.class::isInstance).map(id -> ((Number) id).longValue()).toList();
+                return proposals.proposeRotation(ids, Boolean.TRUE.equals(input.get("inRotation")));
+            }
+        };
+    }
+
+    @Bean
     AssistantTool proposeTunes(Proposals proposals) {
         List<String> types = new ArrayList<>(Arrays.stream(TuneType.values()).map(Enum::name).toList());
         types.add("UNKNOWN");

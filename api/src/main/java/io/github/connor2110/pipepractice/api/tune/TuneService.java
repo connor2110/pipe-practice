@@ -92,6 +92,12 @@ public class TuneService {
         return TuneResponse.of(tune);
     }
 
+    /** Pauses (false) or unpauses (true) one tune, changing nothing else about it. */
+    @Transactional
+    public void setInRotation(long id, boolean inRotation) {
+        find(id).setInRotation(inRotation);
+    }
+
     /**
      * Deletes a tune (Connor's decision): it leaves the repertoire and any fixed set it is in, but
      * the log keeps its entries, so the nights it was played on still count towards the streak. A
