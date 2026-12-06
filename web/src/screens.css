@@ -755,3 +755,24 @@
   text-align: center;
   margin: 24px 0 8px;
 }
+
+/* A rest between items on Tonight: a thin line, not a card (PLAN.md section 9). */
+.rest-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 12px;
+  font-size: 0.8125rem;
+}
+
+.rest-line::before,
+.rest-line::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--hairline);
+}
+
+.rest-value {
+  min-width: 3.5em;
+  text-align: center;
+}

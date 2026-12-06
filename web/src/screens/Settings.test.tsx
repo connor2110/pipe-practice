@@ -41,7 +41,7 @@ test('a date to be ready for needs a name, and says how far off its fortnight is
 
   await waitFor(() => expect(saved).toEqual([
     { usualMinutes: 30, targetDate: '2026-12-12', targetName: 'Winter competition', usualLengths: { REEL: 50 },
-      piobaireachdLengths: { SHORT: 420, MEDIUM: 720, LONG: 1200 }, advanced: false, tuneKeys: false },
+      piobaireachdLengths: { SHORT: 420, MEDIUM: 720, LONG: 1200 }, advanced: false, tuneKeys: false, restSeconds: 120 },
   ]))
   expect(screen.getByRole('status')).toHaveTextContent('Saved.')
 })
@@ -61,7 +61,7 @@ test('the usual length of a type, and of each piobaireachd size, can be changed'
 
   await waitFor(() => expect(saved).toEqual([
     { usualMinutes: 45, targetDate: null, targetName: null, usualLengths: { REEL: 55 },
-      piobaireachdLengths: { SHORT: 420, MEDIUM: 900, LONG: 1200 }, advanced: false, tuneKeys: false },
+      piobaireachdLengths: { SHORT: 420, MEDIUM: 900, LONG: 1200 }, advanced: false, tuneKeys: false, restSeconds: 120 },
   ]))
   expect(screen.getByText(/Version \d/)).toBeInTheDocument()
 })
@@ -130,5 +130,21 @@ test('Tune keys shows only with Advanced on, and is saved with the rest', async 
   await userEvent.click(screen.getByRole('switch', { name: 'Tune keys' }))
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
-  await waitFor(() => expect(saved).toEqual([expect.objectContaining({ advanced: true, tuneKeys: true })]))
+  await waitFor(() => expect(saved).toEqual([expect.objectContaining({ advanced: true, tuneKeys: true, restSeconds: 120 })]))
+})
+
+test('the rest between items steps by half a minute, from off to ten minutes, 2:00 to start with', async () => {
+  render(<Settings date="2026-12-05" onClose={vi.fn()} />)
+
+  const rest = await screen.findByRole('region', { name: 'Rest between items' })
+  expect(rest).toHaveTextContent('2:00')
+  for (let i = 0; i < 4; i++) await userEvent.click(screen.getByRole('button', { name: 'Half a minute less rest' }))
+  expect(rest).toHaveTextContent('Off')
+  expect(screen.getByRole('button', { name: 'Half a minute less rest' })).toBeDisabled()
+  await userEvent.click(screen.getByRole('button', { name: 'Half a minute more rest' }))
+  expect(rest).toHaveTextContent('0:30')
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+  await waitFor(() => expect(saved).toHaveLength(1))
+  expect(saved[0]).toMatchObject({ restSeconds: 30 })
 })

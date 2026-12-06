@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 // The tests share one database and run in order: the second builds on the first night.
 test.describe.configure({ mode: 'serial' })
@@ -34,10 +34,13 @@ test('first run, then tonight\'s session played through, then the streak', async
   await expect(page.getByRole('heading', { name: 'Tonight' })).toBeVisible()
   await expect(page.getByText('MSRs and a piobaireachd')).toBeVisible()
   await expect(page.getByText('Piobaireachd A')).toBeVisible()
+  // A thin rest line between items (2:00, as Settings starts).
+  await expect(page.getByText('Rest 2:00').first()).toBeVisible()
   await page.getByRole('button', { name: 'Start playing' }).click()
 
-  // Playing: each item played in turn.
+  // Playing: each item played in turn, with the usual 2-minute rest between them, skipped.
   for (let item = 0; item < 3; item++) {
+    if (item > 0) await skipRest(page)
     await expect(page.getByRole('region', { name: 'Now playing' })).toBeVisible()
     await page.getByRole('button', { name: 'Played', exact: true }).click()
   }
@@ -96,6 +99,7 @@ test('Advanced: tune keys kept, a warm-up in the plan, played but not logged', a
   await page.getByRole('button', { name: 'Start playing' }).click()
   // The warm-up is wherever the plan put it: skip it when it comes, play everything else.
   for (let item = 0; item < 4; item++) {
+    if (item > 0) await skipRest(page)
     const now = page.getByRole('region', { name: 'Now playing' })
     await expect(now).toBeVisible()
     if (await now.getByRole('timer').count() > 0) {
@@ -109,3 +113,10 @@ test('Advanced: tune keys kept, a warm-up in the plan, played but not logged', a
   await expect(page.getByText('7 of 7')).toBeVisible()
   await expect(page.getByRole('listitem', { name: 'Doublings: skipped, not logged' })).toBeVisible()
 })
+
+/** Between items, the rest from Settings (2:00 unless changed): it shows, and "Skip rest" moves on. */
+async function skipRest(page: Page) {
+  const rest = page.getByRole('region', { name: 'Rest' })
+  await expect(rest.getByRole('timer')).toBeVisible()
+  await page.getByRole('button', { name: 'Skip rest' }).click()
+}
