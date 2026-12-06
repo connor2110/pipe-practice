@@ -49,10 +49,11 @@ class SignInDatabaseTest {
 
     @BeforeEach
     void startEmpty() {
-        jdbc.update("DELETE FROM account WHERE id <> 1");
-        jdbc.update("UPDATE account SET provider = NULL, subject = NULL, email = NULL, name = NULL WHERE id = 1");
+        // The data first: an account's cascade can't remove a tune a set still holds (RESTRICT).
         jdbc.execute("TRUNCATE played_tune, played_item, practice_session, plan_block, session_plan, fixed_set_tune, fixed_set, tune "
                 + "RESTART IDENTITY CASCADE");
+        jdbc.update("DELETE FROM account WHERE id <> 1");
+        jdbc.update("UPDATE account SET provider = NULL, subject = NULL, email = NULL, name = NULL WHERE id = 1");
     }
 
     @Test
