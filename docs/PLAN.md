@@ -625,7 +625,9 @@ Decided by Connor on 5 Dec 2026, going through the builder's questions:
   searches without it, and a name with or without a leading "The" is the same tune, so
   "The Duchess of Edinburgh" matches "Duchess of Edinburgh" and is never put up for
   review. Nothing is added to the catalogue automatically: only what an admin approves
-  on the review panel.
+  on the review panel. Loading the file at start makes the catalogue match it (#61): a
+  name taken out of the file leaves the catalogue, while names approved on the review
+  panel stay; a missing or empty file changes nothing.
 - **Drag to reorder** (Connor, 5 Dec 2026): plans in the rotation, the blocks in a plan
   and the tunes in a fixed set drag by their grip, with a finger or a mouse, without
   scrolling the page; the others move aside. The grip still takes focus and the arrow
@@ -637,7 +639,9 @@ Decided by Connor on 5 Dec 2026, going through the builder's questions:
   dropped or kept whole on a short night, a rest after it, never between its tunes.
   Its rows carry no type label; "Up next" sits on the block once; each tune can still
   be ticked and swapped on its own; a block of one tune keeps the singular heading;
-  the end-of-session log shows it as one row.
+  the end-of-session log shows it as one row. Piobaireachd are the exception: each is an
+  item of its own, so a short night drops the second and keeps the first (section 5,
+  rule 4).
 - **Swap any tune from the Tonight overview** (Connor, 5 Dec 2026), by a swap button on
   its row (DESIGN.md), before or during a session, as Swap works from the playing
   screen: a ticked tune can't be swapped (untick it first), an MSR's slot keeps its
