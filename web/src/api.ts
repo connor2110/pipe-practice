@@ -275,6 +275,8 @@ export interface Account {
   provider: string | null
   email: string | null
   name: string | null
+  /** The account's number, when signed in: unlike the email it never changes. */
+  id?: number | null
 }
 
 /** Told when the server says no one is signed in (401): the app shows the sign-in screen. */

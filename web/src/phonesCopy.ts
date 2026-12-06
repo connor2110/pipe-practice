@@ -5,7 +5,7 @@
  * account (DESIGN.md, "Sign-in and account").
  */
 
-/** Whose the phone's copy is: "GOOGLE:piper@example.com", from the account it was kept under. */
+/** Whose the phone's copy is: the number of the account it was kept under ("42"). */
 const OWNER = 'birl.owner'
 
 /** Forgets everything Birl keeps on the phone, and that it was signed in. */
@@ -19,7 +19,8 @@ export function forgetThePhonesCopy(): void {
 }
 
 /**
- * The phone's copy belongs to this piper from now on. If it was kept under another piper, it's
+ * The phone's copy belongs to this account from now on (its number, which never changes: an email
+ * can change, or be missing for two pipers alike). If it was kept under another piper, it's
  * forgotten first: it can't go to their account from here, and must never go to this one. A copy
  * from before sign-in (no owner) is this piper's: their practice moves into their account.
  */

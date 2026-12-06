@@ -82,10 +82,11 @@ export function App({ date }: { date?: string }) {
     }
     return <Practice date={date} />
   }
-  const { signInRequired, signedIn, providers, provider, email } = account.value
+  const { signInRequired, signedIn, providers, id } = account.value
   const needed = signInRequired === true && !signedIn
-  // What the phone keeps is this piper's: another's, left by a session that ran out, goes first.
-  if (signInRequired === true && signedIn) ownedBy(`${provider ?? ''}:${email ?? ''}`)
+  // What the phone keeps is this account's: another's, left by a session that ran out, goes first.
+  // Keyed on the account's number, which never changes and is never shared (an email can be both).
+  if (signInRequired === true && signedIn && typeof id === 'number') ownedBy(String(id))
   keep(signInRequired === true ? (needed ? 'signed-out' : 'signed-in') : null)
   if (needed) {
     return <SignIn providers={providers} />
