@@ -6,10 +6,15 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
-/** With no API key the assistant is off, and says so; the rest of the app is untouched. */
+/**
+ * With no API key the assistant is off, and says so; the rest of the app is untouched. The key is
+ * blanked here, so a real one on the machine running the tests doesn't switch it on.
+ */
 @DatabaseTest
+@TestPropertySource(properties = "ANTHROPIC_API_KEY=")
 class AssistantOffDatabaseTest {
 
     @Autowired

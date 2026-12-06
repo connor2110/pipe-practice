@@ -1,0 +1,73 @@
+package io.github.connor2110.pipepractice.api.assistant;
+
+import com.anthropic.core.JsonValue;
+import com.anthropic.models.messages.Tool;
+import io.github.connor2110.pipepractice.engine.model.TuneType;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+/**
+ * The changes the assistant can propose (DESIGN.md: every change is confirmed). A proposal saves
+ * nothing of the piper's: the app shows it, and only the piper's yes makes it (Proposals.apply).
+ */
+@Configuration
+class ProposeTools {
+
+    @Bean
+    AssistantTool proposeTunes(Proposals proposals) {
+        List<String> types = new ArrayList<>(Arrays.stream(TuneType.values()).map(Enum::name).toList());
+        types.add("UNKNOWN");
+        Map<String, Object> tune = Map.of(
+                "type", "object",
+                "properties", Map.of(
+                        "name", Map.of("type", "string", "description", "The tune's name as the list writes it"),
+                        "type", Map.of("type", "string", "enum", types, "description",
+                                "Its type, only if the piper's list says it (a heading such as \"Reels\", or a word "
+                                        + "beside the name); otherwise UNKNOWN. Never a guess."),
+                        "typeFromList", Map.of("type", "boolean", "description",
+                                "True only when the piper's list itself gives this tune's type")),
+                "required", List.of("name", "type", "typeFromList"),
+                "additionalProperties", false);
+        return new AssistantTool() {
+            @Override
+            public Tool definition() {
+                return Tool.builder()
+                        .name("propose_tunes")
+                        .description("Proposes adding tunes to the piper's repertoire, from a list they sent. "
+                                + "Saves nothing: the piper sees the proposal and confirms it. Birl places each "
+                                + "name in its catalogue itself (spelling and type), leaves out tunes the piper "
+                                + "already has, and marks any it can't place for the piper to choose a type. "
+                                + "Give every tune in the list once, as written; leave out headings, composers, "
+                                + "notes and anything that isn't a tune name. Returns what the piper will see.")
+                        .inputSchema(Tool.InputSchema.builder()
+                                .properties(Tool.InputSchema.Properties.builder()
+                                        .putAdditionalProperty("tunes", JsonValue.from(Map.of(
+                                                "type", "array", "items", tune,
+                                                "description", "Every tune in the list, at most " + Proposals.MAX_TUNES)))
+                                        .build())
+                                .required(List.of("tunes"))
+                                .putAdditionalProperty("additionalProperties", JsonValue.from(false))
+                                .build())
+                        .strict(true)
+                        .build();
+            }
+
+            @Override
+            public Object run(Map<String, Object> input) {
+                List<?> given = input.get("tunes") instanceof List<?> list ? list : List.of();
+                List<Proposals.Read> read = given.stream()
+                        .filter(Map.class::isInstance)
+                        .map(Map.class::cast)
+                        .map(item -> new Proposals.Read(String.valueOf(item.get("name")),
+                                item.get("type") == null ? null : String.valueOf(item.get("type")),
+                                Boolean.TRUE.equals(item.get("typeFromList"))))
+                        .toList();
+                return proposals.proposeTunes(read);
+            }
+        };
+    }
+}

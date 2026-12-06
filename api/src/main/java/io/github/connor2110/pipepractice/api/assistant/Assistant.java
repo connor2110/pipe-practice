@@ -1,21 +1,29 @@
 package io.github.connor2110.pipepractice.api.assistant;
 
+import com.anthropic.models.messages.Base64PdfSource;
 import com.anthropic.models.messages.ContentBlock;
 import com.anthropic.models.messages.ContentBlockParam;
+import com.anthropic.models.messages.DocumentBlockParam;
 import com.anthropic.models.messages.Message;
 import com.anthropic.models.messages.MessageCreateParams;
+import com.anthropic.models.messages.PlainTextSource;
 import com.anthropic.models.messages.StopReason;
+import com.anthropic.models.messages.TextBlockParam;
 import com.anthropic.models.messages.ToolResultBlockParam;
 import com.anthropic.models.messages.ToolUseBlock;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.ObjectMapper;
 
 /**
@@ -26,6 +34,8 @@ import tools.jackson.databind.ObjectMapper;
  */
 @Service
 public class Assistant {
+
+    private static final Logger LOG = LoggerFactory.getLogger(Assistant.class);
 
     /** At most this many trips to Claude for one message, so one request can't run on. */
     static final int MAX_STEPS = 8;
@@ -59,8 +69,9 @@ public class Assistant {
 
     /**
      * @param stoppedEarly true when the answer is Birl's, not Claude's: too many steps, or declined
+     * @param proposals changes proposed in answering, for the piper to confirm (none is made yet)
      */
-    public record Reply(String text, Usage usage, boolean stoppedEarly) {
+    public record Reply(String text, Usage usage, boolean stoppedEarly, List<Proposals.Proposal> proposals) {
     }
 
     private final ObjectProvider<AssistantModel> model;
@@ -83,6 +94,14 @@ public class Assistant {
 
     /** The piper's message, answered: Claude using the tools as it needs, then its words. */
     public Reply answer(List<Turn> history, String message) {
+        return answer(history, message, null);
+    }
+
+    /**
+     * The same, with a file the piper sent (a tune list), which goes to Claude with the message as
+     * a document: a PDF as it is, anything else as its text. The file isn't kept.
+     */
+    public Reply answer(List<Turn> history, String message, UploadedFile file) {
         AssistantModel claude = model.getIfAvailable();
         if (claude == null) {
             throw new IllegalStateException("The assistant isn't switched on here");
@@ -102,7 +121,21 @@ public class Assistant {
                 request.addUserMessage(turn.text());
             }
         }
-        request.addUserMessage(message);
+        if (file == null) {
+            request.addUserMessage(message);
+        } else {
+            DocumentBlockParam document = DocumentBlockParam.builder()
+                    .source(file.isPdf()
+                            ? DocumentBlockParam.Source.ofBase64(Base64PdfSource.builder()
+                                    .data(Base64.getEncoder().encodeToString(file.pdf())).build())
+                            : DocumentBlockParam.Source.ofText(PlainTextSource.builder().data(file.text()).build()))
+                    .title(file.name())
+                    .build();
+            request.addUserMessageOfContentBlockParams(List.of(
+                    ContentBlockParam.ofDocument(document),
+                    ContentBlockParam.ofText(TextBlockParam.builder().text(message).build())));
+        }
+        List<Proposals.Proposal> proposed = new ArrayList<>();
 
         long input = 0;
         long output = 0;
@@ -114,26 +147,29 @@ public class Assistant {
             Optional<StopReason> stop = response.stopReason();
             if (stop.isPresent() && stop.get().equals(StopReason.REFUSAL)) {
                 return new Reply("I can't help with that. I can only help with Birl: your tunes, sets, plans and settings.",
-                        usage, true);
+                        usage, true, List.copyOf(proposed));
             }
             List<ToolUseBlock> calls = response.content().stream().flatMap(block -> block.toolUse().stream()).toList();
             if (calls.isEmpty()) {
-                return new Reply(text(response), usage, false);
+                return new Reply(text(response), usage, false, List.copyOf(proposed));
             }
             // Claude's turn as it came (its thinking included), then every result in one message.
             request.addMessage(response);
             List<ContentBlockParam> results = new ArrayList<>();
             for (ToolUseBlock call : calls) {
-                results.add(ContentBlockParam.ofToolResult(run(call)));
+                results.add(ContentBlockParam.ofToolResult(run(call, proposed)));
             }
             request.addUserMessageOfContentBlockParams(results);
         }
         return new Reply("That needed more steps than I can take for one message. Nothing was changed. "
-                + "Try asking for less at once.", new Usage(input, output, MAX_STEPS), true);
+                + "Try asking for less at once.", new Usage(input, output, MAX_STEPS), true, List.copyOf(proposed));
     }
 
-    /** One tool call, run as the piper: its result, or what was wrong, for Claude to read. */
-    private ToolResultBlockParam run(ToolUseBlock call) {
+    /**
+     * One tool call, run as the piper: its result, or what was wrong, for Claude to read. A
+     * proposal is also kept for the reply, so the app can show it for the piper to confirm.
+     */
+    private ToolResultBlockParam run(ToolUseBlock call, List<Proposals.Proposal> proposed) {
         ToolResultBlockParam.Builder result = ToolResultBlockParam.builder().toolUseId(call.id());
         AssistantTool tool = tools.get(call.name());
         if (tool == null) {
@@ -142,9 +178,26 @@ public class Assistant {
         try {
             @SuppressWarnings("unchecked")
             Map<String, Object> input = call._input().convert(Map.class);
-            return result.content(json.writeValueAsString(tool.run(input == null ? Map.of() : input))).build();
+            Object out = tool.run(input == null ? Map.of() : input);
+            if (out instanceof Proposals.Proposal proposal) {
+                proposed.add(proposal);
+                return result.content(json.writeValueAsString(Map.of("proposal", proposal,
+                        "note", "Nothing is saved yet. The piper sees this and confirms it in the app; tell them what it "
+                                + "holds in a sentence, including any that need a type, and don't ask them to confirm in words.")))
+                        .build();
+            }
+            return result.content(json.writeValueAsString(out)).build();
         } catch (IllegalArgumentException wrong) {
             return result.content(wrong.getMessage()).isError(true).build();
+        } catch (ResponseStatusException refused) {
+            // Birl's own refusal (a 404 or 409 from a service): its sentence, for Claude to act on.
+            return result.content(refused.getReason() == null ? "Birl refused that" : refused.getReason()).isError(true)
+                    .build();
+        } catch (RuntimeException broken) {
+            // Anything else is Birl's fault, not the input's: logged, and Claude told so, so the
+            // conversation carries on rather than ending in a server error.
+            LOG.warn("The assistant's tool {} failed", call.name(), broken);
+            return result.content("That didn't work: Birl hit a problem. Nothing was changed.").isError(true).build();
         }
     }
 

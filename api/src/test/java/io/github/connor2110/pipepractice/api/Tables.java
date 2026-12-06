@@ -11,7 +11,8 @@ final class Tables {
     static void empty(JdbcTemplate jdbc) {
         jdbc.execute("""
                 TRUNCATE played_tune, played_item, practice_session, plan_block, session_plan, fixed_set_tune,
-                    fixed_set, format_slot, format, tune, tune_name, unlisted_tune_name, tune_name_key, usual_length, piobaireachd_length
+                    fixed_set, format_slot, format, tune, tune_name, unlisted_tune_name, tune_name_key, usual_length, piobaireachd_length,
+                    assistant_proposal
                 RESTART IDENTITY CASCADE
                 """);
         // Then accounts other than the first (their data went above: an account's cascade can't
