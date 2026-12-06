@@ -153,9 +153,46 @@ class AssistantImportDatabaseTest {
         mvc.delete().uri("/tunes/" + hornpipe).exchange();
 
         assertThat(post("/assistant/proposals/" + id + "/undo", "{}")).hasStatusOk().bodyJson().extractingPath("$.text")
-                .isEqualTo("Took 1 tune back out. 1 stays, as you've put them in a set.");
+                .isEqualTo("Took 1 tune back out. 1 stays, as you've used or changed them since.");
         assertThat(jdbc.queryForList("SELECT name FROM tune ORDER BY id", String.class))
                 .containsExactly("Reel A", "The Made-up Farewell");
+    }
+
+    @Test
+    void undoLeavesATunePlayedSinceOrRenamedOrRetypedOrMadeAFocus() throws Exception {
+        var reply = post("/assistant/messages", "{\"history\": [], \"message\": \"Add these\"}");
+        String id = reply.getResponse().getContentAsString().replaceAll("(?s).*\"id\":\"([0-9a-f-]{36})\".*", "$1");
+        post("/assistant/proposals/" + id + "/apply", "{\"chosen\": {\"Made-up Mystery\": \"JIG\"}}");
+        long farewell = jdbc.queryForObject("SELECT id FROM tune WHERE name = 'The Made-up Farewell'", Long.class);
+        long hornpipe = jdbc.queryForObject("SELECT id FROM tune WHERE name = 'Made-up Hornpipe'", Long.class);
+        // Since then the piper has played the farewell, and renamed the hornpipe.
+        post("/sessions", """
+                {"date": "2026-12-05", "items": [{"tunes": [{"tuneId": %d, "played": true}]}]}
+                """.formatted(farewell));
+        mvc.put().uri("/tunes/" + hornpipe).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\": \"Made-up Hornpipe No. 2\", \"type\": \"HORNPIPE\"}").exchange();
+
+        assertThat(post("/assistant/proposals/" + id + "/undo", "{}")).hasStatusOk().bodyJson().extractingPath("$.text")
+                .isEqualTo("Took 1 tune back out. 2 stay, as you've used or changed them since.");
+        assertThat(jdbc.queryForList("SELECT name FROM tune ORDER BY id", String.class))
+                .containsExactly("Reel A", "The Made-up Farewell", "Made-up Hornpipe No. 2");
+    }
+
+    @Test
+    void twoYesesAtOnceAddTheTunesOnce() throws Exception {
+        var reply = post("/assistant/messages", "{\"history\": [], \"message\": \"Add these\"}");
+        String id = reply.getResponse().getContentAsString().replaceAll("(?s).*\"id\":\"([0-9a-f-]{36})\".*", "$1");
+
+        var start = new java.util.concurrent.CountDownLatch(1);
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            var first = pool.submit(() -> { start.await(); return post("/assistant/proposals/" + id + "/apply", "{}"); });
+            var second = pool.submit(() -> { start.await(); return post("/assistant/proposals/" + id + "/apply", "{}"); });
+            start.countDown();
+            assertThat(List.of(first.get().getResponse().getStatus(), second.get().getResponse().getStatus()))
+                    .containsExactlyInAnyOrder(200, 409);
+        }
+        assertThat(jdbc.queryForList("SELECT name FROM tune ORDER BY id", String.class))
+                .containsExactly("Reel A", "The Made-up Farewell", "Made-up Hornpipe");
     }
 
     @Test

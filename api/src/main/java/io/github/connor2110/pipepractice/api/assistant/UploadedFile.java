@@ -200,8 +200,7 @@ public record UploadedFile(String name, byte[] pdf, String text) {
                         case "v", "t" -> {
                             String cell = value == null ? "" : value.toString();
                             if ("s".equals(cellType) && reader.getLocalName().equals("v")) {
-                                int index = Integer.parseInt(cell.strip());
-                                cell = index >= 0 && index < shared.size() ? shared.get(index) : "";
+                                cell = sharedString(shared, cell);
                             }
                             row.add(cell);
                             value = null;
@@ -214,6 +213,16 @@ public record UploadedFile(String name, byte[] pdf, String text) {
             text.append('\n');
         }
         return text.toString();
+    }
+
+    /** A shared string by its index; a cell with no proper index reads as empty, never as an error. */
+    private static String sharedString(List<String> shared, String index) {
+        try {
+            int at = Integer.parseInt(index.strip());
+            return at >= 0 && at < shared.size() ? shared.get(at) : "";
+        } catch (NumberFormatException notAnIndex) {
+            return "";
+        }
     }
 
     private static List<String> sharedStrings(byte[] part) throws XMLStreamException {

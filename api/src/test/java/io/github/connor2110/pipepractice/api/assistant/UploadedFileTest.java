@@ -68,6 +68,20 @@ class UploadedFileTest {
     }
 
     @Test
+    void aSharedStringCellWithoutAProperIndexReadsAsEmpty() throws IOException {
+        String shared = "<sst xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><si><t>Made-up Reel</t></si></sst>";
+        String sheet = """
+                <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>
+                <row r="1"><c r="A1" t="s"><v>not a number</v></c><c r="B1" t="s"><v>7</v></c><c r="C1" t="s"><v>0</v></c></row>
+                </sheetData></worksheet>""";
+
+        UploadedFile file = UploadedFile.read("tunes.xlsx",
+                zip(Map.of("xl/sharedStrings.xml", shared, "xl/worksheets/sheet1.xml", sheet)));
+
+        assertThat(file.text()).startsWith("\t\tMade-up Reel\n");
+    }
+
+    @Test
     void aPdfGoesAsItIsAndPlainTextAsText() {
         UploadedFile pdf = UploadedFile.read("tunes.PDF", base64("%PDF-1.7 made up"));
         assertThat(pdf.isPdf()).isTrue();

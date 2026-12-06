@@ -5,6 +5,8 @@ import io.github.connor2110.pipepractice.api.NotFoundException;
 import io.github.connor2110.pipepractice.api.fixedset.FixedSetRepository;
 import io.github.connor2110.pipepractice.api.name.TuneNames;
 import io.github.connor2110.pipepractice.api.name.UnlistedTuneNames;
+import io.github.connor2110.pipepractice.api.session.PracticeSessionRepository;
+import io.github.connor2110.pipepractice.api.tune.TuneEntity;
 import io.github.connor2110.pipepractice.api.tune.TuneRepository;
 import io.github.connor2110.pipepractice.api.tune.TuneRequest;
 import io.github.connor2110.pipepractice.api.tune.TuneResponse;
@@ -16,6 +18,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -28,7 +31,7 @@ import tools.jackson.databind.ObjectMapper;
  * saves nothing of the piper's: it keeps what would be done. Applying, when the piper says yes, is
  * Birl's own code through the same services and checks as the screens, as the signed-in piper,
  * and notes what it made, so Undo can take it back. Nothing here deletes anything the piper made
- * themselves.
+ * themselves, or has made their own since (played, put in a set, or changed).
  */
 @Service
 public class Proposals {
@@ -46,6 +49,10 @@ public class Proposals {
     public record Proposal(UUID id, String kind, TuneImport tunes) {
     }
 
+    /** A tune applying added, as it was then: Undo takes it back only if it's still so. */
+    record Made(long id, String name, TuneType type) {
+    }
+
     /** What applying did, in one line, with what was left for the piper. */
     public record Done(String text, int added, List<String> left) {
     }
@@ -54,15 +61,17 @@ public class Proposals {
     private final TuneService tunes;
     private final TuneRepository stored;
     private final FixedSetRepository fixedSets;
+    private final PracticeSessionRepository sessions;
     private final UnlistedTuneNames catalogue;
     private final ObjectMapper json;
 
     Proposals(ProposalRepository proposals, TuneService tunes, TuneRepository stored, FixedSetRepository fixedSets,
-            UnlistedTuneNames catalogue, ObjectMapper json) {
+            PracticeSessionRepository sessions, UnlistedTuneNames catalogue, ObjectMapper json) {
         this.proposals = proposals;
         this.tunes = tunes;
         this.stored = stored;
         this.fixedSets = fixedSets;
+        this.sessions = sessions;
         this.catalogue = catalogue;
         this.json = json;
     }
@@ -144,7 +153,7 @@ public class Proposals {
             throw new ConflictException("That's already done");
         }
         TuneImport preview = json.readValue(proposal.getPayload(), TuneImport.class);
-        List<Long> added = new ArrayList<>();
+        List<Made> added = new ArrayList<>();
         List<String> left = new ArrayList<>();
         for (TuneImport.Tune tune : preview.tunes()) {
             TuneType type = tune.type() != null ? tune.type() : chosen.get(tune.name());
@@ -153,7 +162,8 @@ public class Proposals {
                 continue;
             }
             PiobaireachdLength size = type == TuneType.PIOBAIREACHD ? PiobaireachdLength.MEDIUM : null;
-            added.add(tunes.add(new TuneRequest(tune.name(), type, null, size, null, null, null, null, null)).id());
+            TuneResponse made = tunes.add(new TuneRequest(tune.name(), type, null, size, null, null, null, null, null));
+            added.add(new Made(made.id(), made.name(), made.type()));
         }
         proposal.applied(json.writeValueAsString(added));
         String text = "Added " + count(added.size()) + "."
@@ -171,30 +181,46 @@ public class Proposals {
         if (!proposal.isApplied() || proposal.isUndone()) {
             throw new ConflictException("There's nothing to undo");
         }
-        List<Long> added = json.readValue(proposal.getMade(), new TypeReference<List<Long>>() { });
+        List<Made> added = json.readValue(proposal.getMade(), new TypeReference<List<Made>>() { });
         int removed = 0;
         int kept = 0;
         // Checked first, not caught: an exception out of TuneService.delete would mark this whole
         // transaction for rollback, and the undo would fail.
-        for (long tune : added) {
-            if (stored.findOneById(tune).isEmpty()) {
+        for (Made made : added) {
+            Optional<TuneEntity> tune = stored.findOneById(made.id());
+            if (tune.isEmpty()) {
                 continue; // Deleted by the piper since: nothing to take back.
             }
-            if (!fixedSets.containingTune(tune).isEmpty()) {
-                kept++; // In a set since: it's theirs now.
+            if (theirsSince(tune.get(), made)) {
+                kept++;
                 continue;
             }
-            tunes.delete(tune);
+            tunes.delete(made.id());
             removed++;
         }
         proposal.undone();
         String text = "Took " + count(removed) + " back out."
-                + (kept == 0 ? "" : " " + kept + " stay" + (kept == 1 ? "s" : "") + ", as you've put them in a set.");
+                + (kept == 0 ? "" : " " + kept + " stay" + (kept == 1 ? "s" : "") + ", as you've used or changed them since.");
         return new Done(text, removed, List.of());
     }
 
+    /**
+     * Whether the piper has made a tune their own since it was added: practised it, put it in a
+     * set, or changed it (its name, type, focus, key or rotation). Undo leaves such a tune alone.
+     */
+    private boolean theirsSince(TuneEntity tune, Made made) {
+        return sessions.hasPlayedTune(made.id())
+                || !fixedSets.containingTune(made.id()).isEmpty()
+                || !tune.getName().equals(made.name())
+                || tune.getType() != made.type()
+                || tune.isFocus()
+                || tune.getKey() != null
+                || !tune.isInRotation();
+    }
+
+    /** Locked until this transaction ends: applying and undoing happen once each, whoever asks twice. */
     private ProposalEntity find(UUID id) {
-        return proposals.findOneById(id).orElseThrow(() -> new NotFoundException("proposal", id.toString()));
+        return proposals.findLocked(id).orElseThrow(() -> new NotFoundException("proposal", id.toString()));
     }
 
     private static String count(int tunes) {
