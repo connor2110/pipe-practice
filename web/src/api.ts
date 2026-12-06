@@ -266,11 +266,39 @@ export function friendlyError(error: unknown): string {
   return CANT_REACH
 }
 
+/** Whether a piper is signed in on the server (GET /account). With sign-in off, always signed in. */
+export interface Account {
+  signInRequired: boolean
+  /** The services to offer: "google", "apple". */
+  providers: string[]
+  signedIn: boolean
+  provider: string | null
+  email: string | null
+  name: string | null
+}
+
+/** Told when the server says no one is signed in (401): the app shows the sign-in screen. */
+export const SIGNED_OUT_EVENT = 'birl:signed-out'
+
+/**
+ * The CSRF token the server set (with sign-in on), sent back with every change so another site
+ * can't make one in the piper's name. With sign-in off there's no cookie and nothing is sent.
+ */
+function csrfHeader(method: string | undefined): Record<string, string> {
+  if (method === undefined || method === 'GET') return {}
+  const token = /(?:^|;\s*)XSRF-TOKEN=([^;]+)/.exec(document.cookie)?.[1]
+  return token === undefined ? {} : { 'X-XSRF-TOKEN': decodeURIComponent(token) }
+}
+
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`/api${path}`, {
     ...init,
-    headers: { 'Content-Type': 'application/json', ...init?.headers },
+    headers: { 'Content-Type': 'application/json', ...csrfHeader(init?.method), ...init?.headers },
   })
+  if (response.status === 401) {
+    window.dispatchEvent(new Event(SIGNED_OUT_EVENT))
+    throw new ApiError(401, 'Sign in to carry on.')
+  }
   if (!response.ok) {
     const problem = (await response.json().catch(() => null)) as { detail?: string } | null
     throw new ApiError(response.status, problem?.detail ?? `The app's server answered ${response.status}`)
@@ -296,6 +324,8 @@ export const api = {
     call<FixedSet>(`/fixed-sets/${id}`, { method: 'PUT', body: JSON.stringify(set) }),
   deleteFixedSet: (id: number) => call<null>(`/fixed-sets/${id}`, { method: 'DELETE' }),
   settings: () => call<Settings>('/settings'),
+  account: () => call<Account>('/account'),
+  signOut: () => call<null>('/sign-out', { method: 'POST' }),
   saveSettings: (settings: Settings) => call<Settings>('/settings', { method: 'PUT', body: JSON.stringify(settings) }),
   addPlan: (plan: PlanChange) => call<SessionPlan>('/session-plans', { method: 'POST', body: JSON.stringify(plan) }),
   changePlan: (id: number, plan: PlanChange) =>

@@ -1,0 +1,121 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { vi } from 'vitest'
+import { App } from './App'
+import type { Account } from './api'
+import { Settings } from './screens/Settings'
+
+// Made-up accounts.
+const signedOut: Account = { signInRequired: true, providers: ['google'], signedIn: false, provider: null, email: null, name: null }
+const signedIn: Account = { signInRequired: true, providers: ['google'], signedIn: true, provider: 'GOOGLE',
+  email: 'piper@example.com', name: 'A Piper' }
+
+let account: Account | 'unreachable'
+let plans: number
+let requests: { method: string; path: string; headers: Record<string, string> }[]
+
+beforeEach(() => {
+  account = signedIn
+  plans = 200
+  requests = []
+  localStorage.clear()
+  document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/'
+  window.history.replaceState(null, '', '/')
+  vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
+    const method = init?.method ?? 'GET'
+    requests.push({ method, path, headers: (init?.headers ?? {}) as Record<string, string> })
+    if (path === '/api/account') {
+      if (account === 'unreachable') throw new TypeError('Failed to fetch')
+      return Response.json(account)
+    }
+    if (path === '/api/session-plans') return plans === 401 ? new Response(null, { status: 401 }) : Response.json([])
+    if (path === '/api/sign-out') return new Response(null, { status: 204 })
+    if (path === '/api/settings') {
+      return Response.json({ usualMinutes: 30, targetDate: null, targetName: null, usualLengths: {}, piobaireachdLengths: { SHORT: 420, MEDIUM: 720, LONG: 1200 } })
+    }
+    if (path.startsWith('/api/progress')) return Response.json({ streaks: { current: 0, longest: 0 }, nextPlan: null, tunes: [], fixedSets: [] })
+    return Response.json([])
+  }))
+})
+
+test('with sign-in on and no one signed in, the sign-in screen comes first, with a button per service', async () => {
+  account = signedOut
+  render(<App date="2026-12-05" />)
+
+  const google = await screen.findByRole('link', { name: 'Continue with Google' })
+  expect(google).toHaveAttribute('href', '/api/oauth2/authorization/google')
+  expect(screen.queryByRole('link', { name: 'Continue with Apple' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('navigation', { name: 'Screens' })).not.toBeInTheDocument()
+  // Nothing of the piper's is asked for before they sign in.
+  expect(requests.map((r) => r.path)).toEqual(['/api/account'])
+})
+
+test('an email already with the other service says which to use, and offers it first', async () => {
+  account = { ...signedOut, providers: ['google', 'apple'] }
+  window.history.replaceState(null, '', '/?sign-in=apple')
+  render(<App date="2026-12-05" />)
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('That email already has a Birl account through Apple. Continue with Apple to use it.')
+  expect(screen.getByRole('link', { name: 'Continue with Apple' })).toHaveClass('primary-button')
+  expect(screen.getByRole('link', { name: 'Continue with Google' })).not.toHaveClass('primary-button')
+})
+
+test('a session that has gone brings the sign-in screen back', async () => {
+  plans = 401
+  render(<App date="2026-12-05" />)
+
+  expect(await screen.findByRole('link', { name: 'Continue with Google' })).toBeInTheDocument()
+  expect(localStorage.getItem('birl.signIn')).toBe('signed-out')
+})
+
+test('offline, a piper who has signed in carries on; one who has not is told sign-in needs a connection', async () => {
+  account = 'unreachable'
+  localStorage.setItem('birl.signIn', 'signed-out')
+  const { unmount } = render(<App date="2026-12-05" />)
+  expect(await screen.findByText("Couldn't reach Birl. Signing in needs a connection the first time.")).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+  unmount()
+
+  localStorage.setItem('birl.signIn', 'signed-in')
+  render(<App date="2026-12-05" />)
+  await waitFor(() => expect(requests.some((r) => r.path === '/api/session-plans')).toBe(true))
+  expect(screen.queryByRole('link', { name: 'Continue with Google' })).not.toBeInTheDocument()
+})
+
+test("changes carry the server's CSRF token; reads don't", async () => {
+  document.cookie = 'XSRF-TOKEN=made-up-token; path=/'
+  render(<Settings date="2026-12-05" onClose={vi.fn()} />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Half a minute more rest' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+  await waitFor(() => expect(requests.some((r) => r.method === 'PUT')).toBe(true))
+  expect(requests.find((r) => r.method === 'PUT')?.headers['X-XSRF-TOKEN']).toBe('made-up-token')
+  expect(requests.find((r) => r.path === '/api/settings' && r.method === 'GET')?.headers['X-XSRF-TOKEN']).toBeUndefined()
+})
+
+test('Settings shows who is signed in, and Sign out clears the phone and goes back to sign-in', async () => {
+  const assign = vi.fn()
+  vi.stubGlobal('location', { ...window.location, assign })
+  localStorage.setItem('birl.inProgress', '{}')
+  localStorage.setItem('other.app', 'kept')
+  render(<Settings date="2026-12-05" onClose={vi.fn()} />)
+
+  const row = await screen.findByRole('region', { name: 'Account' })
+  expect(row).toHaveTextContent('A Piper')
+  expect(row).toHaveTextContent('piper@example.com, with Google')
+  await userEvent.click(within(row).getByRole('button', { name: 'Sign out' }))
+
+  await waitFor(() => expect(assign).toHaveBeenCalledWith('/'))
+  expect(requests.some((r) => r.method === 'POST' && r.path === '/api/sign-out')).toBe(true)
+  expect(localStorage.getItem('birl.inProgress')).toBeNull()
+  expect(localStorage.getItem('birl.signIn')).toBe('signed-out')
+  expect(localStorage.getItem('other.app')).toBe('kept')
+  vi.unstubAllGlobals()
+})
+
+test('with sign-in off the app is as before: no sign-in screen, no Account row', async () => {
+  account = { signInRequired: false, providers: [], signedIn: true, provider: null, email: null, name: null }
+  render(<Settings date="2026-12-05" onClose={vi.fn()} />)
+  await screen.findByRole('region', { name: 'Rest between items' })
+  expect(screen.queryByRole('region', { name: 'Account' })).not.toBeInTheDocument()
+})
