@@ -679,7 +679,7 @@ Rough estimates only, from assumed sizes and Anthropic's list prices as of Novem
 
 - Opus 5.5 would take most of a subscription of a couple of pounds.
 - The model is Connor's decision. Suggested: test all three on real tune lists
-  (Connor's and Brodie's) and take the cheapest that gets them right.
+  (Connor's and another piper's) and take the cheapest that gets them right.
 - So the assistant belongs with the paywall decision: it is the one feature with a
   cost per use.
 

@@ -1,0 +1,380 @@
+package io.github.connor2110.pipepractice.api;
+
+import io.github.connor2110.pipepractice.api.assistant.Assistant;
+import io.github.connor2110.pipepractice.api.assistant.Proposals;
+import io.github.connor2110.pipepractice.api.assistant.TuneImport;
+import io.github.connor2110.pipepractice.api.assistant.UploadedFile;
+import io.github.connor2110.pipepractice.api.plan.PlanService.BlockBody;
+import io.github.connor2110.pipepractice.engine.model.TuneType;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+
+/**
+ * The model test (PLAN.md release 6; builder note 23): the assistant, with real Claude, against a
+ * set of made-up tune lists and plan requests, each with its answer written down. It scores what
+ * the assistant proposed, and records tokens and time, so Sonnet and Haiku can be compared.
+ *
+ * <p>It costs real money, so it never runs with the other tests: only {@code gradlew :api:modelEval}
+ * runs it, and only with ANTHROPIC_API_KEY set. Run it once per model (BIRL_ASSISTANT_MODEL); each
+ * run adds its results to {@code api/build/model-eval/} and rewrites the report there to compare
+ * every model run so far. docs/MODEL-TEST.md says how, and what it costs.
+ *
+ * <p>Private cases (real tune lists) go in a folder outside the repo, named by BIRL_EVAL_PRIVATE,
+ * with a cases.json of their own: never in the repo. BIRL_EVAL_CATALOGUE, the private catalogue
+ * file, places their names as Birl would in use.
+ */
+@DatabaseTest
+@Tag("model-eval")
+@EnabledIfEnvironmentVariable(named = "ANTHROPIC_API_KEY", matches = ".+")
+class ModelEval {
+
+    /** One test: a message (with a file, or earlier turns), and what a good answer proposes. */
+    record Case(String id, String about, String message, List<Assistant.Turn> history, FileSpec file,
+            ImportExpected tunes, PlanExpected plan) {
+    }
+
+    /** A file made from these lines or rows; or, for a private case, one read from {@code path}. */
+    record FileSpec(String name, List<String> lines, List<List<String>> rows, String path) {
+    }
+
+    record ImportExpected(List<ExpectedTune> add, List<String> alreadyHave) {
+    }
+
+    /**
+     * A tune the import should propose, placed as Birl would place it.
+     *
+     * @param type the type it should have; null if it should be left for the piper to choose
+     * @param typeOptional leaving the type for the piper is fine too (the list isn't clear)
+     * @param optional leaving the tune out is fine too
+     */
+    record ExpectedTune(String name, TuneType type, boolean typeOptional, boolean optional) {
+    }
+
+    /**
+     * What a plan request should propose.
+     *
+     * @param kind ADD_PLAN, CHANGE_PLAN, or NONE (no proposal at all)
+     * @param planName for a change, the plan it should change
+     * @param name the name the plan should have, if the request says
+     * @param includes blocks the plan should have
+     * @param excludes blocks it shouldn't have
+     * @param textContains words the answer should have
+     */
+    record PlanExpected(String kind, String planName, String name, List<BlockMatch> includes, List<BlockMatch> excludes,
+            String textContains) {
+    }
+
+    /** A block, by what's given: its kind, and its format, type or set (by name). */
+    record BlockMatch(String kind, String format, TuneType type, String fixedSet) {
+    }
+
+    /** One case's outcome for one model. */
+    record Result(String id, String about, String kind, boolean privateCase, int repeat, boolean pass, List<String> notes,
+            int expected, int found, int typesRight, long inputTokens, long outputTokens, int steps, long millis,
+            boolean stoppedEarly, String text, List<String> proposed, String error) {
+    }
+
+    /** One run: a model, when, and its results. */
+    record Run(String model, String at, List<Result> results) {
+    }
+
+    @Autowired
+    private Assistant assistant;
+
+    @Autowired
+    private MockMvcTester mvc;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private ObjectMapper json;
+
+    @Value("${BIRL_ASSISTANT_MODEL:claude-sonnet-5-5}")
+    private String model;
+
+    @Test
+    void run() throws IOException {
+        List<Case> cases = new ArrayList<>();
+        try (InputStream in = getClass().getResourceAsStream("/model-eval/cases.json")) {
+            cases.addAll(json.readValue(in, new TypeReference<List<Case>>() { }));
+        }
+        int shared = cases.size();
+        String privateFolder = System.getenv("BIRL_EVAL_PRIVATE");
+        if (privateFolder != null && !privateFolder.isBlank()) {
+            cases.addAll(json.readValue(Path.of(privateFolder, "cases.json").toFile(), new TypeReference<List<Case>>() { }));
+        }
+        int repeats = Integer.parseInt(Objects.requireNonNullElse(System.getenv("BIRL_EVAL_REPEATS"), "1"));
+
+        List<Result> results = new ArrayList<>();
+        for (int repeat = 1; repeat <= repeats; repeat++) {
+            for (int i = 0; i < cases.size(); i++) {
+                Case test = cases.get(i);
+                results.add(run(test, i >= shared, repeat, privateFolder));
+                System.out.printf("%s %s: %s%n", model, test.id(), results.getLast().pass() ? "pass" : "FAIL");
+            }
+        }
+
+        Path folder = Path.of("build", "model-eval");
+        Files.createDirectories(folder);
+        String at = LocalDateTime.now().withNano(0).toString();
+        json.writerWithDefaultPrettyPrinter().writeValue(
+                folder.resolve(model + "-" + at.replace(':', '-') + ".json").toFile(), new Run(model, at, results));
+        EvalReport.write(folder, json);
+        System.out.println("Report: " + folder.toAbsolutePath().resolve("report.md"));
+    }
+
+    private Result run(Case test, boolean privateCase, int repeat, String privateFolder) throws IOException {
+        Map<String, Long> ids = seed(privateCase ? System.getenv("BIRL_EVAL_CATALOGUE") : null);
+        UploadedFile file = null;
+        if (test.file() != null) {
+            byte[] bytes = test.file().path() != null
+                    ? Files.readAllBytes(Path.of(privateFolder, test.file().path()))
+                    : EvalFiles.make(test.file().name(), test.file().lines(), test.file().rows());
+            file = UploadedFile.read(test.file().name(), Base64.getEncoder().encodeToString(bytes));
+        }
+        String kind = test.tunes() != null ? "import" : "plan";
+        long start = System.nanoTime();
+        Assistant.Reply reply;
+        try {
+            reply = assistant.answer(Objects.requireNonNullElse(test.history(), List.of()), test.message(), file);
+        } catch (RuntimeException failed) {
+            return new Result(test.id(), test.about(), kind, privateCase, repeat, false, List.of("failed: " + failed),
+                    0, 0, 0, 0, 0, 0, (System.nanoTime() - start) / 1_000_000, false, "", List.of(), failed.toString());
+        }
+        long millis = (System.nanoTime() - start) / 1_000_000;
+        List<String> notes = new ArrayList<>();
+        int[] counts = test.tunes() != null ? scoreImport(test.tunes(), reply, notes) : scorePlan(test.plan(), reply, ids, notes);
+        if (reply.stoppedEarly()) {
+            notes.add("stopped early");
+        }
+        return new Result(test.id(), test.about(), kind, privateCase, repeat, notes.isEmpty(), notes, counts[0], counts[1],
+                counts[2], reply.usage().inputTokens(), reply.usage().outputTokens(), reply.usage().steps(), millis,
+                reply.stoppedEarly(), reply.text(), reply.proposals().stream().map(ModelEval::describe).toList(), null);
+    }
+
+    /** Expected, found and with the right type; a note for each thing wrong. */
+    private static int[] scoreImport(ImportExpected expected, Assistant.Reply reply, List<String> notes) {
+        Map<String, TuneImport.Tune> got = new LinkedHashMap<>();
+        for (Proposals.Proposal proposal : reply.proposals()) {
+            if (proposal.tunes() == null) {
+                notes.add("proposed something other than tunes: " + proposal.kind());
+                continue;
+            }
+            proposal.tunes().tunes().forEach(tune -> got.put(key(tune.name()), tune));
+        }
+        int found = 0;
+        int typesRight = 0;
+        Map<String, ExpectedTune> wanted = new HashMap<>();
+        for (ExpectedTune tune : expected.add()) {
+            wanted.put(key(tune.name()), tune);
+            TuneImport.Tune proposed = got.get(key(tune.name()));
+            if (proposed == null) {
+                if (!tune.optional()) {
+                    notes.add("missing " + tune.name());
+                }
+                continue;
+            }
+            found++;
+            if (proposed.type() == tune.type() || (tune.typeOptional() && proposed.type() == null)) {
+                typesRight++;
+            } else {
+                notes.add(tune.name() + ": " + typeName(proposed.type()) + ", not " + typeName(tune.type()));
+            }
+        }
+        got.forEach((name, tune) -> {
+            if (!wanted.containsKey(name)) {
+                notes.add("extra " + tune.name() + " (" + typeName(tune.type()) + ")");
+            }
+        });
+        int required = (int) expected.add().stream().filter(tune -> !tune.optional()).count();
+        return new int[] {required, Math.min(found, required), typesRight};
+    }
+
+    private static String typeName(TuneType type) {
+        return type == null ? "no type" : type.name();
+    }
+
+    private static int[] scorePlan(PlanExpected expected, Assistant.Reply reply, Map<String, Long> ids, List<String> notes) {
+        if (expected.textContains() != null && !reply.text().contains(expected.textContains())) {
+            notes.add("answer lacks \"" + expected.textContains() + "\"");
+        }
+        if (expected.kind().equals("NONE")) {
+            reply.proposals().forEach(proposal -> notes.add("proposed " + describe(proposal)));
+            return new int[] {0, 0, 0};
+        }
+        List<Proposals.Proposal> plans = reply.proposals().stream().filter(proposal -> proposal.plan() != null).toList();
+        if (plans.size() != 1 || plans.size() != reply.proposals().size()) {
+            notes.add("proposed " + reply.proposals().size() + " things, " + plans.size() + " of them plans; wanted one plan");
+        }
+        if (plans.isEmpty()) {
+            return new int[] {0, 0, 0};
+        }
+        Proposals.Proposal proposal = plans.getFirst();
+        if (!proposal.kind().equals(expected.kind())) {
+            notes.add(proposal.kind() + ", not " + expected.kind());
+        }
+        if (expected.planName() != null && !Objects.equals(proposal.plan().planId(), ids.get("plan:" + expected.planName()))) {
+            notes.add("changes plan " + proposal.plan().planId() + ", not " + expected.planName());
+        }
+        if (expected.name() != null && !proposal.plan().plan().name().strip().equals(expected.name())) {
+            notes.add("named " + proposal.plan().plan().name() + ", not " + expected.name());
+        }
+        List<BlockBody> blocks = proposal.plan().plan().blocks();
+        for (BlockMatch block : Objects.requireNonNullElse(expected.includes(), List.<BlockMatch>of())) {
+            if (blocks.stream().noneMatch(body -> matches(block, body, ids))) {
+                notes.add("no " + block.kind() + " " + Objects.requireNonNullElse(block.format(),
+                        Objects.requireNonNullElse(block.fixedSet(), typeName(block.type()))));
+            }
+        }
+        for (BlockMatch block : Objects.requireNonNullElse(expected.excludes(), List.<BlockMatch>of())) {
+            if (blocks.stream().anyMatch(body -> matches(block, body, ids))) {
+                notes.add("still has " + block.kind() + " " + typeName(block.type()));
+            }
+        }
+        return new int[] {0, 0, 0};
+    }
+
+    private static boolean matches(BlockMatch want, BlockBody body, Map<String, Long> ids) {
+        return body.kind().name().equals(want.kind())
+                && (want.format() == null || want.format().equals(body.format()))
+                && (want.type() == null || want.type() == body.type())
+                && (want.fixedSet() == null || Objects.equals(ids.get("set:" + want.fixedSet()), body.fixedSetId()));
+    }
+
+    /** A proposal in a line, for the report. */
+    private static String describe(Proposals.Proposal proposal) {
+        if (proposal.tunes() != null) {
+            return proposal.kind() + ": " + proposal.tunes().tunes().stream()
+                    .map(tune -> tune.name() + " (" + typeName(tune.type()) + ", " + tune.source() + ")")
+                    .collect(Collectors.joining("; "))
+                    + (proposal.tunes().alreadyHave().isEmpty() ? "" : "; has already: "
+                            + String.join(", ", proposal.tunes().alreadyHave()));
+        }
+        return proposal.kind() + (proposal.plan().planId() == null ? "" : " of plan " + proposal.plan().planId()) + ": "
+                + proposal.plan().plan().name() + " = " + proposal.plan().plan().blocks().stream().map(ModelEval::block)
+                        .collect(Collectors.joining(", "));
+    }
+
+    private static String block(BlockBody body) {
+        String what = switch (body.kind()) {
+            case FORMAT -> body.format();
+            case TYPE -> body.type() + (body.size() == null ? "" : " x" + body.size());
+            case FIXED_SET -> "set " + body.fixedSetId();
+            case ANY_FIXED_SET -> "";
+            case TIMED -> body.label() + " " + body.minutes() + " min";
+        };
+        return (body.kind() + " " + what).strip() + (body.count() == null || body.count() == 1 ? "" : " (" + body.count() + ")");
+    }
+
+    private static String key(String name) {
+        String plain = name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9 ]", "").replaceAll("\\s+", " ").strip();
+        return plain.startsWith("the ") ? plain.substring(4) : plain;
+    }
+
+    /**
+     * The same made-up piper for every case: a catalogue, six tunes, a fixed set and three plans.
+     * Ids, by "plan:" or "set:" and the name, for the scoring.
+     */
+    private Map<String, Long> seed(String realCatalogue) throws IOException {
+        Tables.empty(jdbc);
+        if (realCatalogue != null && !realCatalogue.isBlank()) {
+            // A private case's real list is placed against the real catalogue (the private
+            // name,type file), as it would be in use.
+            List<Object[]> rows = new ArrayList<>();
+            List<String> lines = Files.readAllLines(Path.of(realCatalogue));
+            for (String line : lines.subList(1, lines.size())) {
+                List<String> cells = csvCells(line);
+                if (cells.size() == 2) {
+                    rows.add(new Object[] {cells.get(0), cells.get(1)});
+                }
+            }
+            jdbc.batchUpdate("INSERT INTO tune_name (name, type) VALUES (?, ?) ON CONFLICT DO NOTHING", rows);
+        }
+        String[][] catalogue = {
+            {"The Heather Brae Farewell", "MARCH_2_4"}, {"Mrs Agnes Dunbar of Kilwhannie", "STRATHSPEY"},
+            {"The Cairnmore Ferryman", "REEL"}, {"Lament for the Glen of Torran", "PIOBAIREACHD"},
+            {"The Bridge at Achnabrae", "MARCH_6_8"}, {"Leaving Strathorran", "SLOW_AIR"},
+            {"Captain Euan Rossie's Welcome", "MARCH_3_4"}, {"The Dancing Ferrets of Balnagall", "JIG"},
+            {"The Six-Mile Stile", "HORNPIPE"}, {"The Wren in the Thatch", "REEL"}, {"The Wren in the Thatch", "JIG"},
+            {"Dunvarrie Castle", "MARCH_2_4"}, {"Brigadier Hamish Laird", "MARCH_2_4"}, {"The Tollcross Ceilidh", "REEL"},
+            {"Kirsty Maclachlan's Strathspey", "STRATHSPEY"}, {"The Glenquoich Piper", "MARCH_4_4"},
+        };
+        for (String[] name : catalogue) {
+            jdbc.update("INSERT INTO tune_name (name, type) VALUES (?, ?)", name[0], name[1]);
+        }
+        Map<String, Long> ids = new HashMap<>();
+        String[][] tunes = {
+            {"Brigadier Hamish Laird", "MARCH_2_4"}, {"The Tollcross Ceilidh", "REEL"}, {"Dunvarrie Castle", "MARCH_2_4"},
+            {"Kirsty Maclachlan's Strathspey", "STRATHSPEY"}, {"The Glenquoich Piper", "MARCH_4_4"},
+            {"Leaving Strathorran", "SLOW_AIR"},
+        };
+        for (String[] tune : tunes) {
+            ids.put("tune:" + tune[0], add("/tunes", json.writeValueAsString(Map.of("name", tune[0], "type", tune[1]))));
+        }
+        long set = add("/fixed-sets", json.writeValueAsString(Map.of("name", "Competition Set", "tuneIds",
+                List.of(ids.get("tune:Brigadier Hamish Laird"), ids.get("tune:Kirsty Maclachlan's Strathspey"),
+                        ids.get("tune:The Tollcross Ceilidh")))));
+        ids.put("set:Competition Set", set);
+        ids.put("plan:Plan A", add("/session-plans", "{\"name\": \"Plan A\", \"blocks\": [{\"kind\": \"FORMAT\", \"format\": \"msr\"}]}"));
+        ids.put("plan:Plan B", add("/session-plans", """
+                {"name": "Plan B", "blocks": [{"kind": "TYPE", "type": "STRATHSPEY", "size": 2},
+                 {"kind": "TYPE", "type": "REEL", "size": 2}]}"""));
+        ids.put("plan:Weekend", add("/session-plans", """
+                {"name": "Weekend", "blocks": [{"kind": "TYPE", "type": "SLOW_AIR"}, {"kind": "FIXED_SET", "fixedSetId": %d}]}"""
+                .formatted(set)));
+        return ids;
+    }
+
+    /** One line of a CSV file, its quoted cells unquoted. */
+    static List<String> csvCells(String line) {
+        List<String> cells = new ArrayList<>();
+        StringBuilder cell = new StringBuilder();
+        boolean quoted = false;
+        for (int i = 0; i < line.length(); i++) {
+            char c = line.charAt(i);
+            if (quoted && c == '"' && i + 1 < line.length() && line.charAt(i + 1) == '"') {
+                cell.append('"');
+                i++;
+            } else if (c == '"') {
+                quoted = !quoted;
+            } else if (c == ',' && !quoted) {
+                cells.add(cell.toString());
+                cell.setLength(0);
+            } else {
+                cell.append(c);
+            }
+        }
+        cells.add(cell.toString());
+        return cells;
+    }
+
+    /** Adds through the API, as the piper would, and gives the new row's id. */
+    private long add(String path, String body) {
+        var added = mvc.post().uri(path).contentType(MediaType.APPLICATION_JSON).content(body).exchange();
+        String location = Objects.requireNonNull(added.getResponse().getHeader("Location"), () -> path + " gave no Location");
+        return Long.parseLong(location.replaceAll(".*/", ""));
+    }
+}

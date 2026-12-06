@@ -33,3 +33,25 @@ dependencies {
     testImplementation(libs.testcontainers.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)
 }
+
+// The model test (docs/MODEL-TEST.md) calls Claude for real and costs money: never with the other
+// tests, only when asked for by name, and every time it's asked for.
+tasks.test {
+    useJUnitPlatform {
+        excludeTags("model-eval")
+    }
+}
+
+val modelEval by tasks.registering(Test::class) {
+    description = "Runs the assistant against the model test set (needs ANTHROPIC_API_KEY and Docker)."
+    group = "verification"
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    useJUnitPlatform {
+        includeTags("model-eval")
+    }
+    outputs.upToDateWhen { false }
+    testLogging {
+        showStandardStreams = true
+    }
+}
