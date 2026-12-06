@@ -113,11 +113,13 @@ function PlanEditor({ plan, catalogue, suggestedName, onSaved, startAdding = fal
   const total = blocks.reduce((sum, block) => sum + roughLength(block, catalogue) * block.count, 0)
 
   // For several tunes of one type, "how many" is how many tunes: one block, however many
-  // (Connor, 5 Dec 2026). For anything else it's how many of the block.
+  // (Connor, 5 Dec 2026). A piobaireachd is an item of its own, so there it's how many of them,
+  // each of one tune. For anything else it's how many of the block.
   function setCount(index: number, count: number) {
     setBlocks(count === 0 ? blocks.filter((_, i) => i !== index)
       : blocks.map((block, i) => (i !== index ? block
-        : block.kind === 'TYPE' ? { ...block, size: count, count: 1 } : { ...block, count })))
+        : oneItem(block) ? { ...block, size: count, count: 1 }
+          : block.kind === 'TYPE' ? { ...block, size: 1, count } : { ...block, count })))
     setMoving(null)
   }
 
@@ -408,6 +410,11 @@ export function howMany(block: PlanBlock): number {
   return block.kind === 'TYPE' ? (block.size ?? 1) * block.count : block.count
 }
 
+/** Whether the block's tunes are one item: tunes of one type, but not piobaireachd (each its own). */
+export function oneItem(block: PlanBlock): boolean {
+  return block.kind === 'TYPE' && block.type !== 'PIOBAIREACHD'
+}
+
 /** "MSR", "3/4 marches", "Piobaireachd", "Any fixed set", "Practice Medley". */
 export function describe(block: PlanBlock, catalogue: Pick<Catalogue, 'types' | 'formats' | 'fixedSets'>): string {
   switch (block.kind) {
@@ -415,7 +422,7 @@ export function describe(block: PlanBlock, catalogue: Pick<Catalogue, 'types' | 
       return catalogue.formats.find((format) => format.id === block.format)?.name ?? 'A format'
     case 'TYPE': {
       const name = catalogue.types.find((type) => type.type === block.type)?.name ?? 'tunes'
-      return capitalised(howMany(block) > 1 ? pluralOf(name) : name)
+      return capitalised(oneItem(block) && howMany(block) > 1 ? pluralOf(name) : name)
     }
     case 'ANY_FIXED_SET':
       return 'Any fixed set'
@@ -429,7 +436,7 @@ export function describe(block: PlanBlock, catalogue: Pick<Catalogue, 'types' | 
 /** "Set of 3, about 1:10 each", "About 3:45", "One of 2 sets, about 3:30". */
 function detail(block: PlanBlock, catalogue: Catalogue): string {
   const each = minutesAndSeconds(Math.round(roughLength(block, catalogue)))
-  if (block.kind === 'TYPE' && howMany(block) > 1) {
+  if (oneItem(block) && howMany(block) > 1) {
     // One block, its time the tunes' added together (Connor, 5 Dec 2026).
     const all = roughLength({ ...block, size: howMany(block), count: 1 }, catalogue)
     return `${howMany(block)} tunes, about ${minutesAndSeconds(Math.round(all))}`

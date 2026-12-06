@@ -95,6 +95,15 @@ class SessionPlanControllerTest {
         assertThat(new PlanBlock(PlanBlock.Kind.TYPE, null, TuneType.MARCH_6_8, 6, null, 1).toEngine())
                 .isEqualTo(new Block(new ItemKind.OfType(TuneType.MARCH_6_8, 6), 1));
 
+        // Piobaireachd are each an item of their own, so a short night can drop the second.
+        MvcTestResult piobaireachd = add("[{\"kind\": \"TYPE\", \"type\": \"PIOBAIREACHD\", \"size\": 1, \"count\": 2}]");
+        assertThat(piobaireachd).hasStatus(HttpStatus.CREATED).bodyJson().extractingPath("$.blocks[0].size").isEqualTo(1);
+        assertThat(piobaireachd).bodyJson().extractingPath("$.blocks[0].count").isEqualTo(2);
+        assertThat(add("[{\"kind\": \"TYPE\", \"type\": \"PIOBAIREACHD\", \"size\": 3}]")).bodyJson()
+                .extractingPath("$.blocks[0].count").isEqualTo(3);
+        assertThat(new PlanBlock(PlanBlock.Kind.TYPE, null, TuneType.PIOBAIREACHD, 1, null, 2).toEngine())
+                .isEqualTo(new Block(new ItemKind.OfType(TuneType.PIOBAIREACHD, 1), 2));
+
         assertThat(add("[{\"kind\": \"TYPE\", \"type\": \"REEL\", \"size\": 5, \"count\": 5}]"))
                 .hasStatus(HttpStatus.BAD_REQUEST).bodyJson().extractingPath("$.detail")
                 .isEqualTo("A TYPE block takes at most 20 tunes");

@@ -42,7 +42,8 @@ class SessionPlanController {
     /**
      * One block. Give the fields its kind needs: FORMAT a {@code format} id ("msr", or an own
      * format's number); TYPE a {@code type} and a {@code size} (default 1), one item of that many
-     * tunes, so a count of more than 1 is taken as more tunes in it, at most 20; ANY_FIXED_SET nothing
+     * tunes, so a count of more than 1 is taken as more tunes in it, at most 20 (but piobaireachd
+     * are each an item of their own: size 1, and the count is how many); ANY_FIXED_SET nothing
      * more; FIXED_SET a {@code fixedSetId}; TIMED (a warm-up or the like) a {@code label} and
      * {@code minutes}. {@code count} defaults to 1.
      *
@@ -174,9 +175,13 @@ class SessionPlanController {
             case TYPE -> {
                 require(body.type() != null && !format && !set, "A TYPE block needs a type (and a size), nothing else");
                 // Several tunes of one type are one item (docs/PLAN.md section 9): "2 sets of 3" is 6.
+                // Piobaireachd are the exception: each is an item of its own, so a short night can
+                // drop the second and keep the first (section 5, rule 4).
                 int tunes = Objects.requireNonNullElse(body.size(), 1) * count;
                 require(tunes <= 20, "A TYPE block takes at most 20 tunes");
-                yield new PlanBlock(PlanBlock.Kind.TYPE, null, body.type(), tunes, null, 1);
+                yield body.type() == TuneType.PIOBAIREACHD
+                        ? new PlanBlock(PlanBlock.Kind.TYPE, null, body.type(), 1, null, tunes)
+                        : new PlanBlock(PlanBlock.Kind.TYPE, null, body.type(), tunes, null, 1);
             }
             case ANY_FIXED_SET -> {
                 require(!format && !type && !set, "An ANY_FIXED_SET block takes only a count");

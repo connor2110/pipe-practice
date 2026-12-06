@@ -368,3 +368,29 @@ test('stepping a block of one type changes how many tunes are in the one block',
   expect((saved[0]?.body as { blocks: unknown[] }).blocks[0]).toEqual(
     { kind: 'TYPE', format: null, type: 'MARCH_3_4', size: 4, fixedSetId: null, count: 1 })
 })
+
+test('piobaireachd are each an item of their own: the stepper counts them, one tune each', async () => {
+  const withPiobaireachd: SessionPlan = { ...planA, blocks: [
+    { kind: 'TYPE', format: null, type: 'PIOBAIREACHD', size: 1, fixedSetId: null, count: 1 }] }
+  vi.mocked(fetch).mockImplementation(async (path, init) => {
+    if ((init?.method ?? 'GET') !== 'GET') {
+      saved.push({ method: init?.method ?? 'PUT', path: String(path), body: JSON.parse(String(init?.body)) })
+      return Response.json(withPiobaireachd)
+    }
+    if (path === '/api/session-plans') return Response.json([withPiobaireachd])
+    if (String(path).startsWith('/api/progress')) return Response.json({ streaks: { current: 0, longest: 0 }, nextPlan: null, tunes: [], fixedSets: [] })
+    if (path === '/api/tune-types') return Response.json(types)
+    if (path === '/api/formats') return Response.json(formats)
+    if (path === '/api/fixed-sets') return Response.json(fixedSets)
+    return Response.json({ usualMinutes: 30, targetDate: null, targetName: null, usualLengths: {} })
+  })
+  render(<Plans date="2026-12-05" />)
+
+  await userEvent.click(await screen.findByRole('button', { name: 'One more Piobaireachd' }))
+  expect(within(screen.getByRole('region', { name: 'Plan A' })).getByText('Piobaireachd')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+  await waitFor(() => expect(saved).toHaveLength(1))
+  expect((saved[0]?.body as { blocks: unknown[] }).blocks[0]).toEqual(
+    { kind: 'TYPE', format: null, type: 'PIOBAIREACHD', size: 1, fixedSetId: null, count: 2 })
+})

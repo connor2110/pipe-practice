@@ -42,12 +42,15 @@ class MigrationsDatabaseTest {
                 + "VALUES (?, 0, 'TYPE', 'MARCH_6_8', 3, 2)", plan);
         jdbc.update("INSERT INTO before_one_item.plan_block (session_plan_id, position, kind, format_id, count) "
                 + "VALUES (?, 1, 'FORMAT', 'msr', 2)", plan);
+        // Piobaireachd stay items of their own: two stay two, and a "set of 2" becomes two.
+        jdbc.update("INSERT INTO before_one_item.plan_block (session_plan_id, position, kind, tune_type, size, count) "
+                + "VALUES (?, 2, 'TYPE', 'PIOBAIREACHD', 1, 2), (?, 3, 'TYPE', 'PIOBAIREACHD', 2, 1)", plan, plan);
 
         migrate("before_one_item", "15");
 
         assertThat(jdbc.queryForList("SELECT kind, size, count FROM before_one_item.plan_block ORDER BY position"))
                 .extracting(row -> row.get("kind") + " " + row.get("size") + " " + row.get("count"))
-                .containsExactly("TYPE 6 1", "FORMAT null 2");
+                .containsExactly("TYPE 6 1", "FORMAT null 2", "TYPE 1 2", "TYPE 1 2");
     }
 
     private void migrate(String schema, String target) {
