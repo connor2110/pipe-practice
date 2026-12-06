@@ -250,3 +250,127 @@ test('"One tune of my choosing": a tune already tonight can be picked again, for
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(screen.getAllByText('Reel A')).toHaveLength(2)
 })
+
+test('swapping the second copy of a repeated tune before the start swaps that copy', async () => {
+  render(<App date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Add item' }))
+  const sheet = await screen.findByRole('dialog', { name: 'Add to tonight' })
+  await userEvent.click(await within(sheet).findByRole('button', { name: 'One tune of my choosing' }))
+  await userEvent.click(within(screen.getByRole('dialog', { name: 'A tune of your choosing' })).getByRole('button', { name: /^Reel A/ }))
+
+  const swaps = screen.getAllByRole('button', { name: 'Swap Reel A' })
+  expect(swaps).toHaveLength(2)
+  await userEvent.click(swaps[1] as HTMLElement)
+  await userEvent.click(await screen.findByRole('button', { name: /Reel C/ }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Start playing' }))
+
+  await waitFor(() => expect(writes.map((w) => `${w.method} ${w.path}`)).toEqual(['POST /api/sessions']))
+  const started = writes[0]?.body as { items: { tunes: { tuneId: number }[] }[] }
+  expect(started.items.map((item) => item.tunes.map((tune) => tune.tuneId))).toEqual([[1, 2, 3], [4], [5]])
+})
+
+test('a tune can be swapped from the overview before the session starts, and the start carries it', async () => {
+  render(<App date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Swap Reel A' }))
+  // The overview said which tune, so there's no "Which one?".
+  expect(screen.queryByText('Which one?')).not.toBeInTheDocument()
+  await userEvent.click(await screen.findByRole('button', { name: /Reel C/ }))
+
+  expect(await screen.findByText('Reel C')).toBeInTheDocument()
+  expect(screen.queryByText('Reel A')).not.toBeInTheDocument()
+  // The block's time and tonight's total take the new tune's length.
+  expect(screen.getByText('4:50 of 30:00 planned')).toBeInTheDocument()
+  expect(writes).toEqual([])
+
+  await userEvent.click(screen.getByRole('button', { name: 'Start playing' }))
+  await waitFor(() => expect(writes.map((w) => `${w.method} ${w.path}`)).toEqual(['POST /api/sessions']))
+  const started = writes[0]?.body as { items: { tunes: { tuneId: number }[] }[] }
+  expect(started.items[0]?.tunes.map((tune) => tune.tuneId)).toEqual([1, 2, 5])
+})
+
+test('a swap made before the start is kept when an item is added afterwards', async () => {
+  const fetchAll = vi.mocked(fetch).getMockImplementation()
+  if (fetchAll === undefined) throw new Error('fetch is stubbed in beforeEach')
+  vi.mocked(fetch).mockImplementation(async (path, init) => String(path) === '/api/sessions/recommend/fill'
+    ? Response.json({ item: reel(t(7, 'Reel E', 'REEL', 40)) })
+    : fetchAll(path, init))
+  render(<App date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Swap Reel A' }))
+  await userEvent.click(await screen.findByRole('button', { name: /Reel C/ }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Add item' }))
+  const sheet = await screen.findByRole('dialog', { name: 'Add to tonight' })
+  await userEvent.click(await within(sheet).findByRole('button', { name: /^A reel/ }))
+
+  expect(await screen.findByText('Reel E')).toBeInTheDocument()
+  expect(screen.getByText('Reel C')).toBeInTheDocument()
+  expect(screen.queryByText('Reel A')).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Start playing' }))
+  await waitFor(() => expect(writes.map((w) => `${w.method} ${w.path}`)).toEqual(['POST /api/sessions']))
+  const started = writes[0]?.body as { items: { tunes: { tuneId: number }[] }[] }
+  expect(started.items.map((item) => item.tunes.map((tune) => tune.tuneId))).toEqual([[1, 2, 5], [4], [7]])
+})
+
+test('swapping from the overview during the session: back to the overview, and the log gets it', async () => {
+  render(<App date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Start playing' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Whole session' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Swap Reel B' }))
+  await userEvent.click(await screen.findByRole('button', { name: /Reel C/ }))
+
+  expect(await screen.findByRole('button', { name: 'Swap Reel C' })).toBeInTheDocument()
+  await waitFor(() => expect(writes.map((w) => `${w.method} ${w.path}`)).toEqual(['POST /api/sessions', 'PUT /api/sessions/42/items']))
+  expect((writes[1]?.body as { tunes: { tuneId: number }[] }[])[1]?.tunes.map((tune) => tune.tuneId)).toEqual([5])
+})
+
+test('a played tune and a fixed set\'s tunes have no swap button', async () => {
+  const set: Item = {
+    kind: 'FIXED_SET', format: null, type: null, fixedSetId: 7, name: 'Competition set', lengthSeconds: 60,
+    tunes: [t(5, 'Reel C', 'REEL', 60)],
+  }
+  answer = { ...recommendation, items: [...recommendation.items, set] }
+  render(<App date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Reel B: not played' }))
+
+  expect(screen.queryByRole('button', { name: 'Swap Reel B' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Swap Reel C' })).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Swap Reel A' })).toBeInTheDocument()
+})
+
+/** Reel A, Reel B, Reel A again (its type ran out), on a night that's too short: the suggestion drops one. */
+function shortNightWithARepeat(): Recommendation {
+  const items = [reel(t(3, 'Reel A', 'REEL', 50)), reel(t(4, 'Reel B', 'REEL', 55)), reel(t(3, 'Reel A', 'REEL', 50))]
+  return { ...recommendation, lengthSeconds: 120, totalSeconds: 155, items,
+    suggestion: { changes: [{ blockIndex: 0, from: 3, to: 2 }], items: items.slice(0, 2), totalSeconds: 105 } }
+}
+
+test('a swap before the start stays with its own item when the piper drops another copy of the tune', async () => {
+  answer = shortNightWithARepeat()
+  render(<App date="2026-12-05" />)
+  // The third item is suggested for dropping, so only the first Reel A offers a swap.
+  await userEvent.click(await screen.findByRole('button', { name: 'Swap Reel A' }))
+  await userEvent.click(await screen.findByRole('button', { name: /Reel C/ }))
+  // Then the piper drops the first item, the one swapped, and keeps the third.
+  await userEvent.click(await screen.findByRole('button', { name: 'Drop something else' }))
+  await userEvent.click(screen.getAllByRole('button', { name: 'Drop Reel' })[0] as HTMLElement)
+  await userEvent.click(screen.getAllByRole('button', { name: 'Keep Reel' })[1] as HTMLElement)
+  await userEvent.click(screen.getByRole('button', { name: 'Drop it' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Start playing' }))
+
+  // The swap went with its item: the third item's Reel A is untouched.
+  await waitFor(() => expect(writes.map((w) => `${w.method} ${w.path}`)).toEqual(['POST /api/sessions']))
+  const started = writes[0]?.body as { items: { tunes: { tuneId: number }[] }[] }
+  expect(started.items.map((item) => item.tunes.map((tune) => tune.tuneId))).toEqual([[4], [3]])
+})
+
+test('a swap before the start is kept when the piper takes the suggested drop', async () => {
+  answer = shortNightWithARepeat()
+  render(<App date="2026-12-05" />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Swap Reel B' }))
+  await userEvent.click(await screen.findByRole('button', { name: /Reel C/ }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Drop it' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Start playing' }))
+
+  await waitFor(() => expect(writes.map((w) => `${w.method} ${w.path}`)).toEqual(['POST /api/sessions']))
+  const started = writes[0]?.body as { items: { tunes: { tuneId: number }[] }[] }
+  expect(started.items.map((item) => item.tunes.map((tune) => tune.tuneId))).toEqual([[3], [5]])
+})
