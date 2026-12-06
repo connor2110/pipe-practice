@@ -288,6 +288,68 @@ export interface Account {
   id?: number | null
 }
 
+/** This month's assistant messages (DESIGN.md, "The message bar"). */
+export interface Allowance {
+  used: number
+  limit: number
+  left: number
+  /** The day the count starts again, yyyy-mm-dd. */
+  startsAgain: string
+}
+
+/** Whether the assistant is on here (the server has a key for it), and, if so, the allowance. */
+export interface AssistantStatus {
+  enabled: boolean
+  allowance: Allowance | null
+}
+
+/** A turn of the conversation as the app keeps it: the words only. */
+export interface AssistantTurn {
+  role: 'user' | 'assistant'
+  text: string
+}
+
+export interface AssistantMessage {
+  history: AssistantTurn[]
+  message: string
+  /** A tune list: its name and its bytes as base64. Read for this message, never kept. */
+  file?: { name: string; data: string }
+}
+
+/** A tune an import would add, placed by Birl: its type from the catalogue, the list, or not yet. */
+export interface ImportTune {
+  name: string
+  type: TuneType | null
+  source: 'CATALOGUE' | 'LIST' | 'UNKNOWN'
+}
+
+/** A change the assistant proposes: nothing is saved until the piper says yes. */
+export interface Proposal {
+  id: string
+  kind: 'ADD_TUNES' | 'ADD_PLAN' | 'CHANGE_PLAN'
+  tunes: { tunes: ImportTune[]; alreadyHave: string[] } | null
+  /** A plan to add (no planId) or a change to one, with it as it was. Blocks as Claude gave them. */
+  plan: {
+    planId: number | null
+    plan: { name: string; blocks: Partial<PlanBlock>[] }
+    before: SessionPlan | null
+  } | null
+}
+
+export interface AssistantReply {
+  text: string
+  stoppedEarly: boolean
+  proposals: Proposal[]
+  allowance: Allowance
+}
+
+/** What a yes, or an Undo, did: one line, and the tunes still needing a type. */
+export interface ProposalDone {
+  text: string
+  added: number
+  left: string[]
+}
+
 /** Told when the server says no one is signed in (401): the app shows the sign-in screen. */
 export const SIGNED_OUT_EVENT = 'birl:signed-out'
 
@@ -338,6 +400,12 @@ export const api = {
   account: () => call<Account>('/account'),
   signOut: () => call<null>('/sign-out', { method: 'POST' }),
   deleteAccount: () => call<null>('/account', { method: 'DELETE' }),
+  assistant: () => call<AssistantStatus>('/assistant'),
+  askAssistant: (message: AssistantMessage) =>
+    call<AssistantReply>('/assistant/messages', { method: 'POST', body: JSON.stringify(message) }),
+  applyProposal: (id: string, chosen: Record<string, TuneType> = {}) =>
+    call<ProposalDone>(`/assistant/proposals/${id}/apply`, { method: 'POST', body: JSON.stringify({ chosen }) }),
+  undoProposal: (id: string) => call<ProposalDone>(`/assistant/proposals/${id}/undo`, { method: 'POST', body: '{}' }),
   saveSettings: (settings: Settings) => call<Settings>('/settings', { method: 'PUT', body: JSON.stringify(settings) }),
   addPlan: (plan: PlanChange) => call<SessionPlan>('/session-plans', { method: 'POST', body: JSON.stringify(plan) }),
   changePlan: (id: number, plan: PlanChange) =>
