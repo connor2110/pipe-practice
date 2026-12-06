@@ -109,6 +109,8 @@ test('a tune list becomes a preview; nothing is added until Add, and Undo takes 
     new File(['Made-up Farewell\nMade-up Reel\nMade-up Mystery'], 'tunes.txt', { type: 'text/plain' }))
   expect(within(panel).getByText('tunes.txt')).toBeInTheDocument()
   await userEvent.click(within(panel).getByRole('button', { name: 'Send' }))
+  // The file is read before the message goes, so wait for the answer before looking at what went.
+  expect(await within(panel).findByText('I found 3 new tunes in your list.')).toBeInTheDocument()
 
   // Sent with the file as base64, and a message saying what to do with it.
   const sent = calls.find((call) => call.path === '/api/assistant/messages')?.body as { message: string; file: { name: string; data: string } }
@@ -116,7 +118,6 @@ test('a tune list becomes a preview; nothing is added until Add, and Undo takes 
   expect(sent.file.name).toBe('tunes.txt')
   expect(atob(sent.file.data)).toContain('Made-up Mystery')
 
-  expect(await within(panel).findByText('I found 3 new tunes in your list.')).toBeInTheDocument()
   expect(await within(panel).findByText(
     'I found 3 tunes. 1 matches the catalogue. 1 needs a type from you. 1 you have already. Nothing is saved yet.')).toBeInTheDocument()
   const toAdd = within(panel).getByRole('region', { name: 'To add' })
@@ -177,6 +178,7 @@ test('the conversation so far goes with the next message', async () => {
   await within(panel).findByText('Which list?')
   await userEvent.type(within(panel).getByLabelText('Message'), 'The competition one{Enter}')
 
+  await waitFor(() => expect(calls.filter((call) => call.path === '/api/assistant/messages')).toHaveLength(2))
   const second = calls.filter((call) => call.path === '/api/assistant/messages')[1]?.body
   expect(second).toEqual({ history: [{ role: 'user', text: 'Add my tunes' }, { role: 'assistant', text: 'Which list?' }],
     message: 'The competition one' })
