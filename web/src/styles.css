@@ -1,5 +1,5 @@
 /* Birl's look, from docs/DESIGN.md: "loch blue", one flat background, hairlines rather than
-   cards, Fraunces for tune names and titles, Instrument Sans for everything else. Colours are
+   cards, and one typeface, Geist, with tune names the heaviest thing on the screen. Colours are
    tokens, swapped for dark mode when the phone is set to it (no switch of the app's own). */
 
 :root {
@@ -17,8 +17,9 @@
   /* Behind a sheet: the screen, dimmed. */
   --scrim: rgba(14, 22, 38, 0.45);
 
-  --font-tune: 'Fraunces', Georgia, serif;
-  --font-body: 'Instrument Sans', 'Segoe UI', sans-serif;
+  /* Geist throughout (Connor, 5 Dec 2026): weight sets tune names apart, not a serif. */
+  --font-tune: 'Geist', 'Segoe UI', sans-serif;
+  --font-body: 'Geist', 'Segoe UI', sans-serif;
   --tap: 44px;
 
   color-scheme: light;
@@ -84,7 +85,7 @@ select {
 
 .title {
   font-family: var(--font-tune);
-  font-weight: 500;
+  font-weight: 700;
   font-size: 40px;
   line-height: 1.1;
   margin: 0;
@@ -92,7 +93,7 @@ select {
 
 .tune-name {
   font-family: var(--font-tune);
-  font-weight: 400;
+  font-weight: 600;
   font-size: 20px;
 }
 
