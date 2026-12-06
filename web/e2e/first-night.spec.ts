@@ -1,4 +1,7 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
+
+// The tests share one database and run in order: the second builds on the first night.
+test.describe.configure({ mode: 'serial' })
 
 // A new piper's first night, through the real app, API and database (made-up tunes).
 test('first run, then tonight\'s session played through, then the streak', async ({ page }) => {
@@ -31,10 +34,13 @@ test('first run, then tonight\'s session played through, then the streak', async
   await expect(page.getByRole('heading', { name: 'Tonight' })).toBeVisible()
   await expect(page.getByText('MSRs and a piobaireachd')).toBeVisible()
   await expect(page.getByText('Piobaireachd A')).toBeVisible()
+  // A thin rest line between items (2:00, as Settings starts).
+  await expect(page.getByText('Rest 2:00').first()).toBeVisible()
   await page.getByRole('button', { name: 'Start playing' }).click()
 
-  // Playing: each item played in turn.
+  // Playing: each item played in turn, with the usual 2-minute rest between them, skipped.
   for (let item = 0; item < 3; item++) {
+    if (item > 0) await skipRest(page)
     await expect(page.getByRole('region', { name: 'Now playing' })).toBeVisible()
     await page.getByRole('button', { name: 'Played', exact: true }).click()
   }
@@ -51,3 +57,66 @@ test('first run, then tonight\'s session played through, then the streak', async
   await page.getByRole('button', { name: 'Repertoire' }).click()
   await expect(page.getByRole('button', { name: /Reel A\s*1, today/ })).toBeVisible()
 })
+
+// Release 2's Advanced, through the real app, API and database, after the first night: Settings
+// keeps Advanced and Tune keys, a tune keeps its key, a plan takes a warm-up, and the warm-up comes
+// up in another session tonight without being logged.
+test('Advanced: tune keys kept, a warm-up in the plan, played but not logged', async ({ page }) => {
+  await page.goto('/')
+
+  // Settings, from Progress: Advanced, then Tune keys under it.
+  await page.getByRole('button', { name: 'Progress' }).click()
+  await page.getByRole('button', { name: 'Settings' }).first().click()
+  await page.getByRole('switch', { name: 'Advanced' }).check()
+  await page.getByRole('switch', { name: 'Tune keys' }).check()
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('status')).toHaveText('Saved.')
+
+  // A key on a tune, kept when it's opened again.
+  await page.getByRole('button', { name: 'Repertoire' }).click()
+  await page.getByRole('button', { name: /3\/4 March C/ }).click()
+  await page.getByRole('group', { name: 'Key' }).getByRole('button', { name: 'D', exact: true }).click()
+  await page.getByRole('button', { name: 'Save' }).click()
+  await page.getByRole('button', { name: /3\/4 March C/ }).click()
+  await expect(page.getByRole('group', { name: 'Key' }).getByRole('button', { name: 'D', exact: true }))
+    .toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Back to Repertoire' }).click()
+
+  // A five-minute warm-up added to the plan.
+  await page.getByRole('button', { name: 'Plans' }).click()
+  const plan = page.getByRole('region', { name: 'MSRs and a piobaireachd' })
+  await plan.getByRole('button', { name: 'Add block' }).click()
+  const timed = page.getByRole('dialog', { name: 'Add a block' }).getByRole('region', { name: 'A timed block' })
+  await timed.getByRole('textbox', { name: 'Name' }).fill('Doublings')
+  await timed.getByRole('button', { name: 'Add Doublings, 5 min' }).click()
+  await expect(plan.getByText('5 min, not logged')).toBeVisible()
+  await page.getByRole('button', { name: 'Save' }).click()
+
+  // Another session tonight: the warm-up is in it, skipped, and the rest played.
+  await page.getByRole('button', { name: 'Tonight' }).click()
+  await page.getByRole('button', { name: 'Play another session' }).click()
+  await expect(page.getByText('Doublings').first()).toBeVisible()
+  await page.getByRole('button', { name: 'Start playing' }).click()
+  // The warm-up is wherever the plan put it: skip it when it comes, play everything else.
+  for (let item = 0; item < 4; item++) {
+    if (item > 0) await skipRest(page)
+    const now = page.getByRole('region', { name: 'Now playing' })
+    await expect(now).toBeVisible()
+    if (await now.getByRole('timer').count() > 0) {
+      await page.getByRole('button', { name: 'Skip', exact: true }).click()
+    } else {
+      await page.getByRole('button', { name: 'Played', exact: true }).click()
+    }
+  }
+
+  await expect(page.getByRole('heading', { name: 'Done for tonight' })).toBeVisible()
+  await expect(page.getByText('7 of 7')).toBeVisible()
+  await expect(page.getByRole('listitem', { name: 'Doublings: skipped, not logged' })).toBeVisible()
+})
+
+/** Between items, the rest from Settings (2:00 unless changed): it shows, and "Skip rest" moves on. */
+async function skipRest(page: Page) {
+  const rest = page.getByRole('region', { name: 'Rest' })
+  await expect(rest.getByRole('timer')).toBeVisible()
+  await page.getByRole('button', { name: 'Skip rest' }).click()
+}

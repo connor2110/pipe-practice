@@ -18,4 +18,12 @@ class TuneNamesTest {
         assertThat(names.search("   ", 10)).isEmpty();
         assertThat(names.search(null, 10)).isEmpty();
     }
+
+    @Test
+    void textStartingWithTheIsAlsoSearchedWithoutIt() {
+        assertThat(TuneNames.withoutThe("the duchess")).contains("duchess");
+        assertThat(TuneNames.withoutThe("the ")).isEmpty();
+        assertThat(TuneNames.withoutThe("theory reel")).isEmpty();
+        assertThat(TuneNames.withoutThe("duchess")).isEmpty();
+    }
 }

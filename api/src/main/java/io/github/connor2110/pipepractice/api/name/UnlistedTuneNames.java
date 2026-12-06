@@ -46,6 +46,17 @@ public class UnlistedTuneNames {
      */
     private static final String CATALOGUE_KEY = "LOWER(REGEXP_REPLACE(BTRIM(TRANSLATE(n.name, ?, ?)), '\\s+', ' ', 'g'))";
 
+    /**
+     * A catalogue name's key without a leading "the ": a name with and without it is the same tune
+     * (Connor, 5 Dec 2026), so "The Duchess of Edinburgh" is the catalogue's "Duchess of Edinburgh".
+     */
+    private static final String CATALOGUE_KEY_NO_THE = "REGEXP_REPLACE(" + CATALOGUE_KEY + ", '^the ', '')";
+
+    /** A key without a leading "the ", as {@link #CATALOGUE_KEY_NO_THE} does in SQL. */
+    static String withoutThe(String key) {
+        return key.startsWith("the ") ? key.substring(4) : key;
+    }
+
     private final JdbcTemplate jdbc;
 
     UnlistedTuneNames(JdbcTemplate jdbc) {
@@ -78,8 +89,8 @@ public class UnlistedTuneNames {
 
     private boolean inCatalogue(String key, TuneType type) {
         Boolean found = jdbc.queryForObject(
-                "SELECT EXISTS (SELECT 1 FROM tune_name n WHERE " + CATALOGUE_KEY + " = ? AND n.type = ?)",
-                Boolean.class, CURLY, PLAIN, key, type.name());
+                "SELECT EXISTS (SELECT 1 FROM tune_name n WHERE " + CATALOGUE_KEY_NO_THE + " = ? AND n.type = ?)",
+                Boolean.class, CURLY, PLAIN, withoutThe(key), type.name());
         return Boolean.TRUE.equals(found);
     }
 
@@ -137,9 +148,10 @@ public class UnlistedTuneNames {
     public List<Unlisted> mostAdded(int limit) {
         List<Unlisted> rows = jdbc.query("""
                 SELECT u.name, u.type, u.times, u.last_added FROM unlisted_tune_name u
-                WHERE NOT EXISTS (SELECT 1 FROM tune_name n WHERE %s = u.name_key AND n.type = u.type)
+                WHERE NOT EXISTS (SELECT 1 FROM tune_name n
+                                  WHERE %s = REGEXP_REPLACE(u.name_key, '^the ', '') AND n.type = u.type)
                 ORDER BY u.times DESC, u.last_added DESC, u.name_key
-                """.formatted(CATALOGUE_KEY),
+                """.formatted(CATALOGUE_KEY_NO_THE),
                 (row, i) -> new Unlisted(row.getString("name"), TuneType.valueOf(row.getString("type")),
                         row.getInt("times"), row.getObject("last_added", LocalDate.class), List.of()),
                 CURLY, PLAIN);

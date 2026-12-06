@@ -134,12 +134,24 @@ final class Generators {
         return Arbitraries.<PlayedItem>oneOf(kinds).list().ofMaxSize(4);
     }
 
-    /** A repertoire, its plans, settings with no target date, and a log, all consistent. */
+    /**
+     * A repertoire, its plans, settings with no target date and a rest between items (often none,
+     * often the usual 2 minutes, otherwise any half minute up to 10), and a log, all consistent.
+     */
     static Arbitrary<Scenario> scenarios(int maxPerType) {
         return repertoires(maxPerType).flatMap(repertoire -> plans(repertoire).flatMap(plans ->
-                Combinators.combine(logs(repertoire, plans, Fixtures.TODAY), Arbitraries.integers().between(10, 60))
-                        .as((log, minutes) -> new Scenario(repertoire, plans,
-                                Settings.usualLength(Duration.ofMinutes(minutes)), log))));
+                Combinators.combine(logs(repertoire, plans, Fixtures.TODAY), Arbitraries.integers().between(10, 60),
+                                rests())
+                        .as((log, minutes, rest) -> new Scenario(repertoire, plans,
+                                new Settings(Duration.ofMinutes(minutes), Optional.empty(), rest), log))));
+    }
+
+    /** A rest between items, as the Settings screen offers: 0 to 10 minutes in half minutes. */
+    static Arbitrary<Duration> rests() {
+        return Arbitraries.frequencyOf(
+                Tuple.of(1, Arbitraries.just(Duration.ZERO)),
+                Tuple.of(1, Arbitraries.just(Duration.ofMinutes(2))),
+                Tuple.of(1, Arbitraries.integers().between(1, 20).map(halves -> Duration.ofSeconds(30L * halves))));
     }
 
     /** As {@link #scenarios}, but with no fixed sets, so every play is one the engine chose. */
@@ -164,6 +176,11 @@ final class Generators {
 
         RecommendationRequest request(Duration length) {
             return new RecommendationRequest(repertoire, plans, settings, log, Fixtures.TODAY, length, Optional.empty());
+        }
+
+        /** The same scenario with another rest between items. */
+        Scenario withRest(Duration rest) {
+            return new Scenario(repertoire, plans, new Settings(settings.usualLength(), settings.targetDate(), rest), log);
         }
     }
 }

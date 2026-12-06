@@ -69,8 +69,9 @@ class SessionsDatabaseTest {
         var result = post("/sessions/recommend", "{\"date\": \"2026-12-05\"}");
 
         assertThat(result).hasStatusOk();
+        // Two MSRs and a piobaireachd (870 seconds), and a 2-minute rest after each of the first two.
         assertThat(result).bodyJson().isLenientlyEqualTo("""
-                {"plan": {"id": %d, "name": "Plan A"}, "lengthSeconds": 1800, "totalSeconds": 870,
+                {"plan": {"id": %d, "name": "Plan A"}, "lengthSeconds": 1800, "totalSeconds": 1110, "restSeconds": 120,
                  "items": [
                    {"kind": "FORMAT", "format": "msr", "name": "MSR",
                     "tunes": [{"id": %d, "name": "2/4 March A"}, {"id": %d}, {"id": %d}]},
@@ -113,9 +114,19 @@ class SessionsDatabaseTest {
     }
 
     @Test
+    void withRestsOffTheTotalIsTheItemsAlone() {
+        mvc.put().uri("/settings").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"usualMinutes\": 30, \"restSeconds\": 0}").exchange();
+
+        assertThat(post("/sessions/recommend", "{\"date\": \"2026-12-05\"}")).bodyJson()
+                .isLenientlyEqualTo("{\"totalSeconds\": 870, \"restSeconds\": 0}");
+    }
+
+    @Test
     void aShortNightSuggestsWholeItemsToDropNamingTheirBlocks() {
-        // Two MSRs (about 3:45 each) and a 7-minute piobaireachd in 12 minutes: one MSR goes.
-        var result = post("/sessions/recommend", "{\"date\": \"2026-12-05\", \"minutes\": 12}");
+        // Two MSRs (about 3:45 each), a 7-minute piobaireachd and 2-minute rests between them in
+        // 13 minutes: one MSR goes, leaving 12:45.
+        var result = post("/sessions/recommend", "{\"date\": \"2026-12-05\", \"minutes\": 13}");
 
         assertThat(result).bodyJson().extractingPath("$.suggestion.changes").isEqualTo(
                 java.util.List.of(java.util.Map.of("blockIndex", 0, "from", 2, "to", 1)));

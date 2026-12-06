@@ -143,6 +143,19 @@
   padding: 0;
 }
 
+.swap-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tap);
+  height: var(--tap);
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--text-secondary);
+  vertical-align: top;
+}
+
 .tick-circle {
   display: inline-flex;
   align-items: center;
@@ -360,6 +373,33 @@
   border-radius: 10px;
   background: none;
   color: var(--border-strong);
+}
+
+/* Dragging by the grip doesn't scroll the page; the rest of the row still does. */
+.grip {
+  touch-action: none;
+  cursor: grab;
+}
+
+/* The row being dragged lifts slightly; the others slide aside to show where it lands. No gold. */
+[data-dragging='true'] {
+  position: relative;
+  z-index: 1;
+  background: var(--background);
+  box-shadow: 0 4px 14px rgba(14, 22, 38, 0.18);
+  outline: 1px solid var(--hairline);
+  border-radius: 10px;
+  cursor: grabbing;
+}
+
+[data-reordering='true'] {
+  transition: transform 150ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-reordering='true'] {
+    transition: none;
+  }
 }
 
 .grip[aria-pressed='true'] {
@@ -727,4 +767,25 @@
   font-size: 72px;
   text-align: center;
   margin: 24px 0 8px;
+}
+
+/* A rest between items on Tonight: a thin line, not a card (PLAN.md section 9). */
+.rest-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 12px;
+  font-size: 0.8125rem;
+}
+
+.rest-line::before,
+.rest-line::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--hairline);
+}
+
+.rest-value {
+  min-width: 3.5em;
+  text-align: center;
 }

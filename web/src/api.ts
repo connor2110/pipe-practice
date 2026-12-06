@@ -44,6 +44,8 @@ export interface Recommendation {
   /** The same for the plan as planned, for a piper who declines the length suggestion. */
   dateReportAsPlanned: DateReport | null
   streaks: Streaks
+  /** The rest between every two items (0 for none); `totalSeconds` includes them. Missing from a kept copy made before rests. */
+  restSeconds?: number
 }
 
 export interface DateReport {
@@ -206,6 +208,8 @@ export interface Settings {
   advanced?: boolean
   /** Under Advanced: tunes have keys, and an item prefers different keys. */
   tuneKeys?: boolean
+  /** The rest between every two items, 0 to 600 seconds in half minutes; 0 for none. Left out of a save, it stays. */
+  restSeconds?: number
 }
 
 export type PiobaireachdSize = 'SHORT' | 'MEDIUM' | 'LONG'

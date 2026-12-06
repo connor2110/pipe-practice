@@ -69,10 +69,12 @@ class RecommendController {
      *     length suggestion taken, if there is one
      * @param dateReportAsPlanned the same for the plan as planned, for a piper who declines the
      *     length suggestion; the same as {@code dateReport} when there is no suggestion
+     * @param totalSeconds the items' time and a rest between every two of them
+     * @param restSeconds the rest between every two items, from Settings (0 for none)
      */
     record RecommendationBody(PlanRef plan, int lengthSeconds, List<ItemBody> items, int totalSeconds,
             List<String> notices, Suggestion suggestion, List<ItemBody> longerThanSession, DateBody dateReport,
-            DateBody dateReportAsPlanned, StreaksBody streaks) {
+            DateBody dateReportAsPlanned, StreaksBody streaks, int restSeconds) {
     }
 
     /** Tonight's items as the app has them now, and either the item to replace or the kind to add. */
@@ -118,7 +120,8 @@ class RecommendController {
                 items(recommendation.longerThanSession()),
                 recommendation.dateReport().map(report -> date(report, snapshot)).orElse(null),
                 recommendation.dateReportAsPlanned().map(report -> date(report, snapshot)).orElse(null),
-                streaks(Streaks.of(snapshot.log(), body.date())));
+                streaks(Streaks.of(snapshot.log(), body.date())),
+                (int) snapshot.settings().rest().toSeconds());
     }
 
     @PostMapping("/fill")

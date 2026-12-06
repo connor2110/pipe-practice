@@ -1,5 +1,5 @@
 {
-  "settings": { "usualMinutes": 30 },
+  "settings": { "usualMinutes": 30, "rest": "2:00" },
   "tunes": [
     { "id": "m24-a", "name": "2/4 March A", "type": "2/4 march" },
     { "id": "m24-b", "name": "2/4 March B", "type": "2/4 march", "length": "2:05" },

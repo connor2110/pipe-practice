@@ -170,7 +170,8 @@ The engine fills the chosen length by picking items, keeping these even in this 
      and the second piobaireachd, OK?"). Two MSRs can become one.
    - **Longer:** suggest whole items to add ("add another MSR and a set of 6/8s?").
    - **Never shorten an item.** A set of three 3/4 marches stays three, and an MSR
-     stays a march, strathspey and reel.
+     stays a march, strathspey and reel. A plan block of several tunes of one type is one
+     item (section 9), so it is dropped or kept whole.
    - **The order.** MSRs, piobaireachd and fixed sets are protected: a session keeps at
      least one of each of those kinds the plan has. Pipers use 6/8s and 3/4s as warm-ups,
      so a good short session is those plus one MSR and one piobaireachd.
@@ -271,7 +272,8 @@ the same way. The drop and add order still count every play short.
   competition"). The balance window is a fixed 4 weeks, not a setting.
 - `SessionPlan`: id, name, position in the rotation, ordered blocks. A block is an item
   kind (an MSR, a set of three 3/4 marches, a fixed set, a piobaireachd) and how many
-  of them. The count can go down to fit a session; the item itself is never cut. A
+  of them (a block of tunes of one type is always one item of that many tunes; section 9).
+  The count can go down to fit a session; the item itself is never cut. A
   fixed set block is either "any fixed set" or one named fixed set.
 - `Session`: id, date, chosen length, session plan used, notes.
 - `PlayedItem`: session, kind (combination / fixed set / single tune / own group), the
@@ -556,6 +558,26 @@ Decided by Connor on 5 Dec 2026, going through the builder's questions:
 - **PostgreSQL 18 for release 1** (Connor, 5 Dec 2026). Moving to a new major version is a
   PR of its own: the test database and Compose together, with a note on carrying existing
   data across (pg_upgrade, or a dump and restore). Dependabot holds back the majors.
+
+- **A rest between items** (Connor, 5 Dec 2026, with the details he confirmed). A session has a
+  rest between every two items, around a timed block too, and none before the first or after
+  the last: always one fewer rest than items, whatever is dropped, swapped or added. One length
+  for all, in plain Settings: 0 to 10 minutes in half minutes, 2 minutes unless changed, 0 for
+  none. Rests count towards the session's time, so the engine's fit includes them (30 minutes
+  with four items and 2-minute rests is 24 minutes of playing). A rest is never logged, never a
+  play, and has no effect on the balance or the streak. On the playing screen it counts down
+  like a timed block, with "Skip rest"; on Tonight it is a thin "Rest 2:00" line between items,
+  and the total includes it; "time played" at the end leaves rests out. The CLI reads a `rest`
+  ("m:ss") from its file's settings, 2:00 unless given.
+- **Several tunes of one type are one item** (Connor, 5 Dec 2026). A plan block of three
+  6/8 marches is one block on Tonight, headed "6/8 marches", with the tunes as rows inside it.
+  It is one item everywhere: played one after another, dropped or kept whole on a short night,
+  and a rest comes after it, never between its tunes. A TYPE block is stored as one item of
+  `size` tunes with a count of 1: the API takes "2 sets of 3" as one block of 6 (at most 20),
+  except piobaireachd, each an item of its own (a short night drops the second and keeps the
+  first, section 5 rule 4), stored as size 1 with the count saying how many;
+  migration V15 changed blocks saved before as several sets, and the CLI reads its files the
+  same way, so a plan gives the same night in both.
 
 **Follow-ups noted on 5 Dec 2026, both done in release 2:**
 - **An idempotency key on starting a session** (#42). The app sends a key with

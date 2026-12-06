@@ -65,7 +65,21 @@ class TuneNameImportDatabaseTest {
 
         tuneNameImport.run(new DefaultApplicationArguments());
 
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM tune_name WHERE name LIKE 'Importfile%'", Integer.class))
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM tune_name WHERE name LIKE 'Importfile%' AND NOT from_review",
+                Integer.class))
                 .isEqualTo(2);
+    }
+
+    @Test
+    void namesImportedBeforeThatTheFileNoLongerHasGoButReviewedOnesStay() throws Exception {
+        jdbc.update("INSERT INTO tune_name (name, type) VALUES ('Importfile_Old_Spelling', 'REEL')");
+        jdbc.update("INSERT INTO tune_name (name, type, from_review) VALUES ('Importfile Approved', 'JIG', TRUE)");
+
+        tuneNameImport.run(new DefaultApplicationArguments());
+
+        assertThat(jdbc.queryForList("SELECT name FROM tune_name WHERE name LIKE 'Importfile%' ORDER BY name", String.class))
+                .containsExactly("Importfile Approved", "Importfile Farewell to Nowhere", "Importfile Gathering, The");
+        // This class's other test searches these names strictly, in whatever order they run.
+        jdbc.update("DELETE FROM tune_name WHERE name = 'Importfile Approved'");
     }
 }
