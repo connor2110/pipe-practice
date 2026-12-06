@@ -20,13 +20,19 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
+import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
@@ -45,10 +51,34 @@ import tools.jackson.databind.ObjectMapper;
  * with a cases.json of their own: never in the repo. BIRL_EVAL_CATALOGUE, the private catalogue
  * file, places their names as Birl would in use.
  */
-@DatabaseTest
+@SpringBootTest(properties = "spring.datasource.hikari.maximum-pool-size=4")
+@AutoConfigureMockMvc
 @Tag("model-eval")
 @EnabledIfEnvironmentVariable(named = "ANTHROPIC_API_KEY", matches = ".+")
 class ModelEval {
+
+    /**
+     * Its own PostgreSQL, run as a plain process (Zonky's embedded binaries), not in Docker: so
+     * it runs on any machine with Java, the Surface included. Started once, stopped at the end.
+     */
+    private static EmbeddedPostgres database;
+
+    @DynamicPropertySource
+    static void database(DynamicPropertyRegistry registry) throws IOException {
+        if (database == null) {
+            database = EmbeddedPostgres.builder().start();
+        }
+        registry.add("spring.datasource.url", () -> database.getJdbcUrl("postgres", "postgres"));
+        registry.add("spring.datasource.username", () -> "postgres");
+        registry.add("spring.datasource.password", () -> "postgres");
+    }
+
+    @AfterAll
+    static void stopDatabase() throws IOException {
+        if (database != null) {
+            database.close();
+        }
+    }
 
     /** One test: a message (with a file, or earlier turns), and what a good answer proposes. */
     record Case(String id, String about, String message, List<Assistant.Turn> history, FileSpec file,

@@ -58,8 +58,9 @@ whether a 45-minute plan really fits in 45 minutes, or whether the wording is cl
 
 ## Running it
 
-It needs Docker (the test database), so it can't run on the Surface. It also needs the API key,
-which never goes in the repo.
+Its database is its own PostgreSQL, run as a plain process (Zonky's embedded binaries), so it needs
+no Docker and runs on any machine with Java, the Surface included. It needs the API key, which
+never goes in the repo.
 
 ```sh
 export ANTHROPIC_API_KEY=...            # from the git-ignored .env

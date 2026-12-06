@@ -35,6 +35,9 @@ flyway-postgresql = { module = "org.flywaydb:flyway-database-postgresql" }
 postgresql = { module = "org.postgresql:postgresql" }
 testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql" }
 testcontainers-junit-jupiter = { module = "org.testcontainers:testcontainers-junit-jupiter" }
+# The model test's database, a real PostgreSQL run as a plain process: no Docker needed.
+embedded-postgres = { module = "io.zonky.test:embedded-postgres", version = "2.1.0" }
+embedded-postgres-binaries = { module = "io.zonky.test.postgres:embedded-postgres-binaries-bom", version = "17.5.0" }
 anthropic-java = { module = "com.anthropic:anthropic-java", version.ref = "anthropic" }
 springdoc-webmvc-ui = { module = "org.springdoc:springdoc-openapi-starter-webmvc-ui", version.ref = "springdoc" }
 
