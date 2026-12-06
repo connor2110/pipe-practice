@@ -19,7 +19,7 @@ class SignInClients {
 
     @Bean
     @ConditionalOnExpression("!'${GOOGLE_CLIENT_ID:}'.isBlank()")
-    ClientRegistrationRepository signInClients(@Value("${GOOGLE_CLIENT_ID}") String clientId,
+    ClientRegistrationRepository clientRegistrations(@Value("${GOOGLE_CLIENT_ID}") String clientId,
             @Value("${GOOGLE_CLIENT_SECRET}") String clientSecret) {
         return new InMemoryClientRegistrationRepository(CommonOAuth2Provider.GOOGLE.getBuilder("google")
                 .clientId(clientId)
