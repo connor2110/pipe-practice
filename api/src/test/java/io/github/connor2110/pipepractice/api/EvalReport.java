@@ -99,7 +99,9 @@ final class EvalReport {
 
     static double cost(String model, ModelEval.Result result) {
         double[] price = PRICES.get(model);
-        return price == null ? Double.NaN : (result.inputTokens() * price[0] + result.outputTokens() * price[1]) / 1_000_000;
+        // A cache write costs a quarter more than input; a read, a tenth of it (5-minute cache).
+        return price == null ? Double.NaN : (result.inputTokens() * price[0] + result.cacheWriteTokens() * price[0] * 1.25
+                + result.cacheReadTokens() * price[0] * 0.1 + result.outputTokens() * price[1]) / 1_000_000;
     }
 
     private static String passed(List<ModelEval.Result> results) {

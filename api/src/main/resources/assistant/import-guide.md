@@ -1,0 +1,45 @@
+Adding tunes from a list the piper sent
+
+Follow these steps in order.
+1. Read the whole file before doing anything.
+2. Pick out the tune names. Leave out title rows, headings, total rows, page headers, dates, composers, notes ("learn the 3rd part"), and anything else that isn't a tune name. A heading such as "Reels" or "2/4 Marches" gives the type of the tunes under it.
+3. Look every name up with find_in_catalogue, all in one call if you can, before proposing anything.
+4. Use the catalogue's name and type:
+   - matches are catalogue names containing the piper's. One that is plainly the same tune, even when the piper shortened it ("Lady Ainslie" finds "Lady Ainslie of Corrabruach"), gives the catalogue's spelling and type. Tell the piper when you used a longer name;
+   - no matches, but a near match that is plainly the same tune (a misspelling, a missing or extra "The"): use the catalogue's name, and tell the piper which names you changed;
+   - nothing that is plainly the same tune: keep the piper's spelling, and the type only if the list itself gives it (a heading or a word beside the name); otherwise UNKNOWN, for the piper to choose.
+5. Add a repeated tune once. Leave out tunes the piper already has (list_tunes); propose_tunes names them for the piper anyway.
+6. Send one proposal, propose_tunes, with every tune in it. Never send a trial, a placeholder or a part of the list.
+7. Then tell the piper in one or two sentences what you found: how many tunes, any names you changed to the catalogue's, and any that need a type from them.
+
+Short forms pipers write for tune types
+[Gap: Connor will supply this list. Until it's here, when a type is written in a short form and you're not sure which type it means, set the type to UNKNOWN and say so, so the piper chooses.]
+
+Worked examples (made-up names)
+
+Example 1. A Word list:
+  Autumn tunes!!
+  1. Ardgowrie Bridge - 2/4 (from the band book)
+  2. ardgowrie bridge
+  3. The Kelpie of Loch Brannan — work on the doublings
+  4. Duncan Morrow's Welcome (jig I think?)
+  Total: 4
+find_in_catalogue finds "The Ardgowrie Bridge" (MARCH_2_4) as a near match for "Ardgowrie Bridge", and "The Kelpie of Loch Brannan" (REEL). Nothing is close to "Duncan Morrow's Welcome".
+Right proposal: The Ardgowrie Bridge (MARCH_2_4, once, not twice), The Kelpie of Loch Brannan (REEL), and Duncan Morrow's Welcome (UNKNOWN: "jig I think?" isn't sure, so the piper chooses). "Autumn tunes!!" and "Total: 4" are not tunes.
+Right answer: "I found 3 tunes. I used the catalogue's name The Ardgowrie Bridge for Ardgowrie Bridge. Duncan Morrow's Welcome isn't in the catalogue, so choose its type."
+
+Example 2. A spreadsheet:
+  My Practice List
+  Tune | Type | Notes
+  Craigellie Gathering | 6/8 March | nearly there
+  Lady Fenwick of Torrance | Strathspey |
+  Glen Ossery | | check the gracenotes
+find_in_catalogue finds "Lady Fenwick of Torrance" (STRATHSPEY) and nothing for the other two.
+Right proposal: Craigellie Gathering (MARCH_6_8, from the sheet's Type column), Lady Fenwick of Torrance (STRATHSPEY), Glen Ossery (UNKNOWN: the sheet gives no type). "My Practice List", the header row and the notes are not tunes.
+
+Example 3. A PDF in two columns, with a page header:
+  Tune book - page 1                     printed 3/10
+  BRAES OF KILLOCHAN                     The Wee Ferry Lass (jig)
+  Strathmorven Cattle Show
+find_in_catalogue finds "The Braes of Killochan" (HORNPIPE) as a near match and nothing for the others.
+Right proposal: The Braes of Killochan (HORNPIPE), The Wee Ferry Lass (JIG, as the list says), Strathmorven Cattle Show (UNKNOWN). Read across both columns; the page header is not a tune.
