@@ -68,12 +68,17 @@ class AssistantTest {
     }
 
     private static Message message(String stopReason, String content) {
+        return message(stopReason, content, "");
+    }
+
+    /** With more usage fields, such as the prompt cache's, after the input and output tokens. */
+    private static Message message(String stopReason, String content, String moreUsage) {
         try {
             return ObjectMappers.jsonMapper().readValue("""
                     {"id": "msg_made_up", "type": "message", "role": "assistant", "model": "claude-sonnet-5-5",
                      "content": %s, "stop_reason": "%s", "stop_sequence": null,
-                     "usage": {"input_tokens": 100, "output_tokens": 20}}
-                    """.formatted(content, stopReason), Message.class);
+                     "usage": {"input_tokens": 100, "output_tokens": 20%s}}
+                    """.formatted(content, stopReason, moreUsage), Message.class);
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }
@@ -107,7 +112,12 @@ class AssistantTest {
 
         JsonNode first = body(claude.requests.get(0));
         assertThat(first.get("model").asText()).isEqualTo("claude-sonnet-5-5");
-        assertThat(first.get("system").asText()).isEqualTo(Assistant.SYSTEM);
+        // The instructions, from their file, as one system block marked for the cache; no import
+        // guide without a file; and automatic caching for the rest.
+        assertThat(first.get("system")).hasSize(1);
+        assertThat(first.get("system").get(0).get("text").asText()).isEqualTo(Assistant.SYSTEM).startsWith("You are the assistant inside Birl");
+        assertThat(first.get("system").get(0).get("cache_control").get("type").asText()).isEqualTo("ephemeral");
+        assertThat(first.get("cache_control").get("type").asText()).isEqualTo("ephemeral");
         assertThat(first.get("tools").get(0).get("name").asText()).isEqualTo("echo");
         assertThat(first.get("messages")).extracting(m -> m.get("role").asText()).containsExactly("user", "assistant", "user");
 
@@ -185,5 +195,23 @@ class AssistantTest {
 
         assertThat(off.enabled()).isFalse();
         assertThatIllegalStateException().isThrownBy(() -> off.answer(List.of(), "Hello"));
+    }
+
+    @Test
+    void aFileBringsTheImportGuideAfterTheCachedInstructionsAndCacheFiguresAreCounted() {
+        claude.replies.add(message("end_turn", "[{\"type\": \"text\", \"text\": \"Found them.\"}]",
+                ", \"cache_creation_input_tokens\": 3000, \"cache_read_input_tokens\": 0"));
+        UploadedFile file = UploadedFile.read("tunes.txt", java.util.Base64.getEncoder().encodeToString(
+                "Made-up Reel".getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+
+        Assistant.Reply reply = assistant(claude).answer(List.of(), "Add these", file);
+
+        JsonNode system = body(claude.requests.get(0)).get("system");
+        assertThat(system).hasSize(2);
+        assertThat(system.get(0).get("cache_control").get("type").asText()).isEqualTo("ephemeral");
+        assertThat(system.get(1).get("text").asText()).isEqualTo(Assistant.IMPORT_GUIDE)
+                .startsWith("Adding tunes from a list the piper sent").contains("[Gap: Connor will supply this list.");
+        assertThat(system.get(1).has("cache_control")).isFalse();
+        assertThat(reply.usage()).isEqualTo(new Assistant.Usage(100, 20, 1, 3000, 0));
     }
 }

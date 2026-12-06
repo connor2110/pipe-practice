@@ -86,6 +86,7 @@ public class AssistantAllowance {
     /** Notes the tokens a message used, for what the assistant costs. */
     public void spent(LocalDate month, Assistant.Usage usage) {
         jdbc.update("UPDATE assistant_month SET input_tokens = input_tokens + ?, output_tokens = output_tokens + ? "
-                + "WHERE account_id = ? AND month = ?", usage.inputTokens(), usage.outputTokens(), account.id(), month);
+                + "WHERE account_id = ? AND month = ?", usage.inputTokens() + usage.cacheWriteTokens() + usage.cacheReadTokens(),
+                usage.outputTokens(), account.id(), month);
     }
 }
