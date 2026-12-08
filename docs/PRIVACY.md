@@ -101,7 +101,10 @@ log (which nights you practised, and what you played on each).
 
 ### How long
 
-- Your account and everything in it: for as long as you have the account.
+- Your account and everything in it: for as long as you have the account. That includes
+  tunes, sets, formats and plans you've archived: archiving takes them out of your lists but
+  keeps them, so you can restore them. They're in "Download my data", and they go when you
+  delete your account.
 - When you delete your account, everything is removed from the server straight away. Copies in
   backups go when those backups expire, within [35] days, and aren't used in the meantime.
 - The technical log: [14] days.

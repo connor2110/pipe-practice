@@ -55,9 +55,13 @@ public class SessionPlanEntity {
         this.blocks.addAll(blocks);
     }
 
-    void moveTo(int rotationOrder) {
+    public void moveTo(int rotationOrder) {
         this.rotationOrder = rotationOrder;
     }
+
+    /** Archived (builder note 33): out of the lists and recommendations, kept whole to restore. */
+    @Column(nullable = false)
+    private boolean archived;
 
     /** The engine's plan. Its id is this row's id as text; its position is the rotation order. */
     public SessionPlan toEngine() {
@@ -66,6 +70,15 @@ public class SessionPlanEntity {
 
     public Long getId() {
         return id;
+    }
+
+    public boolean isArchived() {
+        return archived;
+    }
+
+    /** Archives it, or restores it: it's kept whole either way. */
+    public void setArchived(boolean archived) {
+        this.archived = archived;
     }
 
     public String getName() {

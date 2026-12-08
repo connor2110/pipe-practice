@@ -15,6 +15,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -87,7 +88,7 @@ public class PlanService {
     /** The plans in rotation order. */
     @Transactional(readOnly = true)
     public List<SessionPlanResponse> list() {
-        return plans.findAllByOrderByRotationOrder().stream().map(SessionPlanResponse::of).toList();
+        return plans.findAllByArchivedFalseOrderByRotationOrder().stream().map(SessionPlanResponse::of).toList();
     }
 
     @Transactional(readOnly = true)
@@ -142,17 +143,22 @@ public class PlanService {
     /** Reorders the rotation: the list must hold every plan's id, once. */
     @Transactional
     public List<SessionPlanResponse> reorder(OrderRequest request) {
-        List<SessionPlanEntity> all = plans.findAll();
+        List<SessionPlanEntity> all = new ArrayList<>(plans.findAllByArchivedFalseOrderByRotationOrder());
         List<Long> ids = all.stream().map(SessionPlanEntity::getId).toList();
+        List<SessionPlanEntity> archived = plans.findAllByArchivedTrueOrderByName();
         if (request.planIds().size() != ids.size() || !new HashSet<>(request.planIds()).equals(new HashSet<>(ids))) {
             throw new IllegalArgumentException("Give every plan's id once, in the new order: " + ids);
         }
         // Two steps, so the unique rotation order never clashes on the way.
         all.forEach(plan -> plan.moveTo(-plan.getRotationOrder()));
+        archived.forEach(plan -> plan.moveTo(-plan.getRotationOrder()));
         entities.flush();
         for (int i = 0; i < request.planIds().size(); i++) {
             long planId = request.planIds().get(i);
             all.stream().filter(plan -> plan.getId() == planId).findFirst().orElseThrow().moveTo(i + 1);
+        }
+        for (int i = 0; i < archived.size(); i++) {
+            archived.get(i).moveTo(request.planIds().size() + i + 1);
         }
         entities.flush();
         return list();
@@ -199,7 +205,10 @@ public class PlanService {
             }
             case FIXED_SET -> {
                 require(set && !format && !type, "A FIXED_SET block needs a fixedSetId, and nothing else");
-                require(fixedSets.existsById(body.fixedSetId()), "No fixed set with id " + body.fixedSetId());
+                var named = fixedSets.findOneById(body.fixedSetId());
+                require(named.isPresent(), "No fixed set with id " + body.fixedSetId());
+                require(!named.get().isArchived(), "The fixed set " + named.get().getName()
+                        + " is archived: restore it from Archived first");
                 yield new PlanBlock(PlanBlock.Kind.FIXED_SET, null, null, null, body.fixedSetId(), count);
             }
             case TIMED -> {
@@ -221,7 +230,9 @@ public class PlanService {
         if (Format.BUILT_IN.stream().anyMatch(format -> format.id().equals(id))) {
             return true;
         }
-        return OWN_FORMAT_ID.matcher(id).matches() && formats.existsById(Long.parseLong(id));
+        // An archived format can't go in a plan: it isn't one the engine is given.
+        return OWN_FORMAT_ID.matcher(id).matches()
+                && formats.findOneById(Long.parseLong(id)).filter(own -> !own.isArchived()).isPresent();
     }
 
     private static void require(boolean condition, String message) {

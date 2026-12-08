@@ -182,7 +182,27 @@ export interface FixedSet {
   name: string
   tuneIds: number[]
   inRotation: boolean
+  /** Its tunes' total, archived ones left out. */
   lengthSeconds: number
+  /** Its tunes that are archived: they keep their place, and the set is played without them. */
+  archivedTunes?: { id: number; name: string }[]
+}
+
+/** What can be archived, as the API names it in its paths. */
+export type ArchiveKind = 'tunes' | 'fixed-sets' | 'formats' | 'plans'
+
+/** Something archived, for "Archived": a tune has its type. */
+export interface ArchivedItem {
+  id: number
+  name: string
+  type?: TuneType | null
+}
+
+export interface Archived {
+  tunes: ArchivedItem[]
+  fixedSets: ArchivedItem[]
+  formats: ArchivedItem[]
+  plans: ArchivedItem[]
 }
 
 export interface FixedSetChange {
@@ -431,7 +451,6 @@ export const api = {
   addFixedSet: (set: FixedSetChange) => call<FixedSet>('/fixed-sets', { method: 'POST', body: JSON.stringify(set) }),
   changeFixedSet: (id: number, set: FixedSetChange) =>
     call<FixedSet>(`/fixed-sets/${id}`, { method: 'PUT', body: JSON.stringify(set) }),
-  deleteFixedSet: (id: number) => call<null>(`/fixed-sets/${id}`, { method: 'DELETE' }),
   settings: () => call<Settings>('/settings'),
   account: () => call<Account>('/account'),
   sharedLists: () => call<SharedList[]>('/admin/shared-lists'),
@@ -448,7 +467,6 @@ export const api = {
   addPlan: (plan: PlanChange) => call<SessionPlan>('/session-plans', { method: 'POST', body: JSON.stringify(plan) }),
   changePlan: (id: number, plan: PlanChange) =>
     call<SessionPlan>(`/session-plans/${id}`, { method: 'PUT', body: JSON.stringify(plan) }),
-  deletePlan: (id: number) => call<null>(`/session-plans/${id}`, { method: 'DELETE' }),
   reorderPlans: (planIds: number[]) =>
     call<SessionPlan[]>('/session-plans/order', { method: 'PUT', body: JSON.stringify({ planIds }) }),
   tunes: () => call<Tune[]>('/tunes'),
@@ -456,7 +474,10 @@ export const api = {
   addTune: (tune: TuneChange) => call<Tune>('/tunes', { method: 'POST', body: JSON.stringify(tune) }),
   changeTune: (id: number, tune: TuneChange) =>
     call<Tune>(`/tunes/${id}`, { method: 'PUT', body: JSON.stringify(tune) }),
-  deleteTune: (id: number) => call<null>(`/tunes/${id}`, { method: 'DELETE' }),
+  /** Archives it (builder note 33): out of the lists and recommendations, kept whole to restore. */
+  archive: (kind: ArchiveKind, id: number) => call<null>(`/archive/${kind}/${id}`, { method: 'POST' }),
+  restore: (kind: ArchiveKind, id: number) => call<null>(`/archive/${kind}/${id}/restore`, { method: 'POST' }),
+  archived: () => call<Archived>('/archive'),
   tuneNames: (search: string) => call<TuneNameSuggestion[]>(`/tune-names?search=${encodeURIComponent(search)}&limit=8`),
   /** Names pipers added that the catalogue doesn't have, most added first (an admin's review). */
   unlistedNames: () => call<UnlistedName[]>('/tune-names/unlisted?limit=200'),

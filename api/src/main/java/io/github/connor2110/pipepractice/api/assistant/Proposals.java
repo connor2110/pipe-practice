@@ -492,7 +492,8 @@ public class Proposals {
             if (tune.isEmpty()) {
                 continue; // Deleted by the piper since: nothing to take back.
             }
-            if (theirsSince(tune.get(), made)) {
+            // Archived since is the piper's doing too: it stays archived, to restore.
+            if (tune.get().isArchived() || theirsSince(tune.get(), made)) {
                 kept++;
                 continue;
             }
@@ -534,14 +535,14 @@ public class Proposals {
         Optional<SessionPlanResponse> now = plans.list().stream().filter(plan -> plan.id() == saved.id()).findFirst();
         String text;
         if (now.isEmpty()) {
-            text = "That plan has been deleted since, so there's nothing to take back.";
+            text = "That plan has been archived since, so there's nothing to take back.";
         } else if (!now.get().name().equals(saved.name()) || !now.get().blocks().equals(saved.blocks())) {
             text = "You've changed " + now.get().name() + " since, so I've left it as it is.";
         } else if (putBack == null) {
             plans.delete(saved.id());
             text = "Took " + saved.name() + " back out.";
         } else if (plans.problem(putBack).isPresent()) {
-            text = "I can't put " + before.name() + " back as it was: a set or format it used has been deleted "
+            text = "I can't put " + before.name() + " back as it was: a set or format it used has been archived "
                     + "since. It's left as it is.";
         } else {
             plans.change(saved.id(), putBack);

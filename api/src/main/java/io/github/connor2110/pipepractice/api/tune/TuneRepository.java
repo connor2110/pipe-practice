@@ -16,5 +16,8 @@ public interface TuneRepository extends JpaRepository<TuneEntity, Long> {
      * Every tune in the order it was added. The engine uses the repertoire's order as its final
      * tie-break, so it must be stable.
      */
-    List<TuneEntity> findAllByOrderById();
+    List<TuneEntity> findAllByArchivedFalseOrderById();
+
+    /** The archived tunes, for "Archived". */
+    List<TuneEntity> findAllByArchivedTrueOrderByName();
 }

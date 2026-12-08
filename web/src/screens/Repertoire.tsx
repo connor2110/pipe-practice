@@ -4,12 +4,13 @@ import { minutesAndSeconds, sinceLastPlayed, typeChip, typeHeading } from '../fo
 import { useLoad } from '../useLoad'
 import { EditFixedSet } from './EditFixedSet'
 import { EditTune } from './EditTune'
+import { ArchivedList } from './Archived'
 import { Failed, PlaceholderRows } from '../Waiting'
 
 /** What the filter chips show: every type, one type, or the fixed sets. */
 type Filter = TuneType | 'ALL' | 'SETS'
 
-type Editing = { kind: 'tune'; id: number | null } | { kind: 'set'; id: number | null } | null
+type Editing = { kind: 'tune'; id: number | null } | { kind: 'set'; id: number | null } | { kind: 'archived' } | null
 
 /**
  * Repertoire: tunes grouped by type, each with its plays in the last 4 weeks and when it was last
@@ -48,6 +49,12 @@ export function Repertoire({ date }: { date: string }) {
     setEditing(null)
     if (changed) setVersion(version + 1)
   }
+  if (editing?.kind === 'archived') {
+    return <ArchivedList onClose={close} />
+  }
+  const archivedLink = (
+    <button type="button" className="link-button archived-link" onClick={() => setEditing({ kind: 'archived' })}>Archived</button>
+  )
   if (editing?.kind === 'tune') {
     const recent = progress.tunes.find((tune) => tune.id === editing.id)
     // The sets it's in, for the delete sheet; null if they didn't load.
@@ -79,6 +86,7 @@ export function Repertoire({ date }: { date: string }) {
         <p className="tune-name">No tunes yet.</p>
         <p className="secondary">Add the tunes you play, and Birl will share your practice out between them.</p>
         {addTune('Add a tune')}
+        {archivedLink}
       </main>
     )
   }
@@ -113,6 +121,7 @@ export function Repertoire({ date }: { date: string }) {
             tunes={progress.tunes.filter((tune) => tune.type === type.type)} />
         ))
       )}
+      {archivedLink}
     </main>
   )
 }
@@ -169,7 +178,8 @@ function FixedSets({ sets, progress, tunes, date, onOpen }: {
           const figures = progress.find((p) => p.id === set.id)
           const contents = set.tuneIds.length > 3
             ? `${set.tuneIds.length} tunes, ${minutesAndSeconds(set.lengthSeconds)}`
-            : set.tuneIds.map((id) => names.get(id) ?? '').join(', ')
+            : set.tuneIds.map((id) => names.get(id)
+              ?? `${set.archivedTunes?.find((tune) => tune.id === id)?.name ?? 'A tune'} (archived)`).join(', ')
           return (
             <li key={set.id}>
               <button type="button" className={`tune-row row-button${set.inRotation ? '' : ' paused'}`}

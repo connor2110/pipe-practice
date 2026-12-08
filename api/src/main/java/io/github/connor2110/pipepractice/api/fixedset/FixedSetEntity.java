@@ -49,6 +49,10 @@ public class FixedSetEntity {
     @Column(nullable = false)
     private boolean deleted;
 
+    /** Archived (builder note 33): out of the lists and recommendations, kept whole to restore. */
+    @Column(nullable = false)
+    private boolean archived;
+
     /** For JPA. */
     protected FixedSetEntity() {
     }
@@ -69,19 +73,23 @@ public class FixedSetEntity {
         tuneIds.removeIf(id -> id == tuneId);
     }
 
+
     /**
-     * Deleted, but kept for the log: no query finds it again. It lets go of its tunes, which it will
-     * never play again (the log keeps its own record of the tunes played in it), so they can still
-     * be deleted themselves.
+     * The engine's fixed set; ids are the rows' ids as text. Its archived tunes are left out: it's
+     * played without them while they're archived, and with them again once they're restored.
      */
-    void markDeleted() {
-        deleted = true;
-        tuneIds.clear();
+    public FixedSet toEngine(java.util.Set<Long> archivedTunes) {
+        return new FixedSet(String.valueOf(id), name,
+                tuneIds.stream().filter(tuneId -> !archivedTunes.contains(tuneId)).map(String::valueOf).toList(), inRotation);
     }
 
-    /** The engine's fixed set; ids are the rows' ids as text. */
-    public FixedSet toEngine() {
-        return new FixedSet(String.valueOf(id), name, tuneIds.stream().map(String::valueOf).toList(), inRotation);
+    public boolean isArchived() {
+        return archived;
+    }
+
+    /** Archives it, or restores it: it's kept whole either way. */
+    public void setArchived(boolean archived) {
+        this.archived = archived;
     }
 
     public Long getId() {

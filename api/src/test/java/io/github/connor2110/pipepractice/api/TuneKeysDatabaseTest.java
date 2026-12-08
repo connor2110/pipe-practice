@@ -20,6 +20,10 @@ class TuneKeysDatabaseTest {
     @Autowired
     private JdbcTemplate jdbc;
 
+    /** Its delete is what Undo of an assistant import uses: the screens archive. */
+    @Autowired
+    private io.github.connor2110.pipepractice.api.tune.TuneService tuneService;
+
     @BeforeEach
     void startEmpty() {
         Tables.empty(jdbc);
@@ -109,7 +113,10 @@ class TuneKeysDatabaseTest {
                 .extractingPath("$[0].key").isEqualTo("A");
         assertThat(jdbc.queryForObject("SELECT SUM(votes) FROM tune_name_key", Integer.class)).isEqualTo(1);
 
-        mvc.delete().uri("/tunes/" + hornpipe).exchange();
+        // Archived, it keeps its vote; taken back out (Undo), the vote goes with it.
+        mvc.post().uri("/archive/tunes/" + hornpipe).exchange();
+        assertThat(jdbc.queryForObject("SELECT SUM(votes) FROM tune_name_key", Integer.class)).isEqualTo(1);
+        tuneService.delete(hornpipe);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM tune_name_key", Integer.class)).isZero();
     }
 
@@ -125,7 +132,7 @@ class TuneKeysDatabaseTest {
                 .containsExactly("made-up bar/D/2");
 
         // Deleting it takes back its own vote, not the other tune's.
-        mvc.delete().uri("/tunes/" + reel).exchange();
+        tuneService.delete(reel);
         assertThat(jdbc.queryForList("SELECT name_key || '/' || key || '/' || votes FROM tune_name_key", String.class))
                 .containsExactly("made-up bar/D/1");
         assertThat(mvc.get().uri("/tunes/" + other).exchange()).bodyJson().extractingPath("$.key").isEqualTo("D");

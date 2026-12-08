@@ -591,6 +591,12 @@
   margin: 16px auto 0;
 }
 
+/* "Archived", at the foot of Repertoire: out of the way, but there. */
+.archived-link {
+  display: block;
+  margin: 24px auto 0;
+}
+
 .confirm {
   margin-top: 16px;
 }

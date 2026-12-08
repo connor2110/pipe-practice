@@ -94,7 +94,8 @@ class AccountsDatabaseTest {
         assertThat(mvc.get().uri("/tunes/" + mine).exchange()).hasStatus(HttpStatus.NOT_FOUND);
         assertThat(send("PUT", "/tunes/" + mine, "{\"name\": \"Taken\", \"type\": \"REEL\"}"))
                 .hasStatus(HttpStatus.NOT_FOUND);
-        assertThat(mvc.delete().uri("/tunes/" + mine).exchange()).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(mvc.post().uri("/archive/tunes/" + mine).exchange()).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(mvc.post().uri("/archive/tunes/" + mine + "/restore").exchange()).hasStatus(HttpStatus.NOT_FOUND);
 
         actAs(CurrentAccount.FIRST);
         assertThat(mvc.get().uri("/tunes").exchange()).bodyJson().extractingPath("$[*].name").asArray()

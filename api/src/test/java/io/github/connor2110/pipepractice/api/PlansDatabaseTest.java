@@ -21,6 +21,9 @@ class PlansDatabaseTest {
     @Autowired
     private JdbcTemplate jdbc;
 
+    @Autowired
+    private io.github.connor2110.pipepractice.api.session.PracticeData practice;
+
     @BeforeEach
     void startEmpty() {
         Tables.empty(jdbc);
@@ -82,26 +85,43 @@ class PlansDatabaseTest {
     }
 
     @Test
-    void deletingATuneTakesItOutOfItsSets() {
+    void anArchivedTuneKeepsItsPlaceInItsSetsWhichArePlayedWithoutIt() {
         long reelA = tune("Reel A", "REEL");
         long reelB = tune("Reel B", "REEL");
         long set = id(post("/fixed-sets", "{\"name\": \"Practice Medley\", \"tuneIds\": [" + reelA + ", " + reelB + "]}"));
 
-        assertThat(mvc.delete().uri("/tunes/" + reelA).exchange()).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(mvc.post().uri("/archive/tunes/" + reelA).exchange()).hasStatus(HttpStatus.NO_CONTENT);
 
-        assertThat(mvc.get().uri("/fixed-sets/" + set).exchange()).bodyJson()
-                .extractingPath("$.tuneIds").isEqualTo(java.util.List.of((int) reelB));
+        // Kept in its place, shown as archived; the set's length is Reel B's alone.
+        assertThat(mvc.get().uri("/fixed-sets").exchange()).bodyJson().isLenientlyEqualTo("""
+                [{"tuneIds": [%d, %d], "lengthSeconds": 50, "archivedTunes": [{"id": %d, "name": "Reel A"}]}]
+                """.formatted(reelA, reelB, reelA));
+        assertThat(practice.asOf(java.time.LocalDate.of(2026, 12, 8)).repertoire().fixedSet(String.valueOf(set))
+                .orElseThrow().tuneIds()).containsExactly(String.valueOf(reelB));
+
+        assertThat(mvc.post().uri("/archive/tunes/" + reelA + "/restore").exchange()).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(mvc.get().uri("/fixed-sets").exchange()).bodyJson().isLenientlyEqualTo("""
+                [{"tuneIds": [%d, %d], "lengthSeconds": 100, "archivedTunes": []}]""".formatted(reelA, reelB));
     }
 
     @Test
-    void theOnlyTuneInASetCantBeDeleted() {
-        long reel = tune("Reel A", "REEL");
-        post("/fixed-sets", "{\"name\": \"Practice Medley\", \"tuneIds\": [" + reel + "]}");
+    void theLastTuneLeftInASetCantBeArchived() {
+        long reelA = tune("Reel A", "REEL");
+        long reelB = tune("Reel B", "REEL");
+        long set = id(post("/fixed-sets", "{\"name\": \"Practice Medley\", \"tuneIds\": [" + reelA + ", " + reelB + "]}"));
+        mvc.post().uri("/archive/tunes/" + reelA).exchange();
 
-        var refused = mvc.delete().uri("/tunes/" + reel).exchange();
+        var refused = mvc.post().uri("/archive/tunes/" + reelB).exchange();
 
         assertThat(refused).hasStatus(HttpStatus.CONFLICT);
-        assertThat(refused).bodyJson().extractingPath("$.detail").asString().contains("only tune in Practice Medley");
+        assertThat(refused).bodyJson().extractingPath("$.detail").asString().contains("only tune left in Practice Medley");
+        // Archive the set, and its last tune can go too; the set can't come back with none of its tunes.
+        assertThat(mvc.post().uri("/archive/fixed-sets/" + set).exchange()).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(mvc.post().uri("/archive/tunes/" + reelB).exchange()).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(mvc.post().uri("/archive/fixed-sets/" + set + "/restore").exchange()).hasStatus(HttpStatus.CONFLICT)
+                .bodyJson().extractingPath("$.detail").asString().contains("restore one of them first");
+        mvc.post().uri("/archive/tunes/" + reelB + "/restore").exchange();
+        assertThat(mvc.post().uri("/archive/fixed-sets/" + set + "/restore").exchange()).hasStatus(HttpStatus.NO_CONTENT);
     }
 
     @Test
@@ -158,7 +178,7 @@ class PlansDatabaseTest {
     }
 
     @Test
-    void whatAPlanUsesCantBeDeleted() {
+    void whatAPlanUsesCantBeArchivedAndAPlanCantUseWhatIsArchived() {
         long format = id(post("/formats", "{\"name\": \"Air and jig\", \"slots\": [\"SLOW_AIR\", \"JIG\"]}"));
         long reel = tune("Reel A", "REEL");
         long set = id(post("/fixed-sets", "{\"name\": \"Practice Medley\", \"tuneIds\": [" + reel + "]}"));
@@ -166,9 +186,22 @@ class PlansDatabaseTest {
                 {"name": "Plan A", "blocks": [{"kind": "FORMAT", "format": "%d"}, {"kind": "FIXED_SET", "fixedSetId": %d}]}
                 """.formatted(format, set));
 
-        assertThat(mvc.delete().uri("/formats/" + format).exchange()).hasStatus(HttpStatus.CONFLICT)
+        assertThat(mvc.post().uri("/archive/formats/" + format).exchange()).hasStatus(HttpStatus.CONFLICT)
                 .bodyJson().extractingPath("$.detail").asString().contains("Plan A");
-        assertThat(mvc.delete().uri("/fixed-sets/" + set).exchange()).hasStatus(HttpStatus.CONFLICT);
+        assertThat(mvc.post().uri("/archive/fixed-sets/" + set).exchange()).hasStatus(HttpStatus.CONFLICT);
+
+        // An archived plan uses nothing: archived too, they then can't go in a plan until restored.
+        long plan = jdbc.queryForObject("SELECT id FROM session_plan", Long.class);
+        assertThat(mvc.post().uri("/archive/plans/" + plan).exchange()).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(mvc.post().uri("/archive/formats/" + format).exchange()).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(mvc.post().uri("/archive/fixed-sets/" + set).exchange()).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(post("/session-plans", """
+                {"name": "Plan B", "blocks": [{"kind": "FIXED_SET", "fixedSetId": %d}]}""".formatted(set)))
+                .hasStatus(HttpStatus.BAD_REQUEST).bodyJson().extractingPath("$.detail").asString()
+                .contains("Practice Medley is archived");
+        assertThat(post("/session-plans", """
+                {"name": "Plan B", "blocks": [{"kind": "FORMAT", "format": "%d"}]}""".formatted(format)))
+                .hasStatus(HttpStatus.BAD_REQUEST);
     }
 
     @Test

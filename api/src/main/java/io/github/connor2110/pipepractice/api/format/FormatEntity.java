@@ -56,6 +56,10 @@ public class FormatEntity {
         this.slots.addAll(slots);
     }
 
+    /** Archived (builder note 33): out of the lists and recommendations, kept whole to restore. */
+    @Column(nullable = false)
+    private boolean archived;
+
     /** The engine's format. Its id is this row's id as text; built-in ids are words, so they never clash. */
     public Format toEngine() {
         return new Format(String.valueOf(id), name, slots);
@@ -63,6 +67,15 @@ public class FormatEntity {
 
     public Long getId() {
         return id;
+    }
+
+    public boolean isArchived() {
+        return archived;
+    }
+
+    /** Archives it, or restores it: it's kept whole either way. */
+    public void setArchived(boolean archived) {
+        this.archived = archived;
     }
 
     public String getName() {

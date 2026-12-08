@@ -114,37 +114,38 @@ test('if the fixed sets don’t load, the tunes still show and only the sets say
   expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load your fixed sets")
 })
 
-test('deleting a set asks first in a sheet, which offers to pause it instead', async () => {
+test('archiving a set asks first in a sheet, which offers to pause it instead', async () => {
   render(<Repertoire date="2026-12-05" />)
   await userEvent.click(await screen.findByRole('button', { name: 'Fixed sets' }))
   await userEvent.click(screen.getByRole('button', { name: /Practice Medley/ }))
 
-  await userEvent.click(screen.getByRole('button', { name: 'Delete this set' }))
-  const sheet = screen.getByRole('dialog', { name: 'Delete Practice Medley?' })
+  await userEvent.click(screen.getByRole('button', { name: 'Archive this set' }))
+  const sheet = screen.getByRole('dialog', { name: 'Archive Practice Medley?' })
   expect(sheet).toHaveTextContent('its tunes stay')
+  expect(sheet).toHaveTextContent('restore it from Archived')
   await userEvent.click(within(sheet).getByRole('button', { name: 'Pause it instead' }))
 
   await waitFor(() => expect(saved).toEqual([{ method: 'PUT', path: '/api/fixed-sets/9',
     body: { name: 'Practice Medley', tuneIds: [3, 1], inRotation: false } }]))
 })
 
-test('a tune\'s delete sheet names the sets it leaves', async () => {
+test('a tune\'s archive sheet names the sets that keep its place', async () => {
   render(<Repertoire date="2026-12-05" />)
   await userEvent.click(await screen.findByRole('button', { name: /Reel A/ }))
 
-  await userEvent.click(await screen.findByRole('button', { name: 'Delete this tune' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Archive this tune' }))
 
-  expect(screen.getByRole('dialog', { name: 'Delete Reel A?' })).toHaveTextContent('It leaves your repertoire and Practice Medley.')
+  expect(screen.getByRole('dialog', { name: 'Archive Reel A?' })).toHaveTextContent('Practice Medley keeps its place for it, and is played without it.')
 })
 
-test("if the fixed sets didn't load, a tune's delete sheet still says it leaves any set it's in", async () => {
+test("if the fixed sets didn't load, a tune's archive sheet still speaks of any set it's in", async () => {
   const served = fetch
   vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) =>
     path === '/api/fixed-sets' ? Response.json({ detail: 'The server is busy' }, { status: 503 }) : served(path, init)))
   render(<Repertoire date="2026-12-05" />)
   await userEvent.click(await screen.findByRole('button', { name: /Reel A/ }))
 
-  await userEvent.click(await screen.findByRole('button', { name: 'Delete this tune' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Archive this tune' }))
 
-  expect(screen.getByRole('dialog', { name: 'Delete Reel A?' })).toHaveTextContent("It leaves your repertoire and any fixed set it's in.")
+  expect(screen.getByRole('dialog', { name: 'Archive Reel A?' })).toHaveTextContent("Any fixed set it's in keeps its place for it, and is played without it.")
 })

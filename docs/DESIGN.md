@@ -191,7 +191,7 @@ Shown after the last item on the playing screen, or when the piper ends early. T
   screen empty. Name, type chips, a minus/plus stepper for parts, the length ("Takes
   about 1:50", worked out from type and parts, with "Change" to set it by hand), an
   "In rotation" switch (off means paused, history kept), a line of its recent plays,
-  "Delete this tune" as a plain underlined link, and "Save". For a piobaireachd the
+  "Archive this tune" as a plain underlined link, and "Save". For a piobaireachd the
   parts stepper is replaced by short, medium or long. The tune remembers its parts.
 - **Repertoire, fixed sets.** A "Fixed sets" filter chip beside the type chips. Each
   set is a row: its name, its tunes (or a count and length when there are many), and
@@ -200,7 +200,7 @@ Shown after the last item on the playing screen, or when the piper ends early. T
 - **Edit a fixed set.** Name, then its tunes in playing order, each with a drag grip
   and "Remove", then "Add a tune from your repertoire" (opens a tune list like the
   swap screen). The total length shows beside the heading. Its own "In rotation"
-  switch, "Delete this set", and "Save".
+  switch, "Archive this set", and "Save".
 
 Decided by Connor (4 Dec 2026): a tune in a fixed set can also be picked on its own for
 the piper's other groups (an MSR, say). Being in a set doesn't take it out of the
@@ -297,10 +297,17 @@ Same layouts, with the tokens swapped. Four screens are drawn as examples.
 
 - **Sheets.** A confirmation or a quick correction slides up from the bottom over the
   dimmed screen: a strong top border, rounded top corners, no shadow.
-- **Deleting a tune or set.** A sheet names it, says what it leaves (the repertoire
-  and any fixed set it is in) and that nights already played still count. (Decided by
-  Connor: a deleted tune's past plays stay in the log, so the streak is unchanged.) The primary
-  button is "Pause it instead"; "Delete" and "Cancel" are outlined.
+- **Archiving a tune or set.** Decided by Connor (8 Dec 2026): the screens archive;
+  nothing but the account is truly deleted. A sheet names the item, says it leaves
+  the lists and recommendations, that it can be restored from "Archived", and that
+  nights already played still count. (Decided by Connor: its past plays stay in the
+  log, so the streak is unchanged.) The primary button is "Pause it instead";
+  "Archive" and "Cancel" are outlined. The same goes for formats and plans. An
+  archived tune keeps its place in its fixed sets, which are played without it, and
+  the sheet says so; the last tune left in a set can't be archived until the set is.
+- **Archived.** Proposed by the planning session: a link "Archived" at the foot of
+  Tunes opens a list of archived tunes, sets, formats and plans, each with
+  "Restore". The canvas still shows "Delete" and has no Archived list; not redrawn.
 - **Add to tonight.** Opened by the "Add item" chip. A list of kinds (an MSR, a
   piobaireachd, a fixed set, marches, hornpipe and jig, one tune of my choosing). Each
   row shows what the app would pick, furthest behind first, and its length. Only

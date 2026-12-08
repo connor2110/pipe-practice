@@ -161,7 +161,7 @@ function PlanEditor({ plan, catalogue, suggestedName, onSaved, startAdding = fal
   async function remove() {
     if (!plan) return
     try {
-      await api.deletePlan(plan.id)
+      await api.archive('plans', plan.id)
       onSaved()
     } catch (error) {
       setProblem(friendlyError(error))
@@ -232,13 +232,14 @@ function PlanEditor({ plan, catalogue, suggestedName, onSaved, startAdding = fal
         </button>
       )}
       {plan && !confirming && (
-        <button type="button" className="link-button delete-link" onClick={() => setConfirming(true)}>Delete this plan</button>
+        <button type="button" className="link-button delete-link" onClick={() => setConfirming(true)}>Archive this plan</button>
       )}
       {plan && confirming && (
-        <div className="confirm" role="group" aria-label="Delete this plan?">
-          <p>Delete {plan.name}? Sessions already played keep their place in the log.</p>
+        <div className="confirm" role="group" aria-label="Archive this plan?">
+          <p>Archive {plan.name}? It leaves the rotation, and you can restore it from Archived, at the foot of
+            Repertoire. Sessions already played keep their place in the log.</p>
           <div className="outlined-pair">
-            <button type="button" className="chip" onClick={remove}>Delete it</button>
+            <button type="button" className="chip" onClick={remove}>Archive it</button>
             <button type="button" className="chip" onClick={() => setConfirming(false)}>Keep it</button>
           </div>
         </div>

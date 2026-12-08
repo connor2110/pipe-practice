@@ -150,7 +150,7 @@ function TuneForm({ tune, types, recent, inSets, date, advanced, tuneKeys, onClo
   async function remove() {
     if (!tune) return
     try {
-      await api.deleteTune(tune.id)
+      await api.archive('tunes', tune.id)
       onClose(true)
     } catch (error) {
       setConfirming(false)
@@ -284,17 +284,19 @@ function TuneForm({ tune, types, recent, inSets, date, advanced, tuneKeys, onClo
 
       {tune && !confirming && (
         <button type="button" className="link-button delete-link" onClick={() => setConfirming(true)}>
-          Delete this tune
+          Archive this tune
         </button>
       )}
       {tune && confirming && (
-        <Sheet title={`Delete ${tune.name}?`} onClose={() => setConfirming(false)}>
-          <p>It leaves your repertoire{inSets === null ? " and any fixed set it's in"
-            : inSets.length > 0 && <> and {joinNames(inSets)}</>}. The nights you've
-            already played it on still count towards your streak.</p>
+        <Sheet title={`Archive ${tune.name}?`} onClose={() => setConfirming(false)}>
+          <p>It leaves your repertoire and Birl&apos;s recommendations, and you can restore it from Archived,
+            at the foot of Repertoire.{inSets === null ? " Any fixed set it's in keeps its place for it, and is played without it."
+              : inSets.length > 0 && <> {joinNames(inSets)} {inSets.length === 1 ? 'keeps' : 'keep'} its place for
+                it, and {inSets.length === 1 ? 'is' : 'are'} played without it.</>} The nights you&apos;ve already played it
+            on still count towards your streak.</p>
           {tune.inRotation && <button type="button" className="primary-button" onClick={pause}>Pause it instead</button>}
           <div className="outlined-pair">
-            <button type="button" className="chip" onClick={remove}>Delete</button>
+            <button type="button" className="chip" onClick={remove}>Archive</button>
             <button type="button" className="chip" onClick={() => setConfirming(false)}>Cancel</button>
           </div>
         </Sheet>

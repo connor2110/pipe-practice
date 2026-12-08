@@ -55,15 +55,18 @@ public class PracticeData {
         SettingsEntity settingsRow = settings.current();
         boolean advanced = settingsRow.isAdvanced();
         boolean tuneKeys = settingsRow.isTuneKeys();
+        // Archived tunes, sets, formats and plans aren't recommended; a set plays without its archived tunes.
+        java.util.Set<Long> archivedTunes = tunes.findAllByArchivedTrueOrderByName().stream().map(TuneEntity::getId)
+                .collect(java.util.stream.Collectors.toSet());
         Repertoire repertoire = new Repertoire(
-                tunes.findAllByOrderById().stream().map(tune -> tune.toEngine(advanced, tuneKeys)).toList(),
-                formats.findAllByOrderById().stream().map(FormatEntity::toEngine).toList(),
-                fixedSets.findAllByOrderById().stream().map(FixedSetEntity::toEngine).toList());
+                tunes.findAllByArchivedFalseOrderById().stream().map(tune -> tune.toEngine(advanced, tuneKeys)).toList(),
+                formats.findAllByArchivedFalseOrderById().stream().map(FormatEntity::toEngine).toList(),
+                fixedSets.findAllByArchivedFalseOrderById().stream().map(set -> set.toEngine(archivedTunes)).toList());
         PracticeLog log = new PracticeLog(sessions.findAllByDateLessThanEqualOrderByDateAscIdAsc(date).stream()
                 .map(PracticeSessionEntity::toEngine)
                 .toList());
         return new Snapshot(repertoire,
-                plans.findAllByOrderByRotationOrder().stream().map(SessionPlanEntity::toEngine).toList(),
+                plans.findAllByArchivedFalseOrderByRotationOrder().stream().map(SessionPlanEntity::toEngine).toList(),
                 settingsRow.toEngine(), log, settingsRow);
     }
 }

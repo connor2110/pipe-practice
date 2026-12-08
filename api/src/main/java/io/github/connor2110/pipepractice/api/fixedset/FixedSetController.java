@@ -1,9 +1,6 @@
 package io.github.connor2110.pipepractice.api.fixedset;
 
-import io.github.connor2110.pipepractice.api.ConflictException;
 import io.github.connor2110.pipepractice.api.NotFoundException;
-import io.github.connor2110.pipepractice.api.plan.SessionPlanRepository;
-import io.github.connor2110.pipepractice.api.session.PracticeSessionRepository;
 import io.github.connor2110.pipepractice.api.tune.TuneEntity;
 import io.github.connor2110.pipepractice.api.tune.TuneRepository;
 import jakarta.validation.Valid;
@@ -19,7 +16,6 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -40,28 +36,30 @@ class FixedSetController {
             @NotEmpty @Size(max = 30) List<@NotNull Long> tuneIds, Boolean inRotation) {
     }
 
-    /** @param lengthSeconds how long the set takes: the total of its tunes */
-    record FixedSetResponse(long id, String name, List<Long> tuneIds, boolean inRotation, int lengthSeconds) {
+    /**
+     * @param lengthSeconds how long the set takes: the total of its tunes, archived ones left out
+     * @param archivedTunes its tunes that are archived (builder note 33): it's played without them
+     */
+    record FixedSetResponse(long id, String name, List<Long> tuneIds, boolean inRotation, int lengthSeconds,
+            List<ArchivedTune> archivedTunes) {
+    }
+
+    record ArchivedTune(long id, String name) {
     }
 
     private final FixedSetRepository sets;
     private final TuneRepository tunes;
-    private final SessionPlanRepository plans;
-    private final PracticeSessionRepository sessions;
 
-    FixedSetController(FixedSetRepository sets, TuneRepository tunes, SessionPlanRepository plans,
-            PracticeSessionRepository sessions) {
+    FixedSetController(FixedSetRepository sets, TuneRepository tunes) {
         this.sets = sets;
         this.tunes = tunes;
-        this.plans = plans;
-        this.sessions = sessions;
     }
 
     @GetMapping
     @Transactional(readOnly = true)
     List<FixedSetResponse> list() {
         Map<Long, TuneEntity> byId = tunes.findAll().stream().collect(Collectors.toMap(TuneEntity::getId, Function.identity()));
-        return sets.findAllByOrderById().stream().map(set -> response(set, byId)).toList();
+        return sets.findAllByArchivedFalseOrderById().stream().map(set -> response(set, byId)).toList();
     }
 
     @GetMapping("/{id}")
@@ -91,24 +89,6 @@ class FixedSetController {
         return response(set, byId);
     }
 
-    @DeleteMapping("/{id}")
-    @Transactional
-    ResponseEntity<Void> delete(@PathVariable long id) {
-        FixedSetEntity set = find(id);
-        List<String> using = plans.namesUsingFixedSet(id);
-        if (!using.isEmpty()) {
-            throw new ConflictException("The fixed set " + set.getName() + " is used by " + String.join(", ", using)
-                    + ": take it out of those plans first");
-        }
-        // The log keeps a played set's entries (Connor's decision), so the set stays as a row.
-        if (sessions.hasPlayedFixedSet(id)) {
-            set.markDeleted();
-        } else {
-            sets.delete(set);
-        }
-        return ResponseEntity.noContent().build();
-    }
-
     private FixedSetEntity find(long id) {
         return sets.findOneById(id).orElseThrow(() -> new NotFoundException("fixed set", id));
     }
@@ -126,7 +106,10 @@ class FixedSetController {
     }
 
     private static FixedSetResponse response(FixedSetEntity set, Map<Long, TuneEntity> tunesById) {
-        int length = set.getTuneIds().stream().mapToInt(id -> tunesById.get(id).getLengthSeconds()).sum();
-        return new FixedSetResponse(set.getId(), set.getName(), set.getTuneIds(), set.isInRotation(), length);
+        int length = set.getTuneIds().stream().map(tunesById::get).filter(tune -> !tune.isArchived())
+                .mapToInt(TuneEntity::getLengthSeconds).sum();
+        List<ArchivedTune> archived = set.getTuneIds().stream().map(tunesById::get).filter(TuneEntity::isArchived)
+                .map(tune -> new ArchivedTune(tune.getId(), tune.getName())).toList();
+        return new FixedSetResponse(set.getId(), set.getName(), set.getTuneIds(), set.isInRotation(), length, archived);
     }
 }

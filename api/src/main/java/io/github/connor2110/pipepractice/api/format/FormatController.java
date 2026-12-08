@@ -1,8 +1,6 @@
 package io.github.connor2110.pipepractice.api.format;
 
-import io.github.connor2110.pipepractice.api.ConflictException;
 import io.github.connor2110.pipepractice.api.NotFoundException;
-import io.github.connor2110.pipepractice.api.plan.SessionPlanRepository;
 import io.github.connor2110.pipepractice.engine.model.Format;
 import io.github.connor2110.pipepractice.engine.model.TuneType;
 import jakarta.validation.Valid;
@@ -15,7 +13,6 @@ import java.util.List;
 import java.util.stream.Stream;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -44,11 +41,9 @@ class FormatController {
     }
 
     private final FormatRepository formats;
-    private final SessionPlanRepository plans;
 
-    FormatController(FormatRepository formats, SessionPlanRepository plans) {
+    FormatController(FormatRepository formats) {
         this.formats = formats;
-        this.plans = plans;
     }
 
     /** The built-in formats, then the piper's own in the order added. */
@@ -57,7 +52,7 @@ class FormatController {
     List<FormatResponse> list() {
         return Stream.concat(
                 Format.BUILT_IN.stream().map(format -> FormatResponse.of(format, true)),
-                formats.findAllByOrderById().stream().map(format -> FormatResponse.of(format.toEngine(), false)))
+                formats.findAllByArchivedFalseOrderById().stream().map(format -> FormatResponse.of(format.toEngine(), false)))
                 .toList();
     }
 
@@ -75,19 +70,6 @@ class FormatController {
         FormatEntity format = find(id);
         format.update(request.name().strip(), request.slots());
         return FormatResponse.of(format.toEngine(), false);
-    }
-
-    @DeleteMapping("/{id}")
-    @Transactional
-    ResponseEntity<Void> delete(@PathVariable long id) {
-        FormatEntity format = find(id);
-        List<String> using = plans.namesUsingFormat(String.valueOf(id));
-        if (!using.isEmpty()) {
-            throw new ConflictException("The format " + format.getName() + " is used by " + String.join(", ", using)
-                    + ": take it out of those plans first");
-        }
-        formats.delete(format);
-        return ResponseEntity.noContent().build();
     }
 
     private FormatEntity find(long id) {
