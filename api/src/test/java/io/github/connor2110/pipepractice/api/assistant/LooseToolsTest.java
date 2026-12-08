@@ -17,7 +17,8 @@ class LooseToolsTest {
     void theNote33ToolsAreNotStrict() {
         MoreTools tools = new MoreTools();
         List<Tool> loose = List.of(tools.proposeArchive(null).definition(), tools.proposePlanOrder(null).definition(),
-                tools.proposeSettings(null).definition());
+                tools.proposeSettings(null).definition(), tools.proposeFixedSets(null).definition(),
+                tools.proposeFormats(null).definition());
         assertThat(loose).allSatisfy(tool -> assertThat(tool.strict()).hasValue(false));
         // Still a schema with every property required, for Claude to follow.
         assertThat(loose.get(2).inputSchema().required()).hasValueSatisfying(required ->
