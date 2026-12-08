@@ -96,6 +96,7 @@ public class Archive {
             case PLAN -> {
                 SessionPlanEntity plan = plan(id);
                 if (plan.isArchived()) {
+                    requireUsable(plan);
                     // Back at the end of the rotation: its old place may have gone to another plan.
                     plan.moveTo(plans.lastRotationOrder() + 1);
                     plan.setArchived(false);
@@ -103,6 +104,29 @@ public class Archive {
                 yield plan.getName();
             }
         };
+    }
+
+    /**
+     * A plan in use can't name an archived set or format: the engine refuses every request whose
+     * plans name one it isn't given (drone, #115). So a plan can't be restored until they are.
+     */
+    private void requireUsable(SessionPlanEntity plan) {
+        List<String> archived = new java.util.ArrayList<>();
+        for (var block : plan.getBlocks()) {
+            if (block.getFixedSetId() != null) {
+                sets.findOneById(block.getFixedSetId()).filter(FixedSetEntity::isArchived)
+                        .ifPresent(set -> archived.add("the fixed set " + set.getName()));
+            }
+            String format = block.getFormatId();
+            if (format != null && format.matches("[1-9][0-9]*")) {
+                formats.findOneById(Long.parseLong(format)).filter(FormatEntity::isArchived)
+                        .ifPresent(own -> archived.add("the format " + own.getName()));
+            }
+        }
+        if (!archived.isEmpty()) {
+            throw new ConflictException(plan.getName() + " uses " + String.join(" and ", archived.stream().distinct().toList())
+                    + ", archived: restore " + (archived.size() == 1 ? "it" : "them") + " first");
+        }
     }
 
     private String archiveTune(long id) {

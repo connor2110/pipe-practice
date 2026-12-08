@@ -227,6 +227,20 @@ class PlansDatabaseTest {
         assertThat(post("/session-plans", """
                 {"name": "Plan B", "blocks": [{"kind": "FORMAT", "format": "%d"}]}""".formatted(format)))
                 .hasStatus(HttpStatus.BAD_REQUEST);
+
+        // Nor can Plan A be restored while they're archived (drone, #115): every recommendation would fail.
+        assertThat(mvc.post().uri("/archive/plans/" + plan + "/restore").exchange()).hasStatus(HttpStatus.CONFLICT)
+                .bodyJson().extractingPath("$.detail").asString()
+                .contains("Plan A uses the format Air and jig and the fixed set Practice Medley, archived");
+        assertThat(mvc.get().uri("/progress").param("date", "2026-12-08").exchange()).hasStatusOk();
+        mvc.post().uri("/archive/formats/" + format + "/restore").exchange();
+        assertThat(mvc.post().uri("/archive/plans/" + plan + "/restore").exchange()).hasStatus(HttpStatus.CONFLICT)
+                .bodyJson().extractingPath("$.detail").asString().isEqualTo(
+                        "Plan A uses the fixed set Practice Medley, archived: restore it first");
+        mvc.post().uri("/archive/fixed-sets/" + set + "/restore").exchange();
+        assertThat(mvc.post().uri("/archive/plans/" + plan + "/restore").exchange()).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(mvc.get().uri("/session-plans").exchange()).bodyJson().extractingPath("$[*].name").asArray()
+                .containsExactly("Plan A");
     }
 
     @Test
