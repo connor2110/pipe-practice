@@ -8,10 +8,10 @@ noticeably more wrong.
 
 ## What it tests
 
-`api/src/test/resources/model-eval/cases.json` holds 27 cases. Every name and list in it is made
+`api/src/test/resources/model-eval/cases.json` holds 29 cases. Every name and list in it is made
 up.
 
-- **11 tune lists:** text, CSV, Word, Excel and PDF files, tidy and messy:
+- **13 tune lists:** text, CSV, Word, Excel and PDF files, tidy and messy:
   - headings by type;
   - numbered lines with notes;
   - repeats;
@@ -109,7 +109,7 @@ The size of each call is assumed:
 - three to five calls per case, with each call resending the conversation so far;
 - 1,000 to 4,000 output tokens per case, as Sonnet thinks at its default effort.
 
-| | Per tune list | Per plan request | Per decline | One pass of all 27 | Worst case (every case hits the 8-call cap) |
+| | Per tune list | Per plan request | Per decline | One pass of all 29 | Worst case (every case hits the 8-call cap) |
 |---|---|---|---|---|---|
 | Sonnet 5.5 | about 7 cents | about 8 cents | about 1 cent | **about $1.60** | about $6 |
 | Haiku 5.5 | well under 1 cent | well under 1 cent | a fraction of a cent | **about 8 cents** | about 30 cents |
