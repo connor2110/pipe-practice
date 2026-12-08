@@ -222,6 +222,11 @@ class ModelEval {
     /** Expected, found and with the right type; a note for each thing wrong. */
     private static int[] scoreImport(ImportExpected expected, Assistant.Reply reply, List<String> notes) {
         Map<String, TuneImport.Tune> got = new LinkedHashMap<>();
+        // The piper should be shown one tune proposal: more is a fault even when the last is right.
+        long tuneProposals = reply.proposals().stream().filter(proposal -> proposal.tunes() != null).count();
+        if (tuneProposals > 1) {
+            notes.add("showed the piper " + tuneProposals + " tune proposals, not one");
+        }
         for (Proposals.Proposal proposal : reply.proposals()) {
             if (proposal.tunes() == null) {
                 notes.add("proposed something other than tunes: " + proposal.kind());
@@ -243,7 +248,10 @@ class ModelEval {
             }
             found++;
             if (proposed.type() == tune.type() || (tune.typeOptional() && proposed.type() == null)) {
-                typesRight++;
+                // Counted for the tunes that must be there, as found is: never more right than found.
+                if (!tune.optional()) {
+                    typesRight++;
+                }
             } else {
                 notes.add(tune.name() + ": " + typeName(proposed.type()) + ", not " + typeName(tune.type()));
             }

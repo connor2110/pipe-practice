@@ -38,14 +38,16 @@ final class EvalReport {
         }
         runs.sort(Comparator.comparing(ModelEval.Run::at));
         StringBuilder out = new StringBuilder("# Birl model test\n\n");
-        out.append("Each run's results, oldest first. Costs use these prices (US dollars per million tokens, in / out): ");
+        out.append("Each run's results, oldest first. Tokens in are the uncached part; the cache's writes and reads "
+                + "are shown apart, and the cost counts them at their own prices (a write 1.25 times input, a read 0.1 "
+                + "times). Costs use these prices (US dollars per million tokens, in / out): ");
         PRICES.forEach((model, price) -> out.append(model).append(" $").append(price[0]).append(" / $").append(price[1]).append("; "));
         out.append("check them against Anthropic's price list.\n\n");
         out.append("This file is made in `api/build/` and is never committed: with private cases it holds real tune names.\n\n");
 
         out.append("| Run | Model | Passed | Imports | Plans and refusals | Tunes found | Types right | Steps (mean) "
-                + "| Tokens in / out (mean) | Seconds (median) | Cost per message (mean) | Cost of run |\n");
-        out.append("|---|---|---|---|---|---|---|---|---|---|---|---|\n");
+                + "| Tokens in / out (mean) | Cache write / read (mean) | Seconds (median) | Cost per message (mean) | Cost of run |\n");
+        out.append("|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
         for (ModelEval.Run run : runs) {
             List<ModelEval.Result> all = run.results();
             List<ModelEval.Result> imports = all.stream().filter(result -> result.kind().equals("import")).toList();
@@ -61,6 +63,8 @@ final class EvalReport {
                     .append(" | ").append(String.format("%.1f", all.stream().mapToInt(ModelEval.Result::steps).average().orElse(0)))
                     .append(" | ").append(String.format("%,.0f / %,.0f", all.stream().mapToLong(ModelEval.Result::inputTokens).average().orElse(0),
                             all.stream().mapToLong(ModelEval.Result::outputTokens).average().orElse(0)))
+                    .append(" | ").append(String.format("%,.0f / %,.0f", all.stream().mapToLong(ModelEval.Result::cacheWriteTokens).average().orElse(0),
+                            all.stream().mapToLong(ModelEval.Result::cacheReadTokens).average().orElse(0)))
                     .append(" | ").append(seconds.isEmpty() ? "" : String.format("%.1f", seconds.get(seconds.size() / 2) / 1000.0))
                     .append(" | ").append(money(all.isEmpty() ? 0 : cost / all.size()))
                     .append(" | ").append(money(cost)).append(" |\n");
