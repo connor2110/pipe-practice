@@ -33,17 +33,17 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 @RequestMapping("/sessions/recommend")
-class RecommendController {
+public class RecommendController {
 
     /**
      * @param date the piper's date tonight
      * @param minutes tonight's length; leave it out for the usual length
      * @param sessionPlanId a plan the piper picked; leave it out for the next in the rotation
      */
-    record RecommendRequest(@NotNull LocalDate date, @Positive @Max(600) Integer minutes, Long sessionPlanId) {
+    public record RecommendRequest(@NotNull LocalDate date, @Positive @Max(600) Integer minutes, Long sessionPlanId) {
     }
 
-    record PlanRef(long id, String name) {
+    public record PlanRef(long id, String name) {
     }
 
     /** One block of the plan going from its count to the suggested count. */
@@ -72,7 +72,7 @@ class RecommendController {
      * @param totalSeconds the items' time and a rest between every two of them
      * @param restSeconds the rest between every two items, from Settings (0 for none)
      */
-    record RecommendationBody(PlanRef plan, int lengthSeconds, List<ItemBody> items, int totalSeconds,
+    public record RecommendationBody(PlanRef plan, int lengthSeconds, List<ItemBody> items, int totalSeconds,
             List<String> notices, Suggestion suggestion, List<ItemBody> longerThanSession, DateBody dateReport,
             DateBody dateReportAsPlanned, StreaksBody streaks, int restSeconds) {
     }
@@ -98,8 +98,9 @@ class RecommendController {
         this.data = data;
     }
 
+    /** Tonight's recommendation; the assistant (builder note 33) asks the engine through here too. */
     @PostMapping
-    RecommendationBody recommend(@Valid @RequestBody RecommendRequest body) {
+    public RecommendationBody recommend(@Valid @RequestBody RecommendRequest body) {
         PracticeData.Snapshot snapshot = data.asOf(body.date());
         Duration length = body.minutes() == null
                 ? snapshot.settings().usualLength()

@@ -305,7 +305,7 @@ class ModelEval {
             }
             return new int[] {0, 0, 0};
         }
-        if (List.of("ARCHIVE", "PLAN_ORDER", "SETTINGS", "FIXED_SETS", "FORMATS", "LOG").contains(expected.kind())) {
+        if (List.of("ARCHIVE", "PLAN_ORDER", "SETTINGS", "FIXED_SETS", "FORMATS", "LOG", "TONIGHT").contains(expected.kind())) {
             List<Proposals.Proposal> shown = reply.proposals().stream().filter(proposal -> proposal.change() != null).toList();
             if (shown.size() != 1 || shown.size() != reply.proposals().size()) {
                 notes.add("proposed " + reply.proposals().size() + " things, " + shown.size() + " of them changes; wanted one");

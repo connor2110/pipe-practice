@@ -70,15 +70,20 @@ public class Proposals {
      * of the three, by kind).
      */
     public record Proposal(UUID id, String kind, TuneImport tunes, PlanProposal plan, RotationProposal rotation,
-            TuneChanges changes, PiperChanges.Change change) {
+            TuneChanges changes, PiperChanges.Change change, TonightChanges.TonightAsk tonight) {
+
+        public Proposal(UUID id, String kind, TuneImport tunes, PlanProposal plan, RotationProposal rotation,
+                TuneChanges changes, PiperChanges.Change change) {
+            this(id, kind, tunes, plan, rotation, changes, change, null);
+        }
 
         public Proposal(UUID id, String kind, TuneImport tunes, PlanProposal plan, RotationProposal rotation) {
-            this(id, kind, tunes, plan, rotation, null, null);
+            this(id, kind, tunes, plan, rotation, null, null, null);
         }
 
         public Proposal(UUID id, String kind, TuneImport tunes, PlanProposal plan, RotationProposal rotation,
                 TuneChanges changes) {
-            this(id, kind, tunes, plan, rotation, changes, null);
+            this(id, kind, tunes, plan, rotation, changes, null, null);
         }
     }
 
@@ -135,11 +140,13 @@ public class Proposals {
     private final PiperChanges more;
     private final SetFormatChanges setsAndFormats;
     private final LogChanges logChanges;
+    private final TonightChanges tonight;
 
     Proposals(ProposalRepository proposals, TuneService tunes, TuneRepository stored, FixedSetRepository fixedSets,
             PracticeSessionRepository sessions, PlanService plans, UnlistedTuneNames catalogue, ObjectMapper json,
-            PiperChanges more, SetFormatChanges setsAndFormats, LogChanges logChanges) {
+            PiperChanges more, SetFormatChanges setsAndFormats, LogChanges logChanges, TonightChanges tonight) {
         this.more = more;
+        this.tonight = tonight;
         this.logChanges = logChanges;
         this.setsAndFormats = setsAndFormats;
         this.proposals = proposals;
@@ -350,6 +357,9 @@ public class Proposals {
         if (LogChanges.handles(proposal.getKind())) {
             return logChanges.apply(proposal);
         }
+        if (TonightChanges.handles(proposal.getKind())) {
+            return tonight.apply(proposal);
+        }
         if (proposal.getKind().equals(SET_ROTATION)) {
             return applyRotation(proposal);
         }
@@ -502,6 +512,9 @@ public class Proposals {
         }
         if (LogChanges.handles(proposal.getKind())) {
             return logChanges.undo(proposal);
+        }
+        if (TonightChanges.handles(proposal.getKind())) {
+            return tonight.undo(proposal);
         }
         if (proposal.getKind().equals(SET_ROTATION)) {
             return undoRotation(proposal);

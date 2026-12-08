@@ -379,6 +379,7 @@ export interface TuneRetype {
 export interface Proposal {
   id: string
   kind: 'ADD_TUNES' | 'ADD_PLAN' | 'CHANGE_PLAN' | 'SET_ROTATION' | 'CHANGE_TUNES' | 'ARCHIVE' | 'PLAN_ORDER' | 'SETTINGS'
+    | 'FIXED_SETS' | 'FORMATS' | 'LOG' | 'TONIGHT'
   tunes: { tunes: ImportTune[]; alreadyHave: string[] } | null
   /** Tunes to rename or retype, each with how it is now. */
   changes?: { tunes: TuneRetype[] } | null
@@ -387,6 +388,8 @@ export interface Proposal {
    * and each thing changing, as it is and as it would be (either may be empty).
    */
   change?: { title: string; action: string; lines: { name: string; before: string; after: string }[] } | null
+  /** Tonight's length and plan (null: the usual, the next): a yes opens Tonight with them. */
+  tonight?: TonightAsk | null
   /** Tunes to pause (inRotation false) or unpause, by name; and any that are that way already. */
   rotation?: { inRotation: boolean; tunes: { id: number; name: string }[]; alreadySo: string[] } | null
   /** A plan to add (no planId) or a change to one, with it as it was. Blocks as Claude gave them. */
@@ -395,6 +398,12 @@ export interface Proposal {
     plan: { name: string; blocks: Partial<PlanBlock>[] }
     before: SessionPlan | null
   } | null
+}
+
+/** Tonight as the assistant proposed it: its length and plan, null for the usual and the next. */
+export interface TonightAsk {
+  minutes: number | null
+  planId: number | null
 }
 
 export interface AssistantReply {
@@ -446,8 +455,8 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
-  recommend: (date: string, minutes?: number) =>
-    call<Recommendation>('/sessions/recommend', { method: 'POST', body: JSON.stringify({ date, minutes }) }),
+  recommend: (date: string, minutes?: number, sessionPlanId?: number) =>
+    call<Recommendation>('/sessions/recommend', { method: 'POST', body: JSON.stringify({ date, minutes, sessionPlanId }) }),
   progress: (date: string) => call<Progress>(`/progress?date=${date}`),
   tuneTypes: () => call<TuneTypeInfo[]>('/tune-types'),
   plans: () => call<SessionPlan[]>('/session-plans'),

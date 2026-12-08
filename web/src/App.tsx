@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ChartBar, List, Moon, Music, Settings as SettingsIcon } from 'lucide-react'
-import { api, ApiError, type Account, SIGNED_OUT_EVENT } from './api'
+import { api, ApiError, type Account, SIGNED_OUT_EVENT, type TonightAsk } from './api'
 import { ownedBy } from './phonesCopy'
 import { today } from './format'
 import { FirstRun } from './screens/FirstRun'
@@ -130,6 +130,18 @@ function Tabs({ date, first, buildOwn }: { date: string; first: TabName; buildOw
   // Tonight stays mounted while another tab is open, so a session under way isn't lost. With none
   // under way, coming back to it loads it afresh, with any tunes or plans changed meanwhile.
   const [visit, setVisit] = useState(0)
+  // A length and plan the piper asked the assistant for: Tonight opens with them, once.
+  const [asked, setAsked] = useState<TonightAsk | null>(null)
+
+  /** Opens Tonight as the assistant proposed; not while a session is under way there. */
+  function openTonight(ask: TonightAsk): boolean {
+    if (readInProgress(date) !== null) return false
+    setAsked(ask)
+    setVisit((v) => v + 1)
+    setSettings(false)
+    setTab('Tonight')
+    return true
+  }
   // The assistant saved or undid something: the screens load afresh (Tonight only with no
   // session under way, as when coming back to it).
   const [changes, setChanges] = useState(0)
@@ -142,6 +154,7 @@ function Tabs({ date, first, buildOwn }: { date: string; first: TabName; buildOw
 
   function open(name: TabName) {
     if (name === 'Tonight' && (tab !== 'Tonight' || settings) && readInProgress(date) === null) {
+      setAsked(null)
       setVisit(visit + 1)
     }
     setSettings(false)
@@ -151,12 +164,13 @@ function Tabs({ date, first, buildOwn }: { date: string; first: TabName; buildOw
 
   return (
     <>
-      <div hidden={!showing('Tonight')}><Tonight key={visit} date={date} onFocus={setFocused} /></div>
+      <div hidden={!showing('Tonight')}><Tonight key={visit} date={date} onFocus={setFocused} asked={asked} /></div>
       {showing('Repertoire') && <Repertoire key={changes} date={date} />}
       {showing('Plans') && <Plans key={changes} date={date} buildOwn={buildOwn} />}
       {showing('Progress') && <Progress key={changes} date={date} />}
       {settings && <Settings date={date} backTo={tab} onClose={() => setSettings(false)} />}
-      <Assistant shown={!focused && !settings} onChanged={changed} />
+      <Assistant shown={!focused && !settings} onChanged={changed}
+        tonight={{ canOpen: () => readInProgress(date) === null, open: openTonight }} />
       <nav className="tabs" aria-label="Screens" hidden={focused}>
         {wide && <span className="sidebar-name">Birl</span>}
         {TABS.map(({ name, Icon }) => (

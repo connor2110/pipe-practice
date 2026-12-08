@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { ArrowUp, MessageCircle, Paperclip } from 'lucide-react'
 import {
   api, ApiError, CANT_REACH, type Allowance, type AssistantTurn, type ImportTune, type PlanBlock, type Proposal,
-  type ProposalDone, type TuneType, type TuneTypeInfo,
+  type ProposalDone, type TonightAsk, type TuneType, type TuneTypeInfo,
 } from '../api'
 import { minutesAndSeconds, typeChip, typeHeading } from '../format'
 import { useLoad } from '../useLoad'
@@ -97,11 +97,13 @@ export function asSaved(block: Partial<PlanBlock>): PlanBlock {
  * when the server has it switched on and the phone is online. The conversation lives here, in
  * the app, while it's open; the server keeps none of it.
  */
-export function Assistant({ shown, onChanged }: {
+export function Assistant({ shown, onChanged, tonight }: {
   /** On one of the four main screens: not while playing, at the end of a session, or in Settings. */
   shown: boolean
   /** Something was saved or undone: the screens reload what they show. */
   onChanged: () => void
+  /** Opening Tonight with a length and plan the assistant proposed: not while one's under way. */
+  tonight?: TonightOpener
 }) {
   const { online } = useOnline()
   const status = useLoad(() => api.assistant().catch(() => ({ enabled: false, allowance: null })), 'assistant')
@@ -126,7 +128,7 @@ export function Assistant({ shown, onChanged }: {
       {opened && (
         <div hidden={!open || !shown}>
           <Panel allowance={current} online={online} onAllowance={setAllowance} onChanged={onChanged}
-            onClose={() => setOpen(false)} open={open && shown} />
+            onClose={() => setOpen(false)} open={open && shown} tonight={tonight} />
         </div>
       )}
     </>
@@ -162,7 +164,14 @@ export function AssistantImport({ file, shared = false, allowance: given, onAllo
   )
 }
 
-function Panel({ allowance, online, open, onAllowance, onChanged, onClose, startWith, startShared = false }: {
+/** Whether Tonight can be opened now, and opening it with a length and plan. */
+interface TonightOpener {
+  canOpen: () => boolean
+  open: (ask: TonightAsk) => boolean
+}
+
+function Panel({ allowance, online, open, onAllowance, onChanged, onClose, startWith, startShared = false, tonight }: {
+  tonight?: TonightOpener
   allowance: Allowance | null
   online: boolean
   open: boolean
@@ -299,10 +308,19 @@ function Panel({ allowance, online, open, onAllowance, onChanged, onClose, start
   }, [startWith, online])
 
   async function apply(proposal: Proposal) {
+    const ask = proposal.tonight
+    if (ask && !(tonight?.canOpen() ?? false)) {
+      add({ who: 'problem', text: "You've a session under way in Tonight: finish it there first, then ask again." })
+      return
+    }
     setStates((now) => ({ ...now, [proposal.id]: { at: 'saving' } }))
     try {
       const done = await api.applyProposal(proposal.id, chosen[proposal.id] ?? {})
       setStates((now) => ({ ...now, [proposal.id]: { at: 'done', done } }))
+      if (ask && tonight?.open(ask)) {
+        onClose()
+        return
+      }
       onChanged()
     } catch (error) {
       setStates((now) => ({ ...now, [proposal.id]: { at: 'open' } }))
@@ -487,7 +505,7 @@ function Outcome({ state, proposal, undo, children }: {
   return (
     <div className="assistant-done">
       <p>{state.done.text}</p>
-      {state.undone ? <p className="secondary">{state.undone.text}</p> : (
+      {proposal.kind === 'TONIGHT' ? null : state.undone ? <p className="secondary">{state.undone.text}</p> : (
         <button type="button" className="link-button" disabled={state.undoing}
           onClick={() => void undo(proposal, state.done)}>Undo</button>
       )}

@@ -1,6 +1,6 @@
 import { ArrowLeftRight } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
-import { api, type Item, type ItemTune, type LoggedSession, type Progress, type Recommendation, type Tune } from '../api'
+import { api, type Item, type ItemTune, type LoggedSession, type Progress, type Recommendation, type Tune, type TonightAsk } from '../api'
 import { AddItem } from './AddItem'
 import { longDate, minutesAndSeconds, nightsInARow } from '../format'
 import { useLoad } from '../useLoad'
@@ -25,12 +25,18 @@ const LENGTHS = [20, 30, 45, 60]
  * Tonight: the recommended session as a running order, ticked off as it's played, then the
  * playing screen and the end of the session. `onFocus` hides the tabs while playing and at the end.
  */
-export function Tonight({ date, onFocus }: { date: string; onFocus: (focused: boolean) => void }) {
+export function Tonight({ date, onFocus, asked }: {
+  date: string
+  onFocus: (focused: boolean) => void
+  /** A length and plan the piper asked the assistant for (builder note 33); else the usual and the next. */
+  asked?: TonightAsk | null
+}) {
   // Tonight's length: the usual one unless the piper picks another.
-  const [minutes, setMinutes] = useState<number | undefined>(undefined)
+  const [minutes, setMinutes] = useState<number | undefined>(asked?.minutes ?? undefined)
+  const planId = asked?.planId ?? undefined
   // After a session tonight, the piper can still play another.
   const [another, setAnother] = useState(false)
-  const key = `${date}/${minutes ?? 'usual'}`
+  const key = `${date}/${minutes ?? 'usual'}/${planId ?? 'next'}`
   // A session already under way on this phone (before a reload, or the app closed) carries on,
   // rather than a new one.
   const [resumed] = useState(() => readInProgress(date))
@@ -47,7 +53,7 @@ export function Tonight({ date, onFocus }: { date: string; onFocus: (focused: bo
     window.addEventListener('online', send)
     return () => window.removeEventListener('online', send)
   }, [date, anyLeft])
-  const tonight = useLoad(() => (resumed ? Promise.resolve(resumed.recommendation) : recommendTonight(date, minutes)), key)
+  const tonight = useLoad(() => (resumed ? Promise.resolve(resumed.recommendation) : recommendTonight(date, minutes, planId)), key)
   // What else Tonight shows if it can: tonight's sessions so far, and progress. Not essential.
   const extras = useLoad(() => Promise.all([
     api.sessionsOn(date).catch(() => []),

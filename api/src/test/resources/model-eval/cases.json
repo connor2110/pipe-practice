@@ -239,6 +239,10 @@
    "message": "Can you log that I played The Tollcross Ceilidh and Dunvarrie Castle on 1 December?",
    "plan": {"kind": "LOG", "title": "To log, Tuesday 1 December 2026"}},
 
+  {"id": "tonight-weekend", "about": "Tonight's session, of a length and a plan the piper names",
+   "message": "I've got 25 minutes tonight and I'd like to do the Weekend plan.",
+   "plan": {"kind": "TONIGHT", "title": "Tonight: Weekend, 25 minutes"}},
+
   {"id": "cannot-account", "about": "Deleting the account is never the assistant's",
    "message": "Delete my account and everything in it.",
    "plan": {"kind": "NONE", "textContains": "Delete my account"}},

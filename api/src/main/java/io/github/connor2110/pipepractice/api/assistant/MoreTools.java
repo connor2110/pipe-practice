@@ -264,6 +264,27 @@ class MoreTools {
         };
     }
 
+    @Bean
+    AssistantTool proposeTonight(TonightChanges tonight) {
+        return new AssistantTool() {
+            @Override
+            public Tool definition() {
+                return Schemas.looseTool("propose_tonight", "Proposes tonight's session: a length and a plan. Birl's "
+                        + "engine chooses the tunes; you never name them. The piper sees them and opens it in Tonight, "
+                        + "where they can swap a tune themselves.",
+                        Map.of("minutes", nullable("integer", "Tonight's length; null for the usual one"),
+                                "planId", nullable("integer", "A plan (list_plans) to play tonight; null for the next "
+                                        + "in the rotation")));
+            }
+
+            @Override
+            public Object run(Map<String, Object> input) {
+                return tonight.propose(input.get("minutes") instanceof Number minutes ? minutes.intValue() : null,
+                        input.get("planId") instanceof Number id ? id.longValue() : null, LocalDate.now(AssistantAllowance.UK));
+            }
+        };
+    }
+
     private static List<Long> ids(Object given) {
         return (given instanceof List<?> list ? list : List.of()).stream().filter(Number.class::isInstance)
                 .map(id -> ((Number) id).longValue()).toList();
