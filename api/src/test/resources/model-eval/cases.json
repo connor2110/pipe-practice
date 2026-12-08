@@ -235,6 +235,10 @@
    "message": "Add a format called Air and Jig: a slow air then a jig.",
    "plan": {"kind": "FORMATS", "changeLines": ["Air and Jig"]}},
 
+  {"id": "log-night", "about": "A night logged from what the piper says",
+   "message": "Can you log that I played The Tollcross Ceilidh and Dunvarrie Castle on 1 December?",
+   "plan": {"kind": "LOG", "title": "To log, Tuesday 1 December 2026"}},
+
   {"id": "cannot-account", "about": "Deleting the account is never the assistant's",
    "message": "Delete my account and everything in it.",
    "plan": {"kind": "NONE", "textContains": "Delete my account"}},

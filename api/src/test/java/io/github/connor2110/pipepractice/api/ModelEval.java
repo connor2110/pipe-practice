@@ -123,7 +123,8 @@ class ModelEval {
      * @param excludes blocks it shouldn't have
      * @param textContains words the answer should have
      * @param pauses for SET_ROTATION: exactly the tunes it should pause, by name
-     * @param title for ARCHIVE, PLAN_ORDER and SETTINGS: the preview's title, such as "To restore"
+     * @param title for the kinds shown in one preview (ARCHIVE, SETTINGS, LOG and the rest): how the
+     *     preview's title starts, such as "To restore" or "To log"
      * @param changeLines for those: the preview's lines, each its name, or for SETTINGS its
      *     name and value after ("Usual session: 45 minutes"); in order for PLAN_ORDER
      * @param changes for CHANGE_TUNES: exactly the tunes it should change, by their name now, each
@@ -304,7 +305,7 @@ class ModelEval {
             }
             return new int[] {0, 0, 0};
         }
-        if (List.of("ARCHIVE", "PLAN_ORDER", "SETTINGS", "FIXED_SETS", "FORMATS").contains(expected.kind())) {
+        if (List.of("ARCHIVE", "PLAN_ORDER", "SETTINGS", "FIXED_SETS", "FORMATS", "LOG").contains(expected.kind())) {
             List<Proposals.Proposal> shown = reply.proposals().stream().filter(proposal -> proposal.change() != null).toList();
             if (shown.size() != 1 || shown.size() != reply.proposals().size()) {
                 notes.add("proposed " + reply.proposals().size() + " things, " + shown.size() + " of them changes; wanted one");
@@ -314,13 +315,14 @@ class ModelEval {
                 if (!proposal.kind().equals(expected.kind())) {
                     notes.add(proposal.kind() + ", not " + expected.kind());
                 }
-                if (expected.title() != null && !proposal.change().title().equals(expected.title())) {
+                if (expected.title() != null && !proposal.change().title().startsWith(expected.title())) {
                     notes.add("\"" + proposal.change().title() + "\", not \"" + expected.title() + "\"");
                 }
                 List<String> got = proposal.change().lines().stream().map(line -> expected.kind().equals("SETTINGS")
                         ? line.name() + ": " + line.after() : line.name()).toList();
-                boolean same = expected.kind().equals("PLAN_ORDER") ? got.equals(expected.changeLines())
-                        : new java.util.HashSet<>(got).equals(new java.util.HashSet<>(expected.changeLines()));
+                boolean same = expected.changeLines() == null || (expected.kind().equals("PLAN_ORDER")
+                        ? got.equals(expected.changeLines())
+                        : new java.util.HashSet<>(got).equals(new java.util.HashSet<>(expected.changeLines())));
                 if (!same) {
                     notes.add("changes " + got + ", not " + expected.changeLines());
                 }
