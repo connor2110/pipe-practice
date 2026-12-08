@@ -105,6 +105,31 @@ class PlansDatabaseTest {
     }
 
     @Test
+    void aSetCantBeSavedWithANewlyAddedArchivedTuneOrWithOnlyArchivedTunes() {
+        long reelA = tune("Reel A", "REEL");
+        long reelB = tune("Reel B", "REEL");
+        long reelC = tune("Reel C", "REEL");
+        long set = id(post("/fixed-sets", "{\"name\": \"Practice Medley\", \"tuneIds\": [" + reelA + ", " + reelB + "]}"));
+        mvc.post().uri("/archive/tunes/" + reelA).exchange();
+        mvc.post().uri("/archive/tunes/" + reelC).exchange();
+
+        // Archived tunes can't be newly put in a set, new or changed.
+        assertThat(post("/fixed-sets", "{\"name\": \"New Medley\", \"tuneIds\": [" + reelB + ", " + reelC + "]}"))
+                .hasStatus(HttpStatus.BAD_REQUEST).bodyJson().extractingPath("$.detail").asString()
+                .contains("Reel C is archived");
+        assertThat(put("/fixed-sets/" + set, "{\"name\": \"Practice Medley\", \"tuneIds\": [" + reelA + ", " + reelB
+                + ", " + reelC + "]}")).hasStatus(HttpStatus.BAD_REQUEST);
+        // Nor can a set be left with only archived ones (drone, #115): the engine would get an empty set.
+        assertThat(put("/fixed-sets/" + set, "{\"name\": \"Practice Medley\", \"tuneIds\": [" + reelA + "]}"))
+                .hasStatus(HttpStatus.BAD_REQUEST).bodyJson().extractingPath("$.detail").asString()
+                .contains("Every tune in the set is archived");
+        // One already in the set keeps its place through an edit, and recommendations still work.
+        assertThat(put("/fixed-sets/" + set, "{\"name\": \"Renamed Medley\", \"tuneIds\": [" + reelB + ", " + reelA + "]}"))
+                .hasStatusOk();
+        assertThat(mvc.get().uri("/progress").param("date", "2026-12-08").exchange()).hasStatusOk();
+    }
+
+    @Test
     void theLastTuneLeftInASetCantBeArchived() {
         long reelA = tune("Reel A", "REEL");
         long reelB = tune("Reel B", "REEL");

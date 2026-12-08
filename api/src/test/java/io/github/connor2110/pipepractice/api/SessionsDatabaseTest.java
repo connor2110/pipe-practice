@@ -183,6 +183,13 @@ class SessionsDatabaseTest {
                          {"tunes": [{"tuneId": %d, "played": true}]}]
                         """.formatted(set, reel1, strathspey1, piobaireachd)).exchange();
         assertThat(corrected).hasStatusOk();
+        // The log is a record of what was played: an archived tune played anyway can be logged, and
+        // counts for it, as it did before it was archived (drone, #115: decided either way, and tested).
+        assertThat(post("/sessions", """
+                {"date": "2026-12-06", "items": [{"tunes": [{"tuneId": %d, "played": true}]}]}
+                """.formatted(piobaireachd))).hasStatus(HttpStatus.CREATED);
+        assertThat(mvc.get().uri("/sessions").param("from", "2026-12-06").param("to", "2026-12-06").exchange())
+                .bodyJson().extractingPath("$.length()").isEqualTo(1);
     }
 
     @Test

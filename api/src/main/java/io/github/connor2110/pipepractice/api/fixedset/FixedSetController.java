@@ -73,6 +73,7 @@ class FixedSetController {
     @Transactional
     ResponseEntity<FixedSetResponse> add(@Valid @RequestBody FixedSetRequest request) {
         Map<Long, TuneEntity> byId = tunesOf(request.tuneIds());
+        requireInUse(request.tuneIds(), List.of(), byId);
         FixedSetEntity added = sets.save(new FixedSetEntity(request.name().strip(), request.tuneIds(),
                 Objects.requireNonNullElse(request.inRotation(), true)));
         return ResponseEntity.created(URI.create("/fixed-sets/" + added.getId())).body(response(added, byId));
@@ -83,6 +84,9 @@ class FixedSetController {
     FixedSetResponse change(@PathVariable long id, @Valid @RequestBody FixedSetRequest request) {
         FixedSetEntity set = find(id);
         Map<Long, TuneEntity> byId = tunesOf(request.tuneIds());
+        if (!set.isArchived()) {
+            requireInUse(request.tuneIds(), set.getTuneIds(), byId);
+        }
         // Left out, inRotation keeps the set's own: a rename never puts a paused set back in rotation.
         set.update(request.name().strip(), request.tuneIds(),
                 Objects.requireNonNullElse(request.inRotation(), set.isInRotation()));
@@ -91,6 +95,23 @@ class FixedSetController {
 
     private FixedSetEntity find(long id) {
         return sets.findOneById(id).orElseThrow(() -> new NotFoundException("fixed set", id));
+    }
+
+    /**
+     * A set in use is played without its archived tunes, and the engine can't take a set with none
+     * (as Archive guards when archiving and restoring): so an archived tune can't be newly put in a
+     * set, though one already there keeps its place, and at least one tune must be in use.
+     */
+    private static void requireInUse(List<Long> ids, List<Long> before, Map<Long, TuneEntity> byId) {
+        for (Long id : ids) {
+            TuneEntity tune = byId.get(id);
+            if (tune.isArchived() && !before.contains(id)) {
+                throw new IllegalArgumentException(tune.getName() + " is archived: restore it from Archived first");
+            }
+        }
+        if (ids.stream().allMatch(id -> byId.get(id).isArchived())) {
+            throw new IllegalArgumentException("Every tune in the set is archived: add one you play, or restore one first");
+        }
     }
 
     /** The tunes with these ids; a 400 naming the first that doesn't exist. */
