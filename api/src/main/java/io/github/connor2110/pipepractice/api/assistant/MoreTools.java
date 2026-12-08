@@ -143,6 +143,83 @@ class MoreTools {
         };
     }
 
+    @Bean
+    AssistantTool proposeFixedSets(SetFormatChanges changes) {
+        Map<String, Object> set = Map.of("type", "object",
+                "properties", Map.of(
+                        "setId", nullable("integer", "The set's id (list_fixed_sets) to change it; null for a new set"),
+                        "name", Map.of("type", "string"),
+                        "tuneIds", Map.of("type", "array", "items", Map.of("type", "integer"),
+                                "description", "Its tunes' ids (list_tunes), in playing order"),
+                        "inRotation", Map.of("type", "boolean", "description", "false for a paused set")),
+                "required", List.of("setId", "name", "tuneIds", "inRotation"),
+                "additionalProperties", false);
+        return new AssistantTool() {
+            @Override
+            public Tool definition() {
+                return tool("propose_fixed_sets", "Proposes making or changing fixed sets (a medley or other tunes always "
+                        + "played together, in order): each whole, as it should be afterwards. Saves nothing: the piper "
+                        + "confirms. To remove one, use propose_archive.",
+                        Map.of("sets", Schemas.arrayOf(set, "The sets to make or change")));
+            }
+
+            @Override
+            public Object run(Map<String, Object> input) {
+                List<?> given = input.get("sets") instanceof List<?> list ? list : List.of();
+                return changes.proposeSets(given.stream().filter(Map.class::isInstance).map(Map.class::cast)
+                        .map(one -> new SetFormatChanges.SetEdit(
+                                one.get("setId") instanceof Number id ? id.longValue() : null,
+                                new io.github.connor2110.pipepractice.api.fixedset.FixedSetService.FixedSetRequest(
+                                        String.valueOf(one.get("name")), ids(one.get("tuneIds")),
+                                        !Boolean.FALSE.equals(one.get("inRotation"))),
+                                null))
+                        .toList());
+            }
+        };
+    }
+
+    @Bean
+    AssistantTool proposeFormats(SetFormatChanges changes) {
+        Map<String, Object> format = Map.of("type", "object",
+                "properties", Map.of(
+                        "formatId", nullable("integer", "One of the piper's own formats' id (list_formats) to change it; "
+                                + "null for a new format"),
+                        "name", Map.of("type", "string"),
+                        "slots", Map.of("type", "array", "items", Map.of("type", "string", "enum",
+                                Arrays.stream(TuneType.values()).map(Enum::name).toList()),
+                                "description", "Its tune types, in playing order")),
+                "required", List.of("formatId", "name", "slots"),
+                "additionalProperties", false);
+        return new AssistantTool() {
+            @Override
+            public Tool definition() {
+                return tool("propose_formats", "Proposes making or changing the piper's own formats (an order of tune "
+                        + "types, such as a 2/4 march, strathspey and reel): each whole. The built-in formats can't be "
+                        + "changed. Saves nothing: the piper confirms. To remove one, use propose_archive.",
+                        Map.of("formats", Schemas.arrayOf(format, "The formats to make or change")));
+            }
+
+            @Override
+            public Object run(Map<String, Object> input) {
+                List<?> given = input.get("formats") instanceof List<?> list ? list : List.of();
+                return changes.proposeFormats(given.stream().filter(Map.class::isInstance).map(Map.class::cast)
+                        .map(one -> new SetFormatChanges.FormatEdit(
+                                one.get("formatId") instanceof Number id ? id.longValue() : null,
+                                new io.github.connor2110.pipepractice.api.format.FormatService.FormatRequest(
+                                        String.valueOf(one.get("name")),
+                                        (one.get("slots") instanceof List<?> slots ? slots : List.of()).stream()
+                                                .map(slot -> TuneType.valueOf(String.valueOf(slot))).toList()),
+                                null))
+                        .toList());
+            }
+        };
+    }
+
+    private static List<Long> ids(Object given) {
+        return (given instanceof List<?> list ? list : List.of()).stream().filter(Number.class::isInstance)
+                .map(id -> ((Number) id).longValue()).toList();
+    }
+
     private static LocalDate parse(String date) {
         try {
             return LocalDate.parse(date);
