@@ -11,13 +11,27 @@ import java.util.List;
  */
 public record TuneImport(List<Tune> tunes, List<String> alreadyHave) {
 
-    /** How a tune's type is known: the catalogue, the piper's own list, or not yet. */
-    public enum Source { CATALOGUE, LIST, UNKNOWN }
+    /**
+     * How a tune's type is known: the catalogue; the piper's own list; the piper, in the chat,
+     * which is final (builder note 32); CHOOSE when the list and the catalogue disagree, so the
+     * piper picks; or UNKNOWN, not yet.
+     */
+    public enum Source { CATALOGUE, LIST, PIPER, CHOOSE, UNKNOWN }
+
+    /** A type the piper can pick for a tune, and where it comes from: "LIST" or "CATALOGUE". */
+    public record Choice(TuneType type, String from) {
+    }
 
     /**
      * @param name as the catalogue spells it, or as the list did when the catalogue hasn't it
      * @param type null until the piper chooses one
+     * @param choices for a tune whose type the piper picks: the types on offer (the list's and the
+     *     catalogue's), shown as buttons; empty otherwise
      */
-    public record Tune(String name, TuneType type, Source source) {
+    public record Tune(String name, TuneType type, Source source, List<Choice> choices) {
+
+        public Tune(String name, TuneType type, Source source) {
+            this(name, type, source, List.of());
+        }
     }
 }

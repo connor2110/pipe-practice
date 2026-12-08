@@ -1,5 +1,7 @@
 package io.github.connor2110.pipepractice.api.tune;
 
+import io.github.connor2110.pipepractice.engine.model.PiobaireachdLength;
+
 import io.github.connor2110.pipepractice.api.ConflictException;
 import io.github.connor2110.pipepractice.api.NotFoundException;
 import io.github.connor2110.pipepractice.api.fixedset.FixedSetEntity;
@@ -90,6 +92,39 @@ public class TuneService {
         }
         tune.setKey(key);
         return TuneResponse.of(tune);
+    }
+
+    /**
+     * A new name or type for a tune (the assistant's tune changes, builder note 32), the rest kept.
+     * With a new type, a length that was the old type's usual becomes the new type's usual (as a
+     * new tune of that type would start); one the piper set stays. To or from a piobaireachd, its
+     * length and parts start afresh, as they're measured differently.
+     */
+    @Transactional
+    public TuneResponse rename(long id, String name, TuneType type) {
+        TuneEntity tune = find(id);
+        Integer length = tune.getLengthSeconds();
+        Integer parts = tune.getParts();
+        PiobaireachdLength size = null;
+        if (type != tune.getType()) {
+            TuneRequest usual = new TuneRequest(tune.getName(), tune.getType(), null,
+                    tune.getType() == TuneType.PIOBAIREACHD ? PiobaireachdLength.MEDIUM : null, null, null, null, null, null);
+            boolean wasUsual = usual.resolvedLengthSeconds(usualLengths::of, usualLengths::ofSize) == tune.getLengthSeconds();
+            if (wasUsual || type == TuneType.PIOBAIREACHD || tune.getType() == TuneType.PIOBAIREACHD) {
+                length = null;
+                parts = null;
+                size = type == TuneType.PIOBAIREACHD ? PiobaireachdLength.MEDIUM : null;
+            }
+        }
+        return change(id, new TuneRequest(name, type, length, size, type == TuneType.PIOBAIREACHD ? null : parts,
+                tune.getNotes(), tune.isInRotation(), null, null));
+    }
+
+    /** A tune put back as it was (Undo of the assistant's tune changes): its name, type, length and parts. */
+    @Transactional
+    public TuneResponse restore(TuneResponse before) {
+        return change(before.id(), new TuneRequest(before.name(), before.type(), before.lengthSeconds(), null,
+                before.type() == TuneType.PIOBAIREACHD ? null : before.parts(), before.notes(), before.inRotation(), null, null));
     }
 
     /** Pauses (false) or unpauses (true) one tune, changing nothing else about it. */

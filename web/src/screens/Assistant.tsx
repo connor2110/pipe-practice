@@ -387,6 +387,15 @@ function Panel({ allowance, online, open, onAllowance, onChanged, onClose, start
                   )}
                 </Outcome>
               ))}
+              {entry.proposals.filter((proposal) => proposal.changes).map((proposal) => (
+                <Outcome key={proposal.id} state={states[proposal.id]} proposal={proposal} undo={undo}>
+                  {ready === null ? <Loader /> : (
+                    <ChangesPreview proposal={proposal} types={ready.catalogue.types} saving={states[proposal.id]?.at === 'saving'}
+                      onApply={() => void apply(proposal)}
+                      onCancel={() => setStates((now) => ({ ...now, [proposal.id]: { at: 'cancelled' } }))} />
+                  )}
+                </Outcome>
+              ))}
               {entry.proposals.filter((proposal) => proposal.rotation).map((proposal) => (
                 <Outcome key={proposal.id} state={states[proposal.id]} proposal={proposal} undo={undo}>
                   <RotationPreview proposal={proposal} saving={states[proposal.id]?.at === 'saving'}
@@ -556,7 +565,18 @@ function ImportPreview({ proposal, types, chosen, saving, onChoose, onApply, onC
             {needType.map((tune) => (
               <li key={tune.name} className="assistant-row">
                 <span className="tune-name">{tune.name}</span>
-                {choosing === tune.name ? (
+                {tune.choices && tune.choices.length > 0 && choosing !== tune.name ? (
+                  <span className="assistant-choices">
+                    {tune.choices.map((choice) => (
+                      <button key={choice.type} type="button" aria-pressed={chosen[tune.name] === choice.type}
+                        className="chip"
+                        onClick={() => onChoose(tune.name, choice.type)}>
+                        {typeChip(nameOf(choice.type) ?? { name: choice.type })}, from {choice.from === 'LIST' ? 'your list' : 'the catalogue'}
+                      </button>
+                    ))}
+                    <button type="button" className="link-button" onClick={() => setChoosing(tune.name)}>Other</button>
+                  </span>
+                ) : choosing === tune.name ? (
                   <select aria-label={`Type for ${tune.name}`} autoFocus value={chosen[tune.name] ?? ''}
                     onChange={(event) => {
                       onChoose(tune.name, event.target.value as TuneType)
@@ -590,6 +610,46 @@ function ImportPreview({ proposal, types, chosen, saving, onChoose, onApply, onC
           </button>
         )}
         <button type="button" className="chip" disabled={saving} onClick={onCancel}>Cancel</button>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Tunes to rename or retype (builder note 32): each as it is and as it would be, then "Change N
+ * tunes" and "Don't". A yes has Undo, like every change the assistant makes.
+ */
+function ChangesPreview({ proposal, types, saving, onApply, onCancel }: {
+  proposal: Proposal
+  types: TuneTypeInfo[]
+  saving: boolean
+  onApply: () => void
+  onCancel: () => void
+}) {
+  const changes = proposal.changes?.tunes ?? []
+  if (changes.length === 0) return null
+  const typeName = (type: TuneType) => typeChip(types.find((info) => info.type === type) ?? { name: type })
+  const action = `Change ${changes.length} ${changes.length === 1 ? 'tune' : 'tunes'}`
+  return (
+    <div className="assistant-preview">
+      <section className="assistant-card" aria-label={action}>
+        <h3 className="assistant-card-title">To change</h3>
+        <ul className="hairline-list">
+          {changes.map((change) => (
+            <li key={change.id} className="assistant-row assistant-change">
+              <span className="tune-name">{change.nameBefore}</span>
+              <span className="secondary">
+                {change.name !== change.nameBefore && <>to {change.name}</>}
+                {change.name !== change.nameBefore && change.type !== change.typeBefore && ', '}
+                {change.type !== change.typeBefore && <>{typeName(change.typeBefore)} → {typeName(change.type)}</>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <div className="assistant-actions">
+        <button type="button" className="primary-button" disabled={saving} onClick={onApply}>{action}</button>
+        <button type="button" className="chip" disabled={saving} onClick={onCancel}>Don&apos;t</button>
       </div>
     </div>
   )

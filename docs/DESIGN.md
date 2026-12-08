@@ -727,6 +727,13 @@ Drawn by the planning session on the design canvas (6 Dec 2026), six boards unde
   listing each tune it couldn't place with a gold "Choose type" tag. Buttons: "Add 34
   tunes" (primary), "Fix the 2 first", "Cancel". Gold is right here: those tunes
   need the piper's attention.
+- **Types that disagree.** Decided by Connor (8 Dec 2026). When the piper's list gives
+  a tune one type and Birl's catalogue another, the assistant suggests the catalogue's
+  and asks; it never picks silently. In the import preview the tune sits in the gold
+  "Need a type" card with two buttons, one per type ("Jig, from your list" and "Reel,
+  from the catalogue"). The piper can also answer in the chat. The piper's answer is
+  final, before confirming and after: the assistant can change the type of a tune the
+  piper already has, shown before and after, confirmed, with Undo.
 - **Plan preview.** Each proposed plan is a card: its name, its total time with
   rests, and its blocks. Buttons: "Save both plans", "Save one", "Change something".
 - **After a change.** One line saying what was done, with "Undo" under it.

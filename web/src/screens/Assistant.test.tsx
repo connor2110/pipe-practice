@@ -62,6 +62,9 @@ beforeEach(() => {
     if (path === '/api/assistant/proposals/p-2/apply') return Response.json({ text: 'Saved MSR focus.', added: 1, left: [] })
     if (path === '/api/assistant/proposals/p-4/apply') return Response.json({ text: 'Saved Short MSR.', added: 1, left: [] })
     if (path === '/api/assistant/proposals/p-3/apply') return Response.json({ text: 'Paused 2 tunes.', added: 2, left: [] })
+    if (path === '/api/assistant/proposals/p-5/apply') return Response.json({ text: 'Added 1 tune.', added: 1, left: [] })
+    if (path === '/api/assistant/proposals/p-6/apply') return Response.json({ text: 'Changed 2 tunes.', added: 2, left: [] })
+    if (path === '/api/assistant/proposals/p-6/undo') return Response.json({ text: 'Put 2 back as they were.', added: 2, left: [] })
     if (path === '/api/tune-types') return Response.json(types)
     if (path === '/api/formats') return Response.json(formats)
     if (path === '/api/fixed-sets') return Response.json([])
@@ -168,6 +171,53 @@ test('pausing names the tunes, with the action and "Don\'t", and is saved on a y
   await userEvent.click(within(panel).getByRole('button', { name: 'Pause 2 tunes' }))
   expect(calls.some((call) => call.path === '/api/assistant/proposals/p-3/apply')).toBe(true)
   expect(await within(panel).findByText('Paused 2 tunes.')).toBeInTheDocument()
+})
+
+test('when the list and the catalogue disagree, the piper picks between the two types with buttons', async () => {
+  replies.push(() => Response.json({
+    text: 'Your list has Made-up Skye under 12/8 Jigs; the catalogue has it as a reel. Which do you want?',
+    stoppedEarly: false, allowance,
+    proposals: [{ id: 'p-5', kind: 'ADD_TUNES', plan: null, tunes: { alreadyHave: [], tunes: [
+      { name: 'Made-up Skye', type: null, source: 'CHOOSE', choices: [{ type: 'JIG', from: 'LIST' }, { type: 'REEL', from: 'CATALOGUE' }] },
+    ] } }],
+  }))
+  const panel = await openIt()
+  await userEvent.type(within(panel).getByLabelText('Message'), 'Add these{Enter}')
+
+  const card = await within(panel).findByRole('region', { name: 'Need a type' })
+  const jig = within(card).getByRole('button', { name: 'Jig, from your list' })
+  expect(within(card).getByRole('button', { name: 'Reel, from the catalogue' })).toHaveAttribute('aria-pressed', 'false')
+  expect(within(panel).getByRole('button', { name: 'Add 0 tunes' })).toBeDisabled()
+
+  await userEvent.click(jig)
+  expect(within(card).getByRole('button', { name: 'Jig, from your list' })).toHaveAttribute('aria-pressed', 'true')
+  await userEvent.click(within(panel).getByRole('button', { name: 'Add 1 tune' }))
+  expect(calls.find((call) => call.path === '/api/assistant/proposals/p-5/apply')?.body).toEqual({ chosen: { 'Made-up Skye': 'JIG' } })
+  expect(await within(panel).findByText('Added 1 tune.')).toBeInTheDocument()
+})
+
+test('changing tunes the piper has shows each before and after, is saved on a yes, and has Undo', async () => {
+  replies.push(() => Response.json({
+    text: "I'll make those two jigs.", stoppedEarly: false, allowance,
+    proposals: [{ id: 'p-6', kind: 'CHANGE_TUNES', tunes: null, plan: null, changes: { tunes: [
+      { id: 1, nameBefore: 'Made-up Skye', typeBefore: 'REEL', name: 'Made-up Skye', type: 'JIG' },
+      { id: 2, nameBefore: 'Made-up Fernie', typeBefore: 'MARCH_2_4', name: 'Made-up Ferniehill', type: 'JIG' },
+    ] } }],
+  }))
+  const onChanged = vi.fn()
+  const panel = await openIt(onChanged)
+  await userEvent.type(within(panel).getByLabelText('Message'), 'Skye and Fernie are jigs{Enter}')
+
+  const card = await within(panel).findByRole('region', { name: 'Change 2 tunes' })
+  expect(within(card).getByText('Reel → Jig')).toBeInTheDocument()
+  expect(within(card).getByText(/to Made-up Ferniehill/)).toBeInTheDocument()
+  expect(within(panel).getByRole('button', { name: "Don't" })).toBeInTheDocument()
+
+  await userEvent.click(within(panel).getByRole('button', { name: 'Change 2 tunes' }))
+  expect(await within(panel).findByText('Changed 2 tunes.')).toBeInTheDocument()
+  await userEvent.click(within(panel).getByRole('button', { name: 'Undo' }))
+  expect(await within(panel).findByText('Put 2 back as they were.')).toBeInTheDocument()
+  expect(onChanged).toHaveBeenCalledTimes(2)
 })
 
 test('a file can be shared to help improve Birl: unticked until the piper ticks it, and only for that file', async () => {

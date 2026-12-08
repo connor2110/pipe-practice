@@ -262,6 +262,17 @@ public class Assistant {
                 proposed.add(proposal);
                 String note = "Nothing is saved yet. The piper sees this and confirms it in the app; tell them what it "
                         + "holds in a sentence, including any that need a type, and don't ask them to confirm in words.";
+                List<String> toPick = proposal.tunes() == null ? List.of() : proposal.tunes().tunes().stream()
+                        .filter(tune -> tune.source() == TuneImport.Source.CHOOSE)
+                        .map(tune -> tune.name() + " (" + tune.choices().stream()
+                                .map(choice -> choice.type() + (choice.from().equals("LIST") ? " in the list" : " in the catalogue"))
+                                .collect(Collectors.joining(", ")) + ")")
+                        .toList();
+                if (!toPick.isEmpty()) {
+                    note += " The list and Birl's catalogue disagree on these, so the piper picks: " + String.join("; ", toPick)
+                            + ". Name each with both types and ask which they want. When they say, propose the whole "
+                            + "list again with their type and typeFromPiper true.";
+                }
                 if (proposal.tunes() != null) {
                     note += (replaced ? " It replaces your earlier tune proposal in this message, which the piper won't see."
                             : "") + " If any tune from the list is missing from it, call propose_tunes again with the whole "
