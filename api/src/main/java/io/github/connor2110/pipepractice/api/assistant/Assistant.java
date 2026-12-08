@@ -156,10 +156,14 @@ public class Assistant {
         }
         // The instructions and the tools are the same for every message: one cache breakpoint on the
         // instructions (the tools come before them), and automatic caching for the conversation,
-        // which each step of the loop sends again. The import guide comes after the breakpoint, so
-        // sending it only with a file leaves the cached part as it is.
+        // which each step of the loop sends again. Today's date and the import guide come after the
+        // breakpoint, so the date changing and the guide going only with a file leave it as it is.
         List<TextBlockParam> system = new ArrayList<>();
         system.add(TextBlockParam.builder().text(SYSTEM).cacheControl(CacheControlEphemeral.builder().build()).build());
+        // Today's date, after the breakpoint so the cached part stays the same: without it, "log 1
+        // December" was logged in the wrong year (model test, 8 Dec 2026).
+        system.add(TextBlockParam.builder().text("Today is " + java.time.LocalDate.now(AssistantAllowance.UK)
+                .format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", java.util.Locale.UK)) + ".").build());
         if (file != null) {
             system.add(TextBlockParam.builder().text(IMPORT_GUIDE).build());
         }

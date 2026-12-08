@@ -126,9 +126,14 @@ class AssistantTest {
 
         JsonNode first = body(claude.requests.get(0));
         assertThat(first.get("model").asText()).isEqualTo("claude-sonnet-5-5");
-        // The instructions, from their file, as one system block marked for the cache; no import
-        // guide without a file; and automatic caching for the rest.
-        assertThat(first.get("system")).hasSize(1);
+        // The instructions, from their file, as one system block marked for the cache; then today's
+        // date, not cached, so it changing leaves the cache alone; no import guide without a file;
+        // and automatic caching for the rest.
+        assertThat(first.get("system")).hasSize(2);
+        assertThat(first.get("system").get(1).get("text").asText()).isEqualTo("Today is " + java.time.LocalDate
+                .now(AssistantAllowance.UK).format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM yyyy",
+                        java.util.Locale.UK)) + ".");
+        assertThat(first.get("system").get(1).has("cache_control")).isFalse();
         assertThat(first.get("system").get(0).get("text").asText()).isEqualTo(Assistant.SYSTEM).startsWith("You are the assistant inside Birl");
         assertThat(first.get("system").get(0).get("cache_control").get("type").asText()).isEqualTo("ephemeral");
         assertThat(first.get("cache_control").get("type").asText()).isEqualTo("ephemeral");
@@ -221,11 +226,12 @@ class AssistantTest {
         Assistant.Reply reply = assistant(claude).answer(List.of(), "Add these", file);
 
         JsonNode system = body(claude.requests.get(0)).get("system");
-        assertThat(system).hasSize(2);
+        assertThat(system).hasSize(3);
         assertThat(system.get(0).get("cache_control").get("type").asText()).isEqualTo("ephemeral");
-        assertThat(system.get(1).get("text").asText()).isEqualTo(Assistant.IMPORT_GUIDE)
+        assertThat(system.get(1).get("text").asText()).startsWith("Today is ");
+        assertThat(system.get(2).get("text").asText()).isEqualTo(Assistant.IMPORT_GUIDE)
                 .startsWith("Adding tunes from a list the piper sent").contains("A bare 6/8 is a march").doesNotContain("[Gap");
-        assertThat(system.get(1).has("cache_control")).isFalse();
+        assertThat(system.get(2).has("cache_control")).isFalse();
         assertThat(reply.usage()).isEqualTo(new Assistant.Usage(100, 20, 1, 3000, 0));
     }
 
