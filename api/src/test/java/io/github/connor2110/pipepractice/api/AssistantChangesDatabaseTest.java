@@ -38,6 +38,9 @@ class AssistantChangesDatabaseTest {
     @Autowired
     private io.github.connor2110.pipepractice.api.assistant.SetFormatChanges setsAndFormats;
 
+    @Autowired
+    private io.github.connor2110.pipepractice.api.assistant.LogChanges log;
+
     @BeforeEach
     void startEmpty() {
         Tables.empty(jdbc);
@@ -270,5 +273,70 @@ class AssistantChangesDatabaseTest {
                 new io.github.connor2110.pipepractice.api.assistant.SetFormatChanges.FormatEdit(own + 99,
                         new io.github.connor2110.pipepractice.api.format.FormatService.FormatRequest("MSR",
                                 List.of(TuneType.REEL)), null)))).withMessageContaining("built-in ones can't be changed");
+    }
+
+    private static io.github.connor2110.pipepractice.api.session.SessionLog.PlayedItemBody played(long... tuneIds) {
+        return new io.github.connor2110.pipepractice.api.session.SessionLog.PlayedItemBody(null,
+                java.util.Arrays.stream(tuneIds).mapToObj(id ->
+                        new io.github.connor2110.pipepractice.api.session.SessionLog.PlayedTuneBody(id, true)).toList());
+    }
+
+    @Test
+    void aNightIsLoggedOnAYesAndUndoTakesItBackOut() {
+        long reelA = tune("Made-up Reel A");
+        long reelB = tune("Made-up Reel B");
+        LocalDate today = LocalDate.of(2026, 12, 8);
+
+        assertThatIllegalArgumentException().isThrownBy(() -> log.propose(null, LocalDate.of(2026, 12, 9),
+                List.of(played(reelA)), today)).withMessageContaining("today or before");
+        assertThatIllegalArgumentException().isThrownBy(() -> log.propose(null, LocalDate.of(2026, 12, 1),
+                List.of(played(999)), today)).withMessageContaining("No tune with id 999");
+
+        var proposal = log.propose(null, LocalDate.of(2026, 12, 1), List.of(played(reelA), played(reelB)), today);
+        assertThat(proposal.kind()).isEqualTo("LOG");
+        assertThat(proposal.change().title()).isEqualTo("To log, Tuesday 1 December 2026");
+        assertThat(proposal.change().lines()).containsExactly(new PiperChanges.Line("Made-up Reel A", "", "Played"),
+                new PiperChanges.Line("Made-up Reel B", "", "Played"));
+        // Tried out, not saved.
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM practice_session", Integer.class)).isZero();
+
+        assertThat(yes(proposal.id())).hasStatusOk().bodyJson().extractingPath("$.text").isEqualTo("Logged Tuesday 1 December 2026.");
+        assertThat(log.night(LocalDate.of(2026, 12, 1))).singleElement().satisfies(night ->
+                assertThat(night.items()).hasSize(2));
+        assertThat(undo(proposal.id())).hasStatusOk().bodyJson().extractingPath("$.text")
+                .isEqualTo("Took Tuesday 1 December 2026 back out of your log.");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM practice_session", Integer.class)).isZero();
+    }
+
+    @Test
+    void oneNightIsReadAndCorrectedOnAYesAndUndoPutsItBack() {
+        long reelA = tune("Made-up Reel A");
+        long reelB = tune("Made-up Reel B");
+        send("POST", "/sessions", """
+                {"date": "2026-12-01", "items": [{"tunes": [{"tuneId": %d, "played": true}]},
+                  {"tunes": [{"tuneId": %d, "played": false}]}]}""".formatted(reelA, reelB));
+        send("POST", "/sessions", """
+                {"date": "2026-12-02", "items": [{"tunes": [{"tuneId": %d, "played": true}]}]}""".formatted(reelB));
+
+        // Only the night asked about.
+        var night = log.night(LocalDate.of(2026, 12, 1));
+        assertThat(night).singleElement().satisfies(one -> assertThat(one.items()).extracting(item ->
+                item.tunes().getFirst().name() + " " + item.tunes().getFirst().played())
+                .containsExactly("Made-up Reel A true", "Made-up Reel B false"));
+        long session = night.getFirst().sessionId();
+
+        var proposal = log.propose(session, null, List.of(played(reelA), played(reelB)), LocalDate.of(2026, 12, 8));
+        assertThat(proposal.change().title()).isEqualTo("To change, Tuesday 1 December 2026");
+        assertThat(proposal.change().lines()).containsExactly(new PiperChanges.Line("Made-up Reel B", "Not played", "Played"));
+        assertThat(yes(proposal.id())).hasStatusOk();
+        assertThat(log.night(LocalDate.of(2026, 12, 1)).getFirst().items().get(1).tunes().getFirst().played()).isTrue();
+
+        assertThat(undo(proposal.id())).hasStatusOk().bodyJson().extractingPath("$.text")
+                .isEqualTo("Put Tuesday 1 December 2026 back as it was.");
+        assertThat(log.night(LocalDate.of(2026, 12, 1)).getFirst().items().get(1).tunes().getFirst().played()).isFalse();
+        assertThatIllegalArgumentException().isThrownBy(() -> log.propose(session, null,
+                List.of(played(reelA), new io.github.connor2110.pipepractice.api.session.SessionLog.PlayedItemBody(null,
+                        List.of(new io.github.connor2110.pipepractice.api.session.SessionLog.PlayedTuneBody(reelB, false)))),
+                LocalDate.of(2026, 12, 8))).withMessageContaining("like that already");
     }
 }

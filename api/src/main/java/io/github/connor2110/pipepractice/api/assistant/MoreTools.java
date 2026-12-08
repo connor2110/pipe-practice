@@ -215,6 +215,55 @@ class MoreTools {
         };
     }
 
+    @Bean
+    AssistantTool getNight(LogChanges log) {
+        return new AssistantTool() {
+            @Override
+            public Tool definition() {
+                return Schemas.looseTool("get_night", "What the piper logged on one date: each item's tunes (ids and "
+                        + "names) and whether each was played. Only when the piper asks about or wants to correct that "
+                        + "night: never to browse their log.", Map.of("date", Schemas.string("YYYY-MM-DD")));
+            }
+
+            @Override
+            public Object run(Map<String, Object> input) {
+                return log.night(parse(String.valueOf(input.get("date"))));
+            }
+        };
+    }
+
+    @Bean
+    AssistantTool proposeLog(LogChanges log) {
+        Map<String, Object> tune = Map.of("type", "object",
+                "properties", Map.of("tuneId", Map.of("type", "integer"), "played", Map.of("type", "boolean")),
+                "required", List.of("tuneId", "played"), "additionalProperties", false);
+        Map<String, Object> item = Map.of("type", "object",
+                "properties", Map.of(
+                        "fixedSetId", nullable("integer", "The set's id when the tunes were a fixed set; else null"),
+                        "tunes", Schemas.arrayOf(tune, "Its tunes (ids from list_tunes), in the order played")),
+                "required", List.of("fixedSetId", "tunes"), "additionalProperties", false);
+        return new AssistantTool() {
+            @Override
+            public Tool definition() {
+                return Schemas.looseTool("propose_log", "Proposes logging a night's practice the piper tells you about "
+                        + "(sessionId null, with its date), or correcting one night (its sessionId from get_night, with "
+                        + "all its items as they should be). Each item is one tune, or a fixed set's tunes. Saves "
+                        + "nothing: the piper confirms.",
+                        Map.of("sessionId", nullable("integer", "The night to correct; null to log a new one"),
+                                "date", Schemas.string("YYYY-MM-DD: the night to log (ignored when correcting)"),
+                                "items", Schemas.arrayOf(item, "Everything played or meant to be played, in order")));
+            }
+
+            @Override
+            public Object run(Map<String, Object> input) {
+                String date = input.get("date") instanceof String text && !text.isBlank() ? text : null;
+                return log.propose(input.get("sessionId") instanceof Number id ? id.longValue() : null,
+                        date == null ? null : parse(date), LogChanges.items(input.get("items")),
+                        LocalDate.now(AssistantAllowance.UK));
+            }
+        };
+    }
+
     private static List<Long> ids(Object given) {
         return (given instanceof List<?> list ? list : List.of()).stream().filter(Number.class::isInstance)
                 .map(id -> ((Number) id).longValue()).toList();

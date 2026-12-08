@@ -134,11 +134,13 @@ public class Proposals {
     private final ObjectMapper json;
     private final PiperChanges more;
     private final SetFormatChanges setsAndFormats;
+    private final LogChanges logChanges;
 
     Proposals(ProposalRepository proposals, TuneService tunes, TuneRepository stored, FixedSetRepository fixedSets,
             PracticeSessionRepository sessions, PlanService plans, UnlistedTuneNames catalogue, ObjectMapper json,
-            PiperChanges more, SetFormatChanges setsAndFormats) {
+            PiperChanges more, SetFormatChanges setsAndFormats, LogChanges logChanges) {
         this.more = more;
+        this.logChanges = logChanges;
         this.setsAndFormats = setsAndFormats;
         this.proposals = proposals;
         this.tunes = tunes;
@@ -345,6 +347,9 @@ public class Proposals {
         if (SetFormatChanges.handles(proposal.getKind())) {
             return setsAndFormats.apply(proposal);
         }
+        if (LogChanges.handles(proposal.getKind())) {
+            return logChanges.apply(proposal);
+        }
         if (proposal.getKind().equals(SET_ROTATION)) {
             return applyRotation(proposal);
         }
@@ -494,6 +499,9 @@ public class Proposals {
         }
         if (SetFormatChanges.handles(proposal.getKind())) {
             return setsAndFormats.undo(proposal);
+        }
+        if (LogChanges.handles(proposal.getKind())) {
+            return logChanges.undo(proposal);
         }
         if (proposal.getKind().equals(SET_ROTATION)) {
             return undoRotation(proposal);
