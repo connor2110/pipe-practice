@@ -62,10 +62,12 @@ class ProposeTools {
                 "properties", Map.of(
                         "name", Map.of("type", "string", "description", "The tune's name as the list writes it"),
                         "type", Map.of("type", "string", "enum", types, "description",
-                                "Its type, only if the piper's list says it (a heading such as \"Reels\", or a word "
-                                        + "beside the name); otherwise UNKNOWN. Never a guess."),
+                                "Its type, only if the piper gives it: in their list (a heading such as \"Reels\", or "
+                                        + "a word beside the name) or in what they've told you (\"It's a hornpipe\"); "
+                                        + "otherwise UNKNOWN. Never a guess."),
                         "typeFromList", Map.of("type", "boolean", "description",
-                                "True only when the piper's list itself gives this tune's type")),
+                                "True when the piper gave this tune's type, in their list or in what they've told "
+                                        + "you in this conversation; false when the type is your own reading")),
                 "required", List.of("name", "type", "typeFromList"),
                 "additionalProperties", false);
         return new AssistantTool() {
