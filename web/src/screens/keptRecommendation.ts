@@ -61,15 +61,17 @@ export class NothingKept extends SentenceError {
  * kept from an earlier date loses what depends on the date: its date reports and its streak,
  * which may have broken since. Only the usual length is kept: another length needs the server.
  */
-export async function recommendTonight(date: string, minutes?: number): Promise<Recommendation> {
+export async function recommendTonight(date: string, minutes?: number, planId?: number): Promise<Recommendation> {
+  // Only the usual session is kept for offline: one of another length or plan was asked for now.
+  const usual = minutes === undefined && planId === undefined
   try {
-    const recommendation = await api.recommend(date, minutes)
-    if (minutes === undefined) keep(date, recommendation)
+    const recommendation = await api.recommend(date, minutes, planId)
+    if (usual) keep(date, recommendation)
     return recommendation
   } catch (error) {
     // The server answered (a 4xx or 5xx): that's not being offline.
     if (error instanceof ApiError) throw error
-    if (minutes !== undefined) throw new NothingKept()
+    if (!usual) throw new NothingKept()
     const unused = read().filter((kept) => !kept.used && kept.date <= date)
     const kept = unused[unused.length - 1]
     if (kept === undefined) throw new NothingKept()

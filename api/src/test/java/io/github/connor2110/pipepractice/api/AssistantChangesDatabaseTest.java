@@ -41,6 +41,9 @@ class AssistantChangesDatabaseTest {
     @Autowired
     private io.github.connor2110.pipepractice.api.assistant.LogChanges log;
 
+    @Autowired
+    private io.github.connor2110.pipepractice.api.assistant.TonightChanges tonight;
+
     @BeforeEach
     void startEmpty() {
         Tables.empty(jdbc);
@@ -338,5 +341,34 @@ class AssistantChangesDatabaseTest {
                 List.of(played(reelA), new io.github.connor2110.pipepractice.api.session.SessionLog.PlayedItemBody(null,
                         List.of(new io.github.connor2110.pipepractice.api.session.SessionLog.PlayedTuneBody(reelB, false)))),
                 LocalDate.of(2026, 12, 8))).withMessageContaining("like that already");
+    }
+
+    @Test
+    void tonightIsProposedWithTheEnginesTunesOpensOnAYesAndHasNoUndo() {
+        tune("Made-up Reel A");
+        tune("Made-up Reel B");
+        long plan = id(send("POST", "/session-plans", "{\"name\": \"Made-up Reels\", \"blocks\": [{\"kind\": \"TYPE\", "
+                + "\"type\": \"REEL\", \"size\": 2}]}"));
+
+        assertThatIllegalArgumentException().isThrownBy(() -> tonight.propose(2, null, LocalDate.of(2026, 12, 8)))
+                .withMessageContaining("5 to 600 minutes");
+        assertThatIllegalArgumentException().isThrownBy(() -> tonight.propose(null, plan + 99, LocalDate.of(2026, 12, 8)))
+                .withMessageContaining("No plan with id");
+
+        var proposal = tonight.propose(25, plan, LocalDate.of(2026, 12, 8));
+        assertThat(proposal.kind()).isEqualTo("TONIGHT");
+        assertThat(proposal.tonight()).isEqualTo(new io.github.connor2110.pipepractice.api.assistant.TonightChanges.TonightAsk(25, plan));
+        assertThat(proposal.change().title()).isEqualTo("Tonight: Made-up Reels, 25 minutes");
+        assertThat(proposal.change().action()).isEqualTo("Open in Tonight");
+        // The engine's own choice, as the Tonight screen would get it.
+        assertThat(proposal.change().lines()).singleElement().satisfies(line -> {
+            assertThat(line.name()).isEqualTo("Reels");
+            assertThat(line.after()).contains("Made-up Reel A").contains("Made-up Reel B");
+        });
+
+        assertThat(yes(proposal.id())).hasStatusOk().bodyJson().extractingPath("$.text").asString()
+                .startsWith("Tonight's session is open in Tonight.");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM practice_session", Integer.class)).isZero();
+        assertThat(undo(proposal.id())).hasStatus(HttpStatus.CONFLICT);
     }
 }

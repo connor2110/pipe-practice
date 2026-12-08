@@ -67,6 +67,9 @@ beforeEach(() => {
     if (path === '/api/assistant/proposals/p-6/undo') return Response.json({ text: 'Put 2 back as they were.', added: 2, left: [] })
     if (path === '/api/assistant/proposals/p-7/apply') return Response.json({ text: 'Archived 2 things.', added: 2, left: [] })
     if (path === '/api/assistant/proposals/p-7/undo') return Response.json({ text: 'Restored 2 things again.', added: 2, left: [] })
+    if (path === '/api/assistant/proposals/p-9/apply') {
+      return Response.json({ text: "Tonight's session is open in Tonight. Nothing is saved until you start it.", added: 0, left: [] })
+    }
     if (path === '/api/tune-types') return Response.json(types)
     if (path === '/api/formats') return Response.json(formats)
     if (path === '/api/fixed-sets') return Response.json([])
@@ -252,6 +255,32 @@ test("archiving, the plans' order and settings show what changes, are done on a 
   expect(within(settings).getByText('30 minutes → 45 minutes')).toBeInTheDocument()
   await userEvent.click(within(panel).getByRole('button', { name: "Don't" }))
   expect(calls.some((call) => call.path === '/api/assistant/proposals/p-8/apply')).toBe(false)
+})
+
+test('tonight, as proposed, opens in Tonight on a yes, with no Undo; not while a session is under way', async () => {
+  const tonightReply = () => Response.json({
+    text: "Here's tonight: 25 minutes of the Weekend plan.", stoppedEarly: false, allowance,
+    proposals: [{ id: 'p-9', kind: 'TONIGHT', tunes: null, plan: null, tonight: { minutes: 25, planId: 3 },
+      change: { title: 'Tonight: Weekend, 25 minutes', action: 'Open in Tonight',
+        lines: [{ name: 'Slow air', before: '', after: 'Made-up Air' }] } }],
+  })
+  replies.push(tonightReply, tonightReply)
+  let underWay = true
+  const open = vi.fn(() => true)
+  render(<Assistant shown onChanged={vi.fn()} tonight={{ canOpen: () => !underWay, open }} />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Assistant' }))
+  const panel = screen.getByRole('dialog', { name: 'Assistant' })
+
+  await userEvent.type(within(panel).getByLabelText('Message'), '25 minutes of the Weekend plan{Enter}')
+  expect(await within(panel).findByText('Made-up Air')).toBeInTheDocument()
+  await userEvent.click(within(panel).getByRole('button', { name: 'Open in Tonight' }))
+  expect(await within(panel).findByText(/You've a session under way in Tonight/)).toBeInTheDocument()
+  expect(calls.some((call) => call.path === '/api/assistant/proposals/p-9/apply')).toBe(false)
+
+  underWay = false
+  await userEvent.click(within(panel).getByRole('button', { name: 'Open in Tonight' }))
+  await waitFor(() => expect(open).toHaveBeenCalledWith({ minutes: 25, planId: 3 }))
+  expect(within(panel).queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
 })
 
 test('a file can be shared to help improve Birl: unticked until the piper ticks it, and only for that file', async () => {

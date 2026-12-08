@@ -2,6 +2,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 import { App } from '../App'
+import { Tonight } from './Tonight'
 import type { Progress, Recommendation } from '../api'
 
 // Made-up answers from the API: an MSR and a piobaireachd.
@@ -82,6 +83,18 @@ beforeEach(() => {
 })
 
 const writes = () => calls.filter((call) => !call.startsWith('GET') && !call.includes('/recommend'))
+
+test('opened with a length and plan the assistant proposed, Tonight asks the engine for those, and keeps nothing for offline', async () => {
+  render(<Tonight date="2026-12-05" onFocus={vi.fn()} asked={{ minutes: 25, planId: 3 }} />)
+  expect(await screen.findByRole('button', { name: 'Start playing' })).toBeInTheDocument()
+
+  const bodies = (fetch as unknown as { mock: { calls: [string, RequestInit | undefined][] } }).mock.calls
+    .filter(([path]) => path === '/api/sessions/recommend')
+    .map(([, init]) => JSON.parse(String(init?.body)) as { minutes?: number; sessionPlanId?: number })
+  expect(bodies[0]).toEqual({ date: '2026-12-05', minutes: 25, sessionPlanId: 3 })
+  // Only the usual session is kept for opening offline.
+  expect(localStorage.getItem('birl.recommendation')).toBeNull()
+})
 
 test('ticking a tune logs it at once, starting the session first', async () => {
   render(<App date="2026-12-05" />)

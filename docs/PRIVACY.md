@@ -72,6 +72,7 @@ When you use it, Birl sends Anthropic:
   you've played each tune in the last four weeks, and the date you last played it;
 - **when you ask it to correct a night in your log**: that one night, what you played on it and
   what you didn't. (Logging a new night sends only what you tell it.)
+- **when you ask it for tonight's session**: the tunes Birl recommends for tonight.
 
 Birl doesn't send your name, your email address, your tunes' notes, or the rest of your practice
 log (which other nights you practised, and what you played on each).
