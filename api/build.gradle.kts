@@ -45,7 +45,7 @@ tasks.test {
 }
 
 val modelEval by tasks.registering(Test::class) {
-    description = "Runs the assistant against the model test set (needs ANTHROPIC_API_KEY; its database runs as a plain process, no Docker)."
+    description = "Runs the assistant against the model test set (needs ANTHROPIC_API_KEY; the PostgreSQL 18 container where Docker runs, else embedded PostgreSQL 17)."
     group = "verification"
     testClassesDirs = sourceSets.test.get().output.classesDirs
     classpath = sourceSets.test.get().runtimeClasspath

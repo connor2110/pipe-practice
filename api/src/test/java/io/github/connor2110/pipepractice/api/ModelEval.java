@@ -21,7 +21,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
-import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -30,6 +29,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -55,6 +55,9 @@ import tools.jackson.databind.ObjectMapper;
 @SpringBootTest(properties = "spring.datasource.hikari.maximum-pool-size=4")
 @AutoConfigureMockMvc
 @Tag("model-eval")
+// The context (and its pool on the database) closes after the test; the embedded database stops
+// after that, when the JVM exits (Zonky's own shutdown hook), so nothing is cut off under the pool.
+@DirtiesContext
 @EnabledIfEnvironmentVariable(named = "ANTHROPIC_API_KEY", matches = ".+")
 class ModelEval {
 
@@ -87,12 +90,6 @@ class ModelEval {
         registry.add("spring.datasource.password", () -> "postgres");
     }
 
-    @AfterAll
-    static void stopDatabase() throws IOException {
-        if (database != null) {
-            database.close();
-        }
-    }
 
     /** One test: a message (with a file, or earlier turns), and what a good answer proposes. */
     record Case(String id, String about, String message, List<Assistant.Turn> history, FileSpec file,
