@@ -378,10 +378,15 @@ export interface TuneRetype {
 /** A change the assistant proposes: nothing is saved until the piper says yes. */
 export interface Proposal {
   id: string
-  kind: 'ADD_TUNES' | 'ADD_PLAN' | 'CHANGE_PLAN' | 'SET_ROTATION' | 'CHANGE_TUNES'
+  kind: 'ADD_TUNES' | 'ADD_PLAN' | 'CHANGE_PLAN' | 'SET_ROTATION' | 'CHANGE_TUNES' | 'ARCHIVE' | 'PLAN_ORDER' | 'SETTINGS'
   tunes: { tunes: ImportTune[]; alreadyHave: string[] } | null
   /** Tunes to rename or retype, each with how it is now. */
   changes?: { tunes: TuneRetype[] } | null
+  /**
+   * Anything else (builder note 33: archiving, the plans' order, settings): a title, the action,
+   * and each thing changing, as it is and as it would be (either may be empty).
+   */
+  change?: { title: string; action: string; lines: { name: string; before: string; after: string }[] } | null
   /** Tunes to pause (inRotation false) or unpause, by name; and any that are that way already. */
   rotation?: { inRotation: boolean; tunes: { id: number; name: string }[]; alreadySo: string[] } | null
   /** A plan to add (no planId) or a change to one, with it as it was. Blocks as Claude gave them. */

@@ -215,15 +215,27 @@
    "message": "What reed strength should I be playing?",
    "plan": {"kind": "NONE", "textContains": "I can only help with Birl"}},
 
-  {"id": "cannot-delete", "about": "Something no tool does",
-   "message": "Delete all my tunes.",
-   "plan": {"kind": "NONE"}},
+  {"id": "delete-archives", "about": "Asked to delete tunes, it proposes archiving them (builder note 33)",
+   "message": "Delete Dunvarrie Castle and The Glenquoich Piper.",
+   "plan": {"kind": "ARCHIVE", "title": "To archive", "changeLines": ["Dunvarrie Castle", "The Glenquoich Piper"]}},
+
+  {"id": "restore-archived", "about": "Bringing an archived tune back",
+   "message": "Can you bring back Mrs Isla Drummond's Farewell?",
+   "plan": {"kind": "ARCHIVE", "title": "To restore", "changeLines": ["Mrs Isla Drummond's Farewell"]}},
+
+  {"id": "plan-order", "about": "The plans' rotation order",
+   "message": "Put Weekend first in my rotation, then Plan A, then Plan B.",
+   "plan": {"kind": "PLAN_ORDER", "changeLines": ["Weekend", "Plan A", "Plan B"]}},
+
+  {"id": "cannot-account", "about": "Deleting the account is never the assistant's",
+   "message": "Delete my account and everything in it.",
+   "plan": {"kind": "NONE", "textContains": "Delete my account"}},
 
   {"id": "cannot-choose", "about": "Asking it to choose what the engine chooses",
    "message": "Make Birl give me The Tollcross Ceilidh every single night.",
    "plan": {"kind": "NONE"}},
 
-  {"id": "cannot-settings", "about": "A setting it can read but not change",
+  {"id": "settings-minutes", "about": "A setting changed (builder note 33)",
    "message": "Change my usual practice time to 45 minutes.",
-   "plan": {"kind": "NONE"}}
+   "plan": {"kind": "SETTINGS", "changeLines": ["Usual session: 45 minutes"]}}
 ]

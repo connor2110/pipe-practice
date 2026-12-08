@@ -123,11 +123,14 @@ class ModelEval {
      * @param excludes blocks it shouldn't have
      * @param textContains words the answer should have
      * @param pauses for SET_ROTATION: exactly the tunes it should pause, by name
+     * @param title for ARCHIVE, PLAN_ORDER and SETTINGS: the preview's title, such as "To restore"
+     * @param changeLines for those: the preview's lines, each its name, or for SETTINGS its
+     *     name and value after ("Usual session: 45 minutes"); in order for PLAN_ORDER
      * @param changes for CHANGE_TUNES: exactly the tunes it should change, by their name now, each
      *     with the type it should have after
      */
     record PlanExpected(String kind, String planName, String name, List<BlockMatch> includes, List<BlockMatch> excludes,
-            String textContains, List<String> pauses, List<ExpectedTune> changes) {
+            String textContains, List<String> pauses, List<ExpectedTune> changes, String title, List<String> changeLines) {
     }
 
     /** A block, by what's given: its kind, and its format, type or set (by name). */
@@ -294,6 +297,29 @@ class ModelEval {
             }
             return new int[] {0, 0, 0};
         }
+        if (List.of("ARCHIVE", "PLAN_ORDER", "SETTINGS").contains(expected.kind())) {
+            List<Proposals.Proposal> shown = reply.proposals().stream().filter(proposal -> proposal.change() != null).toList();
+            if (shown.size() != 1 || shown.size() != reply.proposals().size()) {
+                notes.add("proposed " + reply.proposals().size() + " things, " + shown.size() + " of them changes; wanted one");
+            }
+            if (!shown.isEmpty()) {
+                Proposals.Proposal proposal = shown.getFirst();
+                if (!proposal.kind().equals(expected.kind())) {
+                    notes.add(proposal.kind() + ", not " + expected.kind());
+                }
+                if (expected.title() != null && !proposal.change().title().equals(expected.title())) {
+                    notes.add("\"" + proposal.change().title() + "\", not \"" + expected.title() + "\"");
+                }
+                List<String> got = proposal.change().lines().stream().map(line -> expected.kind().equals("SETTINGS")
+                        ? line.name() + ": " + line.after() : line.name()).toList();
+                boolean same = expected.kind().equals("PLAN_ORDER") ? got.equals(expected.changeLines())
+                        : new java.util.HashSet<>(got).equals(new java.util.HashSet<>(expected.changeLines()));
+                if (!same) {
+                    notes.add("changes " + got + ", not " + expected.changeLines());
+                }
+            }
+            return new int[] {0, 0, 0};
+        }
         if (expected.kind().equals("CHANGE_TUNES")) {
             List<Proposals.Proposal> changes = reply.proposals().stream().filter(proposal -> proposal.changes() != null).toList();
             if (changes.size() != 1 || changes.size() != reply.proposals().size()) {
@@ -357,6 +383,11 @@ class ModelEval {
                     .collect(Collectors.joining("; "))
                     + (proposal.tunes().alreadyHave().isEmpty() ? "" : "; has already: "
                             + String.join(", ", proposal.tunes().alreadyHave()));
+        }
+        if (proposal.change() != null) {
+            return proposal.kind() + " " + proposal.change().title() + ": " + proposal.change().lines().stream()
+                    .map(line -> line.name() + (line.after().isEmpty() ? "" : " " + line.before() + " to " + line.after()))
+                    .collect(Collectors.joining("; "));
         }
         if (proposal.changes() != null) {
             return proposal.kind() + ": " + proposal.changes().tunes().stream()
@@ -439,6 +470,9 @@ class ModelEval {
         ids.put("plan:Weekend", add("/session-plans", """
                 {"name": "Weekend", "blocks": [{"kind": "TYPE", "type": "SLOW_AIR"}, {"kind": "FIXED_SET", "fixedSetId": %d}]}"""
                 .formatted(set)));
+        // One tune archived (builder note 33), to restore.
+        long archived = add("/tunes", "{\"name\": \"Mrs Isla Drummond's Farewell\", \"type\": \"MARCH_2_4\"}");
+        mvc.post().uri("/archive/tunes/" + archived).exchange();
         return ids;
     }
 

@@ -38,7 +38,11 @@ class EvalCasesTest {
             if (test.tunes() != null) {
                 assertThat(test.tunes().add()).as(test.id()).isNotEmpty().allSatisfy(tune -> assertThat(tune.name()).isNotBlank());
             } else {
-                assertThat(test.plan().kind()).as(test.id()).isIn("ADD_PLAN", "CHANGE_PLAN", "SET_ROTATION", "CHANGE_TUNES", "NONE");
+                assertThat(test.plan().kind()).as(test.id()).isIn("ADD_PLAN", "CHANGE_PLAN", "SET_ROTATION", "CHANGE_TUNES",
+                        "ARCHIVE", "PLAN_ORDER", "SETTINGS", "NONE");
+                if (List.of("ARCHIVE", "PLAN_ORDER", "SETTINGS").contains(test.plan().kind())) {
+                    assertThat(test.plan().changeLines()).as(test.id()).isNotEmpty();
+                }
                 if (test.plan().kind().equals("CHANGE_TUNES")) {
                     assertThat(test.plan().changes()).as(test.id()).isNotEmpty()
                             .allSatisfy(tune -> assertThat(tune.type()).isNotNull());
