@@ -138,12 +138,14 @@ export function Assistant({ shown, onChanged }: {
  * opened with the tune list the piper just picked, straight into its import preview. The round
  * button stays off at first run; this is the only way in there.
  */
-export function AssistantImport({ file, shared = false, allowance: given, onChanged, onClose }: {
+export function AssistantImport({ file, shared = false, allowance: given, onAllowance, onChanged, onClose }: {
   file: File
   /** The piper ticked "Share this list" before picking it. */
   shared?: boolean
-  /** This month's messages, from the status first run already loaded (which showed the link). */
+  /** This month's messages, as first run last knew them (its status, or the last reply's). */
   allowance: Allowance | null
+  /** Each reply's allowance, so first run's next import starts from it, not from a stale count. */
+  onAllowance?: (allowance: Allowance) => void
   onChanged: () => void
   onClose: () => void
 }) {
@@ -152,7 +154,10 @@ export function AssistantImport({ file, shared = false, allowance: given, onChan
   // would leave the piper with neither the panel nor the link.
   const [allowance, setAllowance] = useState<Allowance | null>(null)
   return (
-    <Panel allowance={allowance ?? given} online={online} onAllowance={setAllowance}
+    <Panel allowance={allowance ?? given} online={online} onAllowance={(now) => {
+      setAllowance(now)
+      onAllowance?.(now)
+    }}
       onChanged={onChanged} onClose={onClose} open startWith={file} startShared={shared} />
   )
 }
@@ -261,7 +266,8 @@ function Panel({ allowance, online, open, onAllowance, onChanged, onClose, start
     }
   }
 
-  function send(attached: File | null = file, shared: boolean = share) {
+  /** @param clearProblems the starting file, sent once possible: the line why it waited goes. */
+  function send(attached: File | null = file, shared: boolean = share, clearProblems = false) {
     if (pending) return
     if (attached !== null && attached.size > MAX_FILE_BYTES) {
       add({ who: 'problem', text: FILE_TOO_BIG })
@@ -270,6 +276,9 @@ function Panel({ allowance, online, open, onAllowance, onChanged, onClose, start
     const message = text.trim() || (attached !== null ? 'Add the tunes in this file.' : '')
     if (message === '') return
     const before = history()
+    if (clearProblems) {
+      setEntries((now) => now.filter((entry) => entry.who !== 'problem'))
+    }
     add({ who: 'piper', text: message, file: attached?.name })
     setText('')
     setFile(null)
@@ -279,14 +288,15 @@ function Panel({ allowance, online, open, onAllowance, onChanged, onClose, start
 
   // A file picked before the panel opened (first run's "Add tunes from a file"): sent once, at once,
   // unless the send button's own checks (online, a message left this month) say no (startBlocked).
+  // Held back for being offline, it goes when the phone is back online.
   const started = useRef(false)
   useEffect(() => {
     if (startWith === undefined || started.current || startBlocked !== null) return
     started.current = true
-    send(startWith, startShared)
-    // Once, on opening; send reads the state of that first render.
+    send(startWith, startShared, true)
+    // Once, when it can go; send reads the state of the render it runs after.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [startWith])
+  }, [startWith, online])
 
   async function apply(proposal: Proposal) {
     setStates((now) => ({ ...now, [proposal.id]: { at: 'saving' } }))

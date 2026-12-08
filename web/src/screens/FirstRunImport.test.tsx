@@ -1,8 +1,9 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 import type { AssistantReply, Tune, TuneTypeInfo } from '../api'
 import { App } from '../App'
+import { AssistantImport } from './Assistant'
 import { FirstRun } from './FirstRun'
 
 // Made-up data throughout.
@@ -24,12 +25,18 @@ const imported: Tune[] = [
 ]
 
 let enabled: boolean
+/** Messages left after a reply. */
+let replyLeft: number
 let allowanceLeft: number
 let applied: boolean
 let sent: { message: string; file?: { name: string } }[]
 
+// Restored after every test, passed or failed, so an offline stand-in never outlives its test.
+afterEach(() => vi.restoreAllMocks())
+
 beforeEach(() => {
   enabled = true
+  replyLeft = 39
   allowanceLeft = 40
   applied = false
   sent = []
@@ -45,7 +52,7 @@ beforeEach(() => {
     if (path.startsWith('/api/progress')) return Response.json({ streaks: { current: 0, longest: 0 }, nextPlan: null, tunes: [], fixedSets: [] })
     if (path === '/api/assistant/messages') {
       sent.push(JSON.parse(String(init?.body)))
-      return Response.json(reply)
+      return Response.json({ ...reply, allowance: { ...reply.allowance, used: 40 - replyLeft, left: replyLeft } })
     }
     if (path === '/api/assistant/proposals/p-1/apply') {
       applied = true
@@ -117,6 +124,40 @@ test('closing an import unticks the box, so the next file is shared only if tick
 
   expect((sent[0] as { share?: boolean }).share).toBe(true)
   expect((sent[1] as { share?: boolean }).share).toBeUndefined()
+})
+
+test('an import that used the last message leaves the next file unsent, saying when they start again', async () => {
+  replyLeft = 0
+  render(<FirstRun onDone={vi.fn()} />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Add tunes from a file' }))
+  await userEvent.upload(screen.getByLabelText('Tune list file'), new File(['Made-up Reel'], 'one.txt', { type: 'text/plain' }))
+  const first = await screen.findByRole('dialog', { name: 'Assistant' })
+  await within(first).findByText('I found 2 tunes in your list.')
+  await userEvent.click(within(first).getByRole('button', { name: 'Close' }))
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Add tunes from a file' }))
+  await userEvent.upload(screen.getByLabelText('Tune list file'), new File(['Made-up Jig'], 'two.txt', { type: 'text/plain' }))
+  const second = await screen.findByRole('dialog', { name: 'Assistant' })
+  expect(await within(second).findByRole('alert')).toHaveTextContent("You've used this month's 40 messages.")
+  expect(sent).toHaveLength(1)
+})
+
+test('a file held back offline goes when the phone is back online', async () => {
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  render(<AssistantImport file={new File(['Made-up Reel'], 'tunes.txt', { type: 'text/plain' })} allowance={null}
+    onChanged={vi.fn()} onClose={vi.fn()} />)
+  const panel = await screen.findByRole('dialog', { name: 'Assistant' })
+  expect(within(panel).getByRole('alert')).toHaveTextContent("You're offline.")
+  expect(sent).toHaveLength(0)
+
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
+  act(() => {
+    window.dispatchEvent(new Event('online'))
+  })
+  expect(await within(panel).findByText('I found 2 tunes in your list.')).toBeInTheDocument()
+  expect(sent).toHaveLength(1)
+  // The line saying why it waited is gone: it's sent now.
+  expect(within(panel).queryByRole('alert')).not.toBeInTheDocument()
 })
 
 test('with the assistant off on the server, there is no link', async () => {

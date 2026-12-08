@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { friendlyError, api, type Tune, type TuneType, type TuneTypeInfo } from '../api'
+import { friendlyError, api, type Allowance, type Tune, type TuneType, type TuneTypeInfo } from '../api'
 import { minutesAndSeconds, typeChip, typeHeading } from '../format'
 import { useLoad } from '../useLoad'
 import { useOnline } from '../useOnline'
@@ -60,6 +60,8 @@ function AddTunes({ types, tunes, onAdded, onImported, onNext }: {
   const assistant = useLoad(() => api.assistant().catch(() => ({ enabled: false, allowance: null })), 'first-run-assistant')
   const picker = useRef<HTMLInputElement>(null)
   const [importing, setImporting] = useState<File | null>(null)
+  // The allowance as the last import's reply left it, so the next import starts from that.
+  const [allowance, setAllowance] = useState<Allowance | null>(null)
   // "Share this list": ticked (or not) before the file is picked, as the file goes at once.
   const [share, setShare] = useState(false)
   const [type, setType] = useState<TuneType>('MARCH_2_4')
@@ -117,7 +119,8 @@ function AddTunes({ types, tunes, onAdded, onImported, onNext }: {
         </>
       )}
       {importing !== null && assistant.state === 'ready' && (
-        <AssistantImport file={importing} shared={share} allowance={assistant.value.allowance} onChanged={onImported}
+        <AssistantImport file={importing} shared={share} allowance={allowance ?? assistant.value.allowance}
+          onAllowance={setAllowance} onChanged={onImported}
           onClose={() => {
             setImporting(null)
             // Unticked again for the next file: consent is given for each list.

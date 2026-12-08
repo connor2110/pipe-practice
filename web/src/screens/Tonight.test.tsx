@@ -376,7 +376,9 @@ test('offline mid-session: no block and no error, the ticks kept on the phone an
   await screen.findByRole('button', { name: 'Strathspey A: not played' })
   act(() => goOnline(false))
   failingStarts = 1
-  expect(screen.getByRole('region', { name: 'Offline' })).toBeInTheDocument()
+  // Waited for, not checked at once: under load the phone's offline state can land a moment later
+  // (the occasional failure of this test).
+  expect(await screen.findByRole('region', { name: 'Offline' })).toBeInTheDocument()
 
   await userEvent.click(screen.getByRole('button', { name: 'Strathspey A: not played' }))
   await waitFor(() => expect(writes()).toEqual(['POST /api/sessions']))
