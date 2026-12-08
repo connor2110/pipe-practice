@@ -1263,4 +1263,21 @@
     background: #131314;
     color: #e3e3e3;
   }
+/* The admin's shared tune lists: each a hairline row; a list's text as it was read. */
+.shared-list {
+  padding: 12px 0;
+}
+
+.shared-list p {
+  margin: 4px 0;
+}
+
+.shared-text {
+  max-height: 320px;
+  overflow: auto;
+  padding: 8px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  font-size: 13px;
+  white-space: pre-wrap;
 }

@@ -377,6 +377,9 @@ Document it with OpenAPI.
 
 ## 9. Decided (3-5 Dec 2026)
 
+- **The admin** (8 Dec 2026). The review of tune names pipers added, and the tune lists they
+  shared, are the admin's alone: the accounts named in `BIRL_ADMIN_ACCOUNTS` on the server (their
+  numbers). Unset, nobody is an admin; with sign-in off, everyone is. Anyone else gets a 403.
 - **The assistant uses Claude Haiku 5.5** (`claude-haiku-5-5`; Connor, 6 Dec 2026, after the
   model test: Sonnet 5.5 passed 24 of 27 and Haiku 21 of 27, at about a sixteenth of the cost).
   The model test can still run either (`BIRL_ASSISTANT_MODEL`), to compare again later. The

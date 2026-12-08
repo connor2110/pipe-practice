@@ -54,6 +54,9 @@ services:
       # /opt/birl/tune-names/ and set BIRL_TUNE_NAMES_FILE=/tune-names/tune-names.csv in .env;
       # left empty, there's no catalogue and names are plain typing.
       BIRL_TUNE_NAMES_FILE: ${BIRL_TUNE_NAMES_FILE:-}
+      # The admin (tune names to review, shared lists): their account number(s), comma-separated.
+      # Unset, nobody is an admin.
+      BIRL_ADMIN_ACCOUNTS: ${BIRL_ADMIN_ACCOUNTS:-}
     volumes:
       - ./tune-names:/tune-names:ro
     depends_on:
