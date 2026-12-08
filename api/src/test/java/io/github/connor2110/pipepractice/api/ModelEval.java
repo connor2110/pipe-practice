@@ -34,6 +34,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.testcontainers.DockerClientFactory;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 
@@ -58,16 +59,29 @@ import tools.jackson.databind.ObjectMapper;
 class ModelEval {
 
     /**
-     * Its own PostgreSQL, run as a plain process (Zonky's embedded binaries), not in Docker: so
-     * it runs on any machine with Java, the Surface included. Started once, stopped at the end.
+     * The test's database. Where Docker runs (CI, the main PC), the shared PostgreSQL 18 container,
+     * as every other database test has. Where it doesn't (the Surface), PostgreSQL 17 run as a plain
+     * process (Zonky's embedded binaries): PostgreSQL 18's Windows binaries crash creating a
+     * database there (8 Dec 2026). That's a deliberate exception for this one test, which checks the
+     * assistant, not the database (Connor, 8 Dec 2026; PLAN.md section 9). Started once, stopped at
+     * the end; the run says which it used.
      */
     private static EmbeddedPostgres database;
 
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry registry) throws IOException {
+        if (DockerClientFactory.instance().isDockerAvailable()) {
+            PostgresContainer.POSTGRES.start();
+            System.out.println("Model test database: PostgreSQL 18 in Docker");
+            registry.add("spring.datasource.url", PostgresContainer.POSTGRES::getJdbcUrl);
+            registry.add("spring.datasource.username", PostgresContainer.POSTGRES::getUsername);
+            registry.add("spring.datasource.password", PostgresContainer.POSTGRES::getPassword);
+            return;
+        }
         if (database == null) {
             database = EmbeddedPostgres.builder().start();
         }
+        System.out.println("Model test database: embedded PostgreSQL 17 (no Docker here)");
         registry.add("spring.datasource.url", () -> database.getJdbcUrl("postgres", "postgres"));
         registry.add("spring.datasource.username", () -> "postgres");
         registry.add("spring.datasource.password", () -> "postgres");

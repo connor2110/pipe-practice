@@ -58,9 +58,10 @@ whether a 45-minute plan really fits in 45 minutes, or whether the wording is cl
 
 ## Running it
 
-Its database is its own PostgreSQL, run as a plain process (Zonky's embedded binaries), so it needs
-no Docker and runs on any machine with Java, the Surface included. It needs the API key, which
-never goes in the repo.
+Its database is the shared PostgreSQL 18 container where Docker runs (CI, the main PC). Where it
+doesn't, such as the Surface, it's an embedded PostgreSQL 17 run as a plain process, as 18's
+Windows binaries crash there (PLAN.md section 9). The run prints which it used. It needs the API
+key, which never goes in the repo.
 
 ```sh
 export ANTHROPIC_API_KEY=...            # from the git-ignored .env
