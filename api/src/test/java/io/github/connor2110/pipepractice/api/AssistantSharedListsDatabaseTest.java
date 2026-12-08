@@ -85,6 +85,18 @@ class AssistantSharedListsDatabaseTest {
     }
 
     @Test
+    void aSharedFileFullOfNulCharactersIsStillAnsweredAndKeptWithoutThem() {
+        // A UTF-16 text file (Notepad's "Unicode"), which Birl reads as UTF-8: a NUL after each letter.
+        String data = Base64.getEncoder().encodeToString("Made-up Reel".getBytes(StandardCharsets.UTF_16LE));
+        var reply = mvc.post().uri("/assistant/messages").contentType(MediaType.APPLICATION_JSON).content("""
+                {"history": [], "message": "Add these", "file": {"name": "unicode.txt", "data": "%s"}, "share": true}
+                """.formatted(data)).exchange();
+
+        assertThat(reply).hasStatusOk().bodyJson().extractingPath("$.text").isEqualTo("I found 1 tune.");
+        assertThat(jdbc.queryForList("SELECT text FROM shared_tune_list", String.class)).containsExactly("Made-up Reel");
+    }
+
+    @Test
     void aSharedListIsInTheDownloadAndSettingsDeletesThem() {
         send("tunes.csv", "Name,Type\nMade-up Reel,Reel", true);
 

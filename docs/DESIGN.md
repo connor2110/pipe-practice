@@ -662,7 +662,7 @@ plans and settings.
    else is declined.
 8. **Limits.** A monthly message allowance per piper, a size and type limit on
    uploads, and a cap on how long one request can run. Uploads are not kept after
-   they are read.
+   they are read, unless the piper ticks "Share this list" (8 Dec 2026, "Sharing a list" below).
 9. **A record.** What the assistant changed is logged for the piper, and can be
    undone.
 

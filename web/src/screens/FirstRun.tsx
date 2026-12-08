@@ -118,7 +118,11 @@ function AddTunes({ types, tunes, onAdded, onImported, onNext }: {
       )}
       {importing !== null && assistant.state === 'ready' && (
         <AssistantImport file={importing} shared={share} allowance={assistant.value.allowance} onChanged={onImported}
-          onClose={() => setImporting(null)} />
+          onClose={() => {
+            setImporting(null)
+            // Unticked again for the next file: consent is given for each list.
+            setShare(false)
+          }} />
       )}
 
       {types.map((t) => {

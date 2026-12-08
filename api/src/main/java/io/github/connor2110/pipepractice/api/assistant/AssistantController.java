@@ -3,6 +3,8 @@ package io.github.connor2110.pipepractice.api.assistant;
 import io.github.connor2110.pipepractice.api.ConflictException;
 import io.github.connor2110.pipepractice.engine.model.TuneType;
 import jakarta.validation.Valid;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -27,6 +29,8 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/assistant")
 class AssistantController {
+
+    private static final Logger LOG = LoggerFactory.getLogger(AssistantController.class);
 
     /**
      * @param allowance this month's messages, when the assistant is on
@@ -128,7 +132,13 @@ class AssistantController {
         }
         allowance.spent(month, reply.usage());
         if (file != null && Boolean.TRUE.equals(body.share())) {
-            shared.keep(file, reply);
+            // A copy for improving Birl, kept on the side: if it can't be kept, the piper still
+            // gets the answer they've used a message on.
+            try {
+                shared.keep(file, reply);
+            } catch (RuntimeException notKept) {
+                LOG.warn("A shared tune list couldn't be kept", notKept);
+            }
         }
         return new MessageReply(reply.text(), reply.usage(), reply.stoppedEarly(), reply.proposals(), allowance.current());
     }
