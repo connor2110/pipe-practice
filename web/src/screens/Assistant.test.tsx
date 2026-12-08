@@ -170,6 +170,30 @@ test('pausing names the tunes, with the action and "Don\'t", and is saved on a y
   expect(await within(panel).findByText('Paused 2 tunes.')).toBeInTheDocument()
 })
 
+test('a file can be shared to help improve Birl: unticked until the piper ticks it, and only for that file', async () => {
+  const panel = await openIt()
+  const upload = (name: string) => userEvent.upload(within(panel).getByLabelText('Tune list'),
+    new File(['Made-up Reel'], name, { type: 'text/plain' }))
+
+  await upload('first.txt')
+  const box = within(panel).getByRole('checkbox', { name: /Share this list to help improve Birl/ })
+  expect(box).not.toBeChecked()
+  expect(within(panel).getByText(/A copy is kept with your account/)).toBeInTheDocument()
+  await userEvent.click(box)
+  await userEvent.click(within(panel).getByRole('button', { name: 'Send' }))
+  await within(panel).findByText('I found 3 new tunes in your list.')
+
+  // The next file starts unticked again, and goes without sharing.
+  await upload('second.txt')
+  expect(within(panel).getByRole('checkbox', { name: /Share this list/ })).not.toBeChecked()
+  await userEvent.click(within(panel).getByRole('button', { name: 'Send' }))
+  await waitFor(() => expect(calls.filter((call) => call.path === '/api/assistant/messages')).toHaveLength(2))
+
+  const [first, second] = calls.filter((call) => call.path === '/api/assistant/messages').map((call) => call.body as { share?: boolean })
+  expect(first?.share).toBe(true)
+  expect(second?.share).toBeUndefined()
+})
+
 test('Cancel saves nothing', async () => {
   const panel = await openIt()
   await userEvent.type(within(panel).getByLabelText('Message'), 'Add these{Enter}')

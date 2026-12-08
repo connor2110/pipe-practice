@@ -21,7 +21,7 @@ public class AccountData {
     /**
      * Everything kept for the account, as one JSON document: the account, settings and usual
      * lengths, tunes, fixed sets with their tunes, own formats with their slots, plans with their
-     * blocks, the log with its items and tunes, and the assistant's proposals and monthly counts. PostgreSQL writes it (to_jsonb), so every
+     * blocks, the log with its items and tunes, the assistant's proposals and monthly counts, and any tune lists shared. PostgreSQL writes it (to_jsonb), so every
      * column is there as stored; the account's id is left out of each row.
      */
     @Transactional(readOnly = true)
@@ -69,7 +69,10 @@ public class AccountData {
                   'assistantProposals', (SELECT coalesce(jsonb_agg(to_jsonb(ap) - 'account_id' ORDER BY ap.created_at), '[]')
                                          FROM assistant_proposal ap WHERE ap.account_id = ?1),
                   'assistantMonths', (SELECT coalesce(jsonb_agg(to_jsonb(am) - 'account_id' ORDER BY am.month), '[]')
-                                      FROM assistant_month am WHERE am.account_id = ?1)
+                                      FROM assistant_month am WHERE am.account_id = ?1),
+                  'sharedTuneLists', (SELECT coalesce(jsonb_agg(to_jsonb(sl) - 'account_id' - 'pdf'
+                                        || jsonb_build_object('pdf', encode(sl.pdf, 'base64')) ORDER BY sl.shared_at), '[]')
+                                      FROM shared_tune_list sl WHERE sl.account_id = ?1)
                 ))
                 """;
 

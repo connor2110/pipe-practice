@@ -662,7 +662,7 @@ plans and settings.
    else is declined.
 8. **Limits.** A monthly message allowance per piper, a size and type limit on
    uploads, and a cap on how long one request can run. Uploads are not kept after
-   they are read.
+   they are read, unless the piper ticks "Share this list" (8 Dec 2026, "Sharing a list" below).
 9. **A record.** What the assistant changed is logged for the piper, and can be
    undone.
 
@@ -705,6 +705,11 @@ Drawn by the planning session on the design canvas (6 Dec 2026), six boards unde
   below, and confirms. The tunes then appear in step 1's list and count towards
   "Next". The round chat button itself still stays off first run. The link shows
   only when the assistant is on and the piper is online. Not drawn on the canvas.
+- **Sharing a list.** Decided by Connor (8 Dec 2026): wherever a tune list is sent (first
+  run's "Add tunes from a file", or a file attached in the panel), a box "Share this list to
+  help improve Birl", with a small line under it: "A copy is kept with your account so Birl's
+  imports can get better. You can delete it in Settings." It's unticked until the piper ticks it,
+  each time. Settings shows "Delete the tune lists I've shared (N)" while there are any.
 - **Open.** A panel titled "Assistant" with "Close": a full-height sheet on a phone,
   a side panel on a wide screen. Before anything is asked it shows one sentence
   ("Ask me to change your tunes, sets, plans or settings. I'll show you every change

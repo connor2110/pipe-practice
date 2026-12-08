@@ -88,6 +88,37 @@ test('a new piper adds their tunes from a file: the import opens with it, and th
   expect(screen.queryByRole('dialog', { name: 'Assistant' })).not.toBeInTheDocument()
 })
 
+test('at first run the piper can tick "Share this list" before picking the file, and it goes shared', async () => {
+  render(<FirstRun onDone={vi.fn()} />)
+  const box = await screen.findByRole('checkbox', { name: /Share this list to help improve Birl/ })
+  expect(box).not.toBeChecked()
+  await userEvent.click(box)
+  await userEvent.click(screen.getByRole('button', { name: 'Add tunes from a file' }))
+  await userEvent.upload(screen.getByLabelText('Tune list file'), new File(['Made-up Reel'], 'tunes.txt', { type: 'text/plain' }))
+
+  const panel = await screen.findByRole('dialog', { name: 'Assistant' })
+  await within(panel).findByText('I found 2 tunes in your list.')
+  expect((sent[0] as { share?: boolean }).share).toBe(true)
+})
+
+test('closing an import unticks the box, so the next file is shared only if ticked again', async () => {
+  render(<FirstRun onDone={vi.fn()} />)
+  await userEvent.click(await screen.findByRole('checkbox', { name: /Share this list/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'Add tunes from a file' }))
+  await userEvent.upload(screen.getByLabelText('Tune list file'), new File(['Made-up Reel'], 'one.txt', { type: 'text/plain' }))
+  const panel = await screen.findByRole('dialog', { name: 'Assistant' })
+  await within(panel).findByText('I found 2 tunes in your list.')
+  await userEvent.click(within(panel).getByRole('button', { name: 'Close' }))
+
+  expect(await screen.findByRole('checkbox', { name: /Share this list/ })).not.toBeChecked()
+  await userEvent.click(screen.getByRole('button', { name: 'Add tunes from a file' }))
+  await userEvent.upload(screen.getByLabelText('Tune list file'), new File(['Made-up Jig'], 'two.txt', { type: 'text/plain' }))
+  await within(await screen.findByRole('dialog', { name: 'Assistant' })).findByText('I found 2 tunes in your list.')
+
+  expect((sent[0] as { share?: boolean }).share).toBe(true)
+  expect((sent[1] as { share?: boolean }).share).toBeUndefined()
+})
+
 test('with the assistant off on the server, there is no link', async () => {
   enabled = false
   render(<FirstRun onDone={vi.fn()} />)

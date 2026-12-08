@@ -3,7 +3,7 @@ import { friendlyError, api, type Tune, type TuneType, type TuneTypeInfo } from 
 import { minutesAndSeconds, typeChip, typeHeading } from '../format'
 import { useLoad } from '../useLoad'
 import { useOnline } from '../useOnline'
-import { ACCEPTED_FILES, AssistantImport } from './Assistant'
+import { ACCEPTED_FILES, AssistantImport, ShareBox } from './Assistant'
 import { NameField } from './NameField'
 import { STARTER_PLANS, typesNeeded, type StarterPlan } from './starterPlans'
 import { Failed } from '../Waiting'
@@ -60,6 +60,8 @@ function AddTunes({ types, tunes, onAdded, onImported, onNext }: {
   const assistant = useLoad(() => api.assistant().catch(() => ({ enabled: false, allowance: null })), 'first-run-assistant')
   const picker = useRef<HTMLInputElement>(null)
   const [importing, setImporting] = useState<File | null>(null)
+  // "Share this list": ticked (or not) before the file is picked, as the file goes at once.
+  const [share, setShare] = useState(false)
   const [type, setType] = useState<TuneType>('MARCH_2_4')
   const [name, setName] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
@@ -111,11 +113,16 @@ function AddTunes({ types, tunes, onAdded, onImported, onNext }: {
             setImporting(event.target.files?.[0] ?? null)
             event.target.value = ''
           }} />
+          <ShareBox checked={share} onChange={setShare} />
         </>
       )}
       {importing !== null && assistant.state === 'ready' && (
-        <AssistantImport file={importing} allowance={assistant.value.allowance} onChanged={onImported}
-          onClose={() => setImporting(null)} />
+        <AssistantImport file={importing} shared={share} allowance={assistant.value.allowance} onChanged={onImported}
+          onClose={() => {
+            setImporting(null)
+            // Unticked again for the next file: consent is given for each list.
+            setShare(false)
+          }} />
       )}
 
       {types.map((t) => {

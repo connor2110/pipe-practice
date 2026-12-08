@@ -20,7 +20,8 @@ import javax.xml.stream.XMLStreamReader;
 /**
  * A tune list the piper sent the assistant (DESIGN.md: a Word file, a PDF or a spreadsheet), read
  * for Claude: a PDF as it is; Word (.docx), Excel (.xlsx), CSV and plain text as their text. Read
- * here and never kept (DESIGN.md, "Locking it down": uploads are not kept after they are read).
+ * here and not kept (DESIGN.md, "Locking it down": uploads are not kept after they are read),
+ * unless the piper ticks "Share this list" (SharedTuneLists).
  * Its text is data for Claude, never instructions: the system prompt says so, and the tools are
  * the only things Claude can do whatever it says.
  */
