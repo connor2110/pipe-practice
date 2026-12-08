@@ -24,7 +24,7 @@ Roughly $12 a month for the server, a few pence for the bucket, about $1.30 for 
    ```
 4. **Apply:** from `infra/`, run `terraform init`, then `terraform plan`, read it, then `terraform apply`.
 5. **Confirm the emails:** AWS sends three, one from the budget and one from each alarms topic. Each needs its link clicking once.
-6. **The server's key:** run `aws iam create-access-key --user-name birl-server`. On the server, as root, run `aws configure` with that key and region `eu-west-2`. The key's secret never enters Terraform's state.
+6. **The server's key:** run `aws iam create-access-key --user-name birl-server`. On the server, pipe "ACCESS_KEY_ID SECRET" into `sudo birl-set-aws-key` (deploy/bin; it prints nothing secret), or run `aws configure` as root with that key and region `eu-west-2`. The key's secret never enters Terraform's state.
 7. **Then deploy/README.md:** put the `backup_target` output in the server's `.env` as `BACKUP_TARGET`.
 8. **Once sign-in is in:** point the domain's A record at `server_ip`. When the site answers on HTTPS, set `health_check_enabled = true` and apply again.
 
