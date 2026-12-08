@@ -72,6 +72,7 @@ BIRL_ASSISTANT_MODEL=claude-haiku-5-5  ./gradlew :api:modelEval
 - Each run adds its results to `api/build/model-eval/` and rewrites `report.md` there. The report
   shows every run so far side by side: passes, tunes found, types right, steps, tokens, the median
   time, and the cost per message and per run.
+- `BIRL_EVAL_ONLY=plan-short-hj-air,plan-msr-45` runs only those cases, by id: a cheap check of one change.
 - `BIRL_EVAL_REPEATS=3` runs each case three times, to see how steady a model is (and costs three
   times as much).
 - The ordinary build never runs it: `gradlew build` and CI leave out the `model-eval` tag.
