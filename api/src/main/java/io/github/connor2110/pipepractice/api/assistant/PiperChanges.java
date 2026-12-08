@@ -392,13 +392,13 @@ public class PiperChanges {
         return done;
     }
 
-    private Proposals.Proposal save(String kind, Object payload, Change preview) {
+    Proposals.Proposal save(String kind, Object payload, Change preview) {
         ProposalEntity saved = proposals.save(new ProposalEntity(kind, json.writeValueAsString(payload)));
         return new Proposals.Proposal(saved.getId(), kind, null, null, null, null, preview);
     }
 
     /** Runs it in its own transaction, always rolled back: the refusal it meets, if any. */
-    private Optional<String> tryOut(Runnable change) {
+    Optional<String> tryOut(Runnable change) {
         try {
             dryRun.executeWithoutResult(status -> {
                 status.setRollbackOnly();
