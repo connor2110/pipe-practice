@@ -35,6 +35,9 @@ class AssistantChangesDatabaseTest {
     @Autowired
     private PiperChanges changes;
 
+    @Autowired
+    private io.github.connor2110.pipepractice.api.assistant.SetFormatChanges setsAndFormats;
+
     @BeforeEach
     void startEmpty() {
         Tables.empty(jdbc);
@@ -188,5 +191,84 @@ class AssistantChangesDatabaseTest {
         var proposal = changes.proposeSettings(new PiperChanges.SettingsAsked(40, null, null, null, false, null, null, null));
         send("PUT", "/settings", "{\"usualMinutes\": 50}");
         assertThat(yes(proposal.id())).hasStatus(HttpStatus.CONFLICT);
+    }
+
+    private static io.github.connor2110.pipepractice.api.assistant.SetFormatChanges.SetEdit set(Long id, String name,
+            boolean inRotation, Long... tuneIds) {
+        return new io.github.connor2110.pipepractice.api.assistant.SetFormatChanges.SetEdit(id,
+                new io.github.connor2110.pipepractice.api.fixedset.FixedSetService.FixedSetRequest(name, List.of(tuneIds),
+                        inRotation), null);
+    }
+
+    @Test
+    void setsAreMadeAndChangedOnAYesAndUndoPutsThemBackOrArchivesWhatItMade() {
+        long reelA = tune("Made-up Reel A");
+        long reelB = tune("Made-up Reel B");
+        long medley = id(send("POST", "/fixed-sets", "{\"name\": \"Made-up Medley\", \"tuneIds\": [" + reelA + ", " + reelB + "]}"));
+
+        var proposal = setsAndFormats.proposeSets(List.of(set(medley, "Made-up Medley", true, reelB, reelA),
+                set(null, "Made-up Pair", false, reelA, reelB)));
+        assertThat(proposal.kind()).isEqualTo("FIXED_SETS");
+        assertThat(proposal.change().action()).isEqualTo("Save 2 sets");
+        assertThat(proposal.change().lines()).containsExactly(
+                new PiperChanges.Line("Made-up Medley", "Made-up Medley: Made-up Reel A, Made-up Reel B",
+                        "Made-up Reel B, Made-up Reel A"),
+                new PiperChanges.Line("Made-up Pair", "New", "Made-up Reel A, Made-up Reel B (paused)"));
+        // The dry run saved nothing.
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM fixed_set", Integer.class)).isEqualTo(1);
+
+        assertThat(yes(proposal.id())).hasStatusOk().bodyJson().extractingPath("$.text").isEqualTo("Saved 2 sets.");
+        assertThat(mvc.get().uri("/fixed-sets").exchange()).bodyJson().isLenientlyEqualTo("""
+                [{"name": "Made-up Medley", "tuneIds": [%d, %d]}, {"name": "Made-up Pair", "inRotation": false}]
+                """.formatted(reelB, reelA));
+
+        assertThat(undo(proposal.id())).hasStatusOk().bodyJson().extractingPath("$.text")
+                .isEqualTo("Took back 2 sets (any it made are in Archived).");
+        assertThat(mvc.get().uri("/fixed-sets").exchange()).bodyJson().isLenientlyEqualTo("""
+                [{"name": "Made-up Medley", "tuneIds": [%d, %d]}]""".formatted(reelA, reelB));
+        assertThat(mvc.get().uri("/archive").exchange()).bodyJson().extractingPath("$.fixedSets[*].name").asArray()
+                .containsExactly("Made-up Pair");
+    }
+
+    @Test
+    void aSetTheScreenWouldRefuseIsRefusedWhenProposed() {
+        long reelA = tune("Made-up Reel A");
+        long reelB = tune("Made-up Reel B");
+        mvc.post().uri("/archive/tunes/" + reelB).exchange();
+
+        assertThatIllegalArgumentException().isThrownBy(() -> setsAndFormats.proposeSets(List.of(
+                set(null, "Made-up Pair", true, reelA, reelB)))).withMessageContaining("Made-up Reel B is archived");
+        assertThatIllegalArgumentException().isThrownBy(() -> setsAndFormats.proposeSets(List.of(
+                set(null, " ", true, reelA)))).withMessageContaining("name");
+        assertThatIllegalArgumentException().isThrownBy(() -> setsAndFormats.proposeSets(List.of(
+                set(999L, "Made-up Pair", true, reelA)))).withMessageContaining("No fixed set with id 999");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM fixed_set", Integer.class)).isZero();
+    }
+
+    @Test
+    void formatsAreMadeAndChangedOnAYesAndUndoPutsThemBack() {
+        long own = id(send("POST", "/formats", "{\"name\": \"Air and jig\", \"slots\": [\"SLOW_AIR\", \"JIG\"]}"));
+        var proposal = setsAndFormats.proposeFormats(List.of(
+                new io.github.connor2110.pipepractice.api.assistant.SetFormatChanges.FormatEdit(own,
+                        new io.github.connor2110.pipepractice.api.format.FormatService.FormatRequest("Air and jigs",
+                                List.of(TuneType.SLOW_AIR, TuneType.JIG, TuneType.JIG)), null),
+                new io.github.connor2110.pipepractice.api.assistant.SetFormatChanges.FormatEdit(null,
+                        new io.github.connor2110.pipepractice.api.format.FormatService.FormatRequest("Two reels",
+                                List.of(TuneType.REEL, TuneType.REEL)), null)));
+        assertThat(proposal.change().lines()).containsExactly(
+                new PiperChanges.Line("Air and jigs", "Air and jig: slow air, jig", "slow air, jig, jig"),
+                new PiperChanges.Line("Two reels", "New", "reel, reel"));
+
+        assertThat(yes(proposal.id())).hasStatusOk().bodyJson().extractingPath("$.text").isEqualTo("Saved 2 formats.");
+        assertThat(mvc.get().uri("/formats").exchange()).bodyJson().extractingPath("$[*].name").asArray()
+                .contains("Air and jigs", "Two reels");
+        assertThat(undo(proposal.id())).hasStatusOk();
+        assertThat(mvc.get().uri("/formats").exchange()).bodyJson().extractingPath("$[*].name").asArray()
+                .contains("Air and jig").doesNotContain("Air and jigs", "Two reels");
+        // A built-in format can't be changed.
+        assertThatIllegalArgumentException().isThrownBy(() -> setsAndFormats.proposeFormats(List.of(
+                new io.github.connor2110.pipepractice.api.assistant.SetFormatChanges.FormatEdit(own + 99,
+                        new io.github.connor2110.pipepractice.api.format.FormatService.FormatRequest("MSR",
+                                List.of(TuneType.REEL)), null)))).withMessageContaining("built-in ones can't be changed");
     }
 }

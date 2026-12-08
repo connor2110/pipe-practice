@@ -227,6 +227,14 @@
    "message": "Put Weekend first in my rotation, then Plan A, then Plan B.",
    "plan": {"kind": "PLAN_ORDER", "changeLines": ["Weekend", "Plan A", "Plan B"]}},
 
+  {"id": "set-new", "about": "A fixed set made from tunes the piper has",
+   "message": "Make a fixed set called Contest Medley: The Glenquoich Piper, then Kirsty Maclachlan's Strathspey, then The Tollcross Ceilidh.",
+   "plan": {"kind": "FIXED_SETS", "changeLines": ["Contest Medley"]}},
+
+  {"id": "format-new", "about": "A format of the piper's own",
+   "message": "Add a format called Air and Jig: a slow air then a jig.",
+   "plan": {"kind": "FORMATS", "changeLines": ["Air and Jig"]}},
+
   {"id": "cannot-account", "about": "Deleting the account is never the assistant's",
    "message": "Delete my account and everything in it.",
    "plan": {"kind": "NONE", "textContains": "Delete my account"}},
