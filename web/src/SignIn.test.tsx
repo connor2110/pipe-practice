@@ -65,6 +65,9 @@ test('with sign-in on and no one signed in, the sign-in screen comes first, with
 
   const google = await screen.findByRole('link', { name: 'Continue with Google' })
   expect(google).toHaveAttribute('href', '/api/oauth2/authorization/google')
+  // Google's own button: its G (no words of its own, so the link reads "Continue with Google").
+  expect(google).toHaveClass('google-button')
+  expect(google.querySelector('img')).toHaveAttribute('alt', '')
   expect(screen.queryByRole('link', { name: 'Continue with Apple' })).not.toBeInTheDocument()
   expect(screen.queryByRole('navigation', { name: 'Screens' })).not.toBeInTheDocument()
   // Nothing of the piper's is asked for before they sign in.
@@ -79,6 +82,16 @@ test('an email already with the other service says which to use, and offers it f
   expect(await screen.findByRole('alert')).toHaveTextContent('That email already has a Birl account through Apple. Continue with Apple to use it.')
   expect(screen.getByRole('link', { name: 'Continue with Apple' })).toHaveClass('primary-button')
   expect(screen.getByRole('link', { name: 'Continue with Google' })).not.toHaveClass('primary-button')
+})
+
+test('an email already with Google puts Google first', async () => {
+  account = { ...signedOut, providers: ['google', 'apple'] }
+  window.history.replaceState(null, '', '/?sign-in=google')
+  render(<App date="2026-12-05" />)
+
+  await screen.findByRole('alert')
+  expect(screen.getAllByRole('link', { name: /^Continue with/ }).map((link) => link.textContent))
+    .toEqual(['Continue with Google', 'Continue with Apple'])
 })
 
 test('a session that has gone brings the sign-in screen back', async () => {
