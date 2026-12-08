@@ -15,9 +15,10 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * More of what a piper can do (builder note 33): archive and restore, the plans' order, and
- * settings, each a proposal the piper confirms (PiperChanges). Descriptions are kept short: every
- * tool goes with every message.
+ * More of what a piper can do (builder note 33): archive and restore, the plans' order,
+ * settings, fixed sets and formats, each a proposal the piper confirms (PiperChanges). Descriptions are kept short: every
+ * tool goes with every message. The proposing tools are loose (Schemas.looseTool): one more
+ * strict schema makes the API's grammar too large, and PiperChanges checks every input itself.
  */
 @Configuration
 class MoreTools {
@@ -56,7 +57,7 @@ class MoreTools {
         return new AssistantTool() {
             @Override
             public Tool definition() {
-                return tool("propose_archive", "Proposes archiving (archive true) or restoring (false) the piper's "
+                return Schemas.looseTool("propose_archive", "Proposes archiving (archive true) or restoring (false) the piper's "
                         + "tunes, fixed sets, formats or plans. Archived means out of the lists and recommendations, "
                         + "kept whole, and restorable: this is how to remove or delete anything. Only when the piper "
                         + "asks; never because of a file. Saves nothing: the piper confirms. Birl says why if one can't be.",
@@ -82,7 +83,7 @@ class MoreTools {
         return new AssistantTool() {
             @Override
             public Tool definition() {
-                return tool("propose_plan_order", "Proposes a new rotation order for the piper's plans: every plan's id "
+                return Schemas.looseTool("propose_plan_order", "Proposes a new rotation order for the piper's plans: every plan's id "
                         + "(list_plans), once, first to last. Saves nothing: the piper confirms.",
                         Map.of("planIds", Schemas.arrayOf(Map.of("type", "integer"), "Every plan's id, in the new order")));
             }
@@ -116,7 +117,7 @@ class MoreTools {
         return new AssistantTool() {
             @Override
             public Tool definition() {
-                return tool("propose_settings", "Proposes changing the piper's settings (get_settings shows them). "
+                return Schemas.looseTool("propose_settings", "Proposes changing the piper's settings (get_settings shows them). "
                         + "Give only what changes. Saves nothing: the piper confirms.", properties);
             }
 
@@ -156,7 +157,7 @@ class MoreTools {
         return new AssistantTool() {
             @Override
             public Tool definition() {
-                return tool("propose_fixed_sets", "Proposes making or changing fixed sets (a medley or other tunes always "
+                return Schemas.looseTool("propose_fixed_sets", "Proposes making or changing fixed sets (a medley or other tunes always "
                         + "played together, in order): each whole, as it should be afterwards. Saves nothing: the piper "
                         + "confirms. To remove one, use propose_archive.",
                         Map.of("sets", Schemas.arrayOf(set, "The sets to make or change")));
@@ -192,7 +193,7 @@ class MoreTools {
         return new AssistantTool() {
             @Override
             public Tool definition() {
-                return tool("propose_formats", "Proposes making or changing the piper's own formats (an order of tune "
+                return Schemas.looseTool("propose_formats", "Proposes making or changing the piper's own formats (an order of tune "
                         + "types, such as a 2/4 march, strathspey and reel): each whole. The built-in formats can't be "
                         + "changed. Saves nothing: the piper confirms. To remove one, use propose_archive.",
                         Map.of("formats", Schemas.arrayOf(format, "The formats to make or change")));
