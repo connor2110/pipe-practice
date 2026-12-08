@@ -376,12 +376,14 @@ test('offline: a grey block at the top of Tonight, then briefly "Back online" wh
   render(<App date="2026-12-05" />)
   await screen.findByRole('button', { name: 'Strathspey A: not played' })
   act(() => goOnline(false))
-  expect(screen.getByRole('region', { name: 'Offline' })).toBeInTheDocument()
+  // Waited for, not checked at once: under load the phone's offline state can land a moment later
+  // (this failed once in CI, 8 Dec 2026, as the mid-session test below once did).
+  expect(await screen.findByRole('region', { name: 'Offline' })).toBeInTheDocument()
   expect(screen.queryByText('Not saved yet. Trying again.')).not.toBeInTheDocument()
 
   act(() => goOnline(true))
-  expect(screen.queryByRole('region', { name: 'Offline' })).not.toBeInTheDocument()
-  expect(screen.getByRole('status')).toHaveTextContent('Back online. Everything is saved.')
+  await waitFor(() => expect(screen.queryByRole('region', { name: 'Offline' })).not.toBeInTheDocument())
+  expect(await screen.findByRole('status')).toHaveTextContent('Back online. Everything is saved.')
 })
 
 test('offline mid-session: no block and no error, the ticks kept on the phone and sent when back online', async () => {
