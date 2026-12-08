@@ -35,6 +35,10 @@ flyway-postgresql = { module = "org.flywaydb:flyway-database-postgresql" }
 postgresql = { module = "org.postgresql:postgresql" }
 testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql" }
 testcontainers-junit-jupiter = { module = "org.testcontainers:testcontainers-junit-jupiter" }
+# The model test's database where there's no Docker (the Surface): PostgreSQL 17 as a plain process.
+# 18's Windows binaries crash there (8 Dec 2026); with Docker the test uses the shared 18 container.
+embedded-postgres = { module = "io.zonky.test:embedded-postgres", version = "2.1.0" }
+embedded-postgres-binaries = { module = "io.zonky.test.postgres:embedded-postgres-binaries-bom", version = "17.5.0" }
 anthropic-java = { module = "com.anthropic:anthropic-java", version.ref = "anthropic" }
 springdoc-webmvc-ui = { module = "org.springdoc:springdoc-openapi-starter-webmvc-ui", version.ref = "springdoc" }
 

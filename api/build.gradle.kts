@@ -31,6 +31,8 @@ dependencies {
     testImplementation(libs.spring.boot.testcontainers)
     testImplementation(libs.testcontainers.postgresql)
     testImplementation(libs.testcontainers.junit.jupiter)
+    testImplementation(libs.embedded.postgres)
+    testImplementation(platform(libs.embedded.postgres.binaries))
     testRuntimeOnly(libs.junit.platform.launcher)
 }
 
@@ -43,7 +45,7 @@ tasks.test {
 }
 
 val modelEval by tasks.registering(Test::class) {
-    description = "Runs the assistant against the model test set (needs ANTHROPIC_API_KEY and Docker)."
+    description = "Runs the assistant against the model test set (needs ANTHROPIC_API_KEY; the PostgreSQL 18 container where Docker runs, else embedded PostgreSQL 17)."
     group = "verification"
     testClassesDirs = sourceSets.test.get().output.classesDirs
     classpath = sourceSets.test.get().runtimeClasspath

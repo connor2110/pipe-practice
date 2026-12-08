@@ -8,6 +8,10 @@ updates:
       # jqwik 1.x runs on JUnit Platform 1.x, so stay on JUnit 5 until jqwik moves to JUnit 6.
       - dependency-name: "org.junit:junit-bom"
         update-types: ["version-update:semver-major"]
+      # The model test's embedded PostgreSQL stays on 17 where there's no Docker: 18's Windows
+      # binaries crash on the Surface (PLAN.md section 9, Connor, 8 Dec 2026).
+      - dependency-name: "io.zonky.test.postgres:embedded-postgres-binaries-bom"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /

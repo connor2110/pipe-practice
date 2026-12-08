@@ -602,6 +602,10 @@ Decided by Connor on 5 Dec 2026, going through the builder's questions:
   later, as its own space rather than more tunes in the same pool. Band sets are never
   mixed into the rotation, the plans or the balance counts, and the engine must never
   balance or pair across the two. Still one person only: no bands as users, no sharing.
+- **One exception: the model test without Docker** (Connor, 8 Dec 2026). Where Docker runs, the
+  model test uses the shared PostgreSQL 18 container like every other database test. Where it
+  doesn't (the Surface), it uses an embedded PostgreSQL 17, because 18's Windows binaries crash
+  creating a database there. The test checks the assistant, not the database.
 - **PostgreSQL 18 for release 1** (Connor, 5 Dec 2026). Moving to a new major version is a
   PR of its own: the test database and Compose together, with a note on carrying existing
   data across (pg_upgrade, or a dump and restore). Dependabot holds back the majors.
