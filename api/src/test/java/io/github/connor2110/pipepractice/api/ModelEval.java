@@ -175,11 +175,18 @@ class ModelEval {
             cases.addAll(json.readValue(Path.of(privateFolder, "cases.json").toFile(), new TypeReference<List<Case>>() { }));
         }
         int repeats = Integer.parseInt(Objects.requireNonNullElse(System.getenv("BIRL_EVAL_REPEATS"), "1"));
+        // Only these cases, by id (comma-separated), to check one change cheaply; unset, all of them.
+        String only = Objects.requireNonNullElse(System.getenv("BIRL_EVAL_ONLY"), "").strip();
+        java.util.Set<String> chosen = only.isEmpty() ? java.util.Set.of()
+                : java.util.Set.copyOf(java.util.Arrays.asList(only.split("\\s*,\\s*")));
 
         List<Result> results = new ArrayList<>();
         for (int repeat = 1; repeat <= repeats; repeat++) {
             for (int i = 0; i < cases.size(); i++) {
                 Case test = cases.get(i);
+                if (!chosen.isEmpty() && !chosen.contains(test.id())) {
+                    continue;
+                }
                 results.add(run(test, i >= shared, repeat, privateFolder));
                 System.out.printf("%s %s: %s%n", model, test.id(), results.getLast().pass() ? "pass" : "FAIL");
             }
