@@ -1118,6 +1118,19 @@
   font-size: 16px;
 }
 
+/* The two types a tune could be, when the list and the catalogue disagree: they wrap on a phone. */
+.assistant-choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+}
+
+.assistant-change {
+  flex-wrap: wrap;
+}
+
 .assistant-all {
   margin-top: 8px;
 }

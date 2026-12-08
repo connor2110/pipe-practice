@@ -221,10 +221,75 @@ class AssistantImportDatabaseTest {
 
         // The model's own type is no help: only the list's choosing between the two.
         assertThat(proposals.proposeTunes(List.of(new Proposals.Read("made-up twice", "REEL", false))).tunes().tunes())
-                .containsExactly(new TuneImport.Tune("Made-up Twice", null, TuneImport.Source.UNKNOWN));
+                .containsExactly(new TuneImport.Tune("Made-up Twice", null, TuneImport.Source.UNKNOWN, List.of(
+                        new TuneImport.Choice(TuneType.REEL, "CATALOGUE"), new TuneImport.Choice(TuneType.JIG, "CATALOGUE"))));
         assertThat(proposals.proposeTunes(List.of(new Proposals.Read("made-up twice", "JIG", true))).tunes().tunes())
                 .containsExactly(new TuneImport.Tune("Made-up Twice", TuneType.JIG, TuneImport.Source.CATALOGUE));
         assertThat(tunes()).isEqualTo(1);
+    }
+
+    @Test
+    void whenTheListAndTheCatalogueDisagreeThePiperPicksAndTheirWordInTheChatIsFinal() throws Exception {
+        // Builder note 32: a list's "12/8 Jigs" heading against a catalogue that has the tune as a 2/4.
+        var listSays = proposals.proposeTunes(List.of(new Proposals.Read("the made-up farewell", "JIG", true)));
+        assertThat(listSays.tunes().tunes()).containsExactly(new TuneImport.Tune("The Made-up Farewell", null,
+                TuneImport.Source.CHOOSE, List.of(new TuneImport.Choice(TuneType.JIG, "LIST"),
+                        new TuneImport.Choice(TuneType.MARCH_2_4, "CATALOGUE"))));
+        // The list agreeing with the catalogue is no choice at all.
+        assertThat(proposals.proposeTunes(List.of(new Proposals.Read("the made-up farewell", "MARCH_2_4", true)))
+                .tunes().tunes()).containsExactly(new TuneImport.Tune("The Made-up Farewell", TuneType.MARCH_2_4,
+                        TuneImport.Source.CATALOGUE));
+        // The piper said "it's a jig" in the chat: final, over the catalogue, spelt as the catalogue has it.
+        assertThat(proposals.proposeTunes(List.of(new Proposals.Read("the made-up farewell", "JIG", false, true)))
+                .tunes().tunes()).containsExactly(new TuneImport.Tune("The Made-up Farewell", TuneType.JIG,
+                        TuneImport.Source.PIPER));
+
+        // Picked with a button, it's added as the piper picked, and the pair is noted for the catalogue.
+        var done = post("/assistant/proposals/" + listSays.id() + "/apply", "{\"chosen\": {\"The Made-up Farewell\": \"JIG\"}}");
+        assertThat(done).hasStatusOk().bodyJson().extractingPath("$.text").isEqualTo("Added 1 tune.");
+        assertThat(jdbc.queryForObject("SELECT type FROM tune WHERE name = 'The Made-up Farewell'", String.class)).isEqualTo("JIG");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM unlisted_tune_name WHERE name = 'The Made-up Farewell' AND type = 'JIG'",
+                Integer.class)).isEqualTo(1);
+    }
+
+    @Test
+    void tunesThePiperHasCanBeRenamedOrRetypedOnAYesAndUndoPutsThemBack() throws Exception {
+        long reel = jdbc.queryForObject("SELECT id FROM tune WHERE name = 'Reel A'", Long.class);
+        post("/tunes", "{\"name\": \"Made-up Skye\", \"type\": \"REEL\"}");
+        long skye = jdbc.queryForObject("SELECT id FROM tune WHERE name = 'Made-up Skye'", Long.class);
+
+        var proposal = proposals.proposeTuneChanges(List.of(
+                new Proposals.TuneChange(skye, null, null, "", TuneType.JIG),
+                new Proposals.TuneChange(reel, null, null, "Reel B", TuneType.REEL)));
+        assertThat(proposal.kind()).isEqualTo("CHANGE_TUNES");
+        assertThat(proposal.changes().tunes()).containsExactly(
+                new Proposals.TuneChange(skye, "Made-up Skye", TuneType.REEL, "Made-up Skye", TuneType.JIG),
+                new Proposals.TuneChange(reel, "Reel A", TuneType.REEL, "Reel B", TuneType.REEL));
+        // Nothing changes until the yes.
+        assertThat(jdbc.queryForList("SELECT name || ' ' || type FROM tune ORDER BY id", String.class))
+                .containsExactly("Reel A REEL", "Made-up Skye REEL");
+
+        assertThat(post("/assistant/proposals/" + proposal.id() + "/apply", "{}")).hasStatusOk().bodyJson()
+                .extractingPath("$.text").isEqualTo("Changed 2 tunes.");
+        assertThat(jdbc.queryForList("SELECT name || ' ' || type || ' ' || length_seconds FROM tune ORDER BY id", String.class))
+                .containsExactly("Reel B REEL 50", "Made-up Skye JIG 65");
+
+        // The piper renames Reel B again themselves: Undo leaves it, and puts the jig back as a reel.
+        mvc.put().uri("/tunes/" + reel).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\": \"Reel C\", \"type\": \"REEL\"}").exchange();
+        assertThat(post("/assistant/proposals/" + proposal.id() + "/undo", "{}")).hasStatusOk().bodyJson()
+                .extractingPath("$.text").isEqualTo("Put 1 tune back as it was. 1 left as it is, as you've changed it since.");
+        assertThat(jdbc.queryForList("SELECT name || ' ' || type || ' ' || length_seconds FROM tune ORDER BY id", String.class))
+                .containsExactly("Reel C REEL 50", "Made-up Skye REEL 50");
+    }
+
+    @Test
+    void aChangeToATuneThatIsNotThereOrThatChangesNothingIsRefused() {
+        long reel = jdbc.queryForObject("SELECT id FROM tune WHERE name = 'Reel A'", Long.class);
+        org.assertj.core.api.Assertions.assertThatIllegalArgumentException().isThrownBy(() -> proposals.proposeTuneChanges(
+                List.of(new Proposals.TuneChange(reel + 99, null, null, "", TuneType.JIG)))).withMessageContaining("list_tunes");
+        org.assertj.core.api.Assertions.assertThatIllegalArgumentException().isThrownBy(() -> proposals.proposeTuneChanges(
+                List.of(new Proposals.TuneChange(reel, null, null, "Reel A", TuneType.REEL)))).withMessageContaining("nothing to change");
     }
 
     @Test

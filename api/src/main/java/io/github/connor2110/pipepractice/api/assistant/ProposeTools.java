@@ -54,6 +54,53 @@ class ProposeTools {
     }
 
     @Bean
+    AssistantTool proposeTuneChanges(Proposals proposals) {
+        List<String> types = Arrays.stream(TuneType.values()).map(Enum::name).toList();
+        Map<String, Object> change = Map.of(
+                "type", "object",
+                "properties", Map.of(
+                        "tuneId", Map.of("type", "integer", "description", "The tune's id, from list_tunes"),
+                        "name", Map.of("type", "string", "description", "Its new name, or empty to keep it"),
+                        "type", Map.of("type", "string", "enum", types, "description", "Its type, new or as it is")),
+                "required", List.of("tuneId", "name", "type"),
+                "additionalProperties", false);
+        return new AssistantTool() {
+            @Override
+            public Tool definition() {
+                return Tool.builder()
+                        .name("propose_tune_changes")
+                        .description("Proposes changing the name or type of tunes the piper already has (ids from "
+                                + "list_tunes), such as \"Skye and Ferniegair are jigs\". Saves nothing: the piper sees "
+                                + "each before and after and confirms. The piper's word is final, over the catalogue. "
+                                + "Returns what the piper will see.")
+                        .inputSchema(Tool.InputSchema.builder()
+                                .properties(Tool.InputSchema.Properties.builder()
+                                        .putAdditionalProperty("changes", JsonValue.from(Map.of("type", "array",
+                                                "items", change, "description", "One per tune to change")))
+                                        .build())
+                                .required(List.of("changes"))
+                                .putAdditionalProperty("additionalProperties", JsonValue.from(false))
+                                .build())
+                        .strict(true)
+                        .build();
+            }
+
+            @Override
+            public Object run(Map<String, Object> input) {
+                List<?> given = input.get("changes") instanceof List<?> list ? list : List.of();
+                List<Proposals.TuneChange> changes = given.stream()
+                        .filter(Map.class::isInstance)
+                        .map(Map.class::cast)
+                        .map(item -> new Proposals.TuneChange(item.get("tuneId") instanceof Number id ? id.longValue() : -1,
+                                null, null, item.get("name") == null ? null : String.valueOf(item.get("name")),
+                                item.get("type") == null ? null : TuneType.valueOf(String.valueOf(item.get("type")))))
+                        .toList();
+                return proposals.proposeTuneChanges(changes);
+            }
+        };
+    }
+
+    @Bean
     AssistantTool proposeTunes(Proposals proposals) {
         List<String> types = new ArrayList<>(Arrays.stream(TuneType.values()).map(Enum::name).toList());
         types.add("UNKNOWN");
@@ -66,9 +113,12 @@ class ProposeTools {
                                         + "a word beside the name) or in what they've told you (\"It's a hornpipe\"); "
                                         + "otherwise UNKNOWN. Never a guess."),
                         "typeFromList", Map.of("type", "boolean", "description",
-                                "True when the piper gave this tune's type, in their list or in what they've told "
-                                        + "you in this conversation; false when the type is your own reading")),
-                "required", List.of("name", "type", "typeFromList"),
+                                "True when the piper's list gives this tune's type (a heading, a column, a word by "
+                                        + "the name)"),
+                        "typeFromPiper", Map.of("type", "boolean", "description",
+                                "True when the piper told you this tune's type in the chat. Final: it wins over "
+                                        + "Birl's catalogue")),
+                "required", List.of("name", "type", "typeFromList", "typeFromPiper"),
                 "additionalProperties", false);
         return new AssistantTool() {
             @Override
@@ -102,7 +152,7 @@ class ProposeTools {
                         .map(Map.class::cast)
                         .map(item -> new Proposals.Read(String.valueOf(item.get("name")),
                                 item.get("type") == null ? null : String.valueOf(item.get("type")),
-                                Boolean.TRUE.equals(item.get("typeFromList"))))
+                                Boolean.TRUE.equals(item.get("typeFromList")), Boolean.TRUE.equals(item.get("typeFromPiper"))))
                         .toList();
                 return proposals.proposeTunes(read);
             }

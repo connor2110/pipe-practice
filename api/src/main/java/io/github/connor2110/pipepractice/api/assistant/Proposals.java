@@ -43,6 +43,7 @@ public class Proposals {
     static final String ADD_PLAN = "ADD_PLAN";
     static final String CHANGE_PLAN = "CHANGE_PLAN";
     static final String SET_ROTATION = "SET_ROTATION";
+    static final String CHANGE_TUNES = "CHANGE_TUNES";
 
     /** At most this many tunes in one list. */
     static final int MAX_TUNES = 300;
@@ -50,8 +51,17 @@ public class Proposals {
     /** The shortest tune name: anything shorter is a placeholder, not a tune. */
     static final int MIN_NAME = 3;
 
-    /** A tune as the assistant read it from the piper's list. */
-    public record Read(String name, String type, boolean typeFromList) {
+    /**
+     * A tune as the assistant read it from the piper's list.
+     *
+     * @param typeFromList the piper's list gives the type (a heading, a column, a word by the name)
+     * @param typeFromPiper the piper said the type in the chat: final, over the catalogue too
+     */
+    public record Read(String name, String type, boolean typeFromList, boolean typeFromPiper) {
+
+        public Read(String name, String type, boolean typeFromList) {
+            this(name, type, typeFromList, false);
+        }
     }
 
     /**
@@ -59,7 +69,20 @@ public class Proposals {
      * needs a yes"): the tunes to add, the plan to add or change, or tunes to pause or unpause (one
      * of the three, by kind).
      */
-    public record Proposal(UUID id, String kind, TuneImport tunes, PlanProposal plan, RotationProposal rotation) {
+    public record Proposal(UUID id, String kind, TuneImport tunes, PlanProposal plan, RotationProposal rotation,
+            TuneChanges changes) {
+
+        public Proposal(UUID id, String kind, TuneImport tunes, PlanProposal plan, RotationProposal rotation) {
+            this(id, kind, tunes, plan, rotation, null);
+        }
+    }
+
+    /** A change to one of the piper's tunes: its name and type before, and after. */
+    public record TuneChange(long id, String nameBefore, TuneType typeBefore, String name, TuneType type) {
+    }
+
+    /** Changes to tunes the piper has (builder note 32): their names and types, before and after. */
+    public record TuneChanges(List<TuneChange> tunes) {
     }
 
     /** A tune to pause or unpause, by id, with its name for the piper to read. */
@@ -146,7 +169,7 @@ public class Proposals {
                 throw new IllegalArgumentException("\"" + name + "\" isn't a tune name. Propose only the tunes in the "
                         + "piper's list, all in one proposal, and never a trial or placeholder.");
             }
-            TuneImport.Tune placed = place(name, typeOf(tune.type()), tune.typeFromList());
+            TuneImport.Tune placed = place(name, typeOf(tune.type()), tune.typeFromList(), tune.typeFromPiper());
             if (!seen.add(key(placed.name()))) {
                 continue;
             }
@@ -213,16 +236,71 @@ public class Proposals {
         return new Proposal(saved.getId(), SET_ROTATION, null, null, preview);
     }
 
-    private TuneImport.Tune place(String name, TuneType given, boolean fromList) {
+    /**
+     * Proposes changing the name or type of tunes the piper already has (builder note 32): each
+     * must be theirs, and change something. A tune with a new type moves to that type's blocks in
+     * plans; fixed sets hold it by itself, whatever its type, so they're unchanged.
+     */
+    @Transactional
+    public Proposal proposeTuneChanges(List<TuneChange> asked) {
+        if (asked.isEmpty() || asked.size() > MAX_TUNES) {
+            throw new IllegalArgumentException("Give between 1 and " + MAX_TUNES + " tunes to change");
+        }
+        List<TuneChange> changes = new ArrayList<>();
+        for (TuneChange change : asked) {
+            TuneEntity tune = stored.findOneById(change.id())
+                    .orElseThrow(() -> new IllegalArgumentException("No tune with id " + change.id() + " (see list_tunes)"));
+            String name = change.name() == null || change.name().isBlank() ? tune.getName() : change.name().strip();
+            TuneType type = change.type() == null ? tune.getType() : change.type();
+            if (name.length() < MIN_NAME || name.length() > 200) {
+                throw new IllegalArgumentException("\"" + name + "\" isn't a tune name");
+            }
+            if (!name.equals(tune.getName()) || type != tune.getType()) {
+                changes.add(new TuneChange(tune.getId(), tune.getName(), tune.getType(), name, type));
+            }
+        }
+        if (changes.isEmpty()) {
+            throw new IllegalArgumentException("Those tunes already have those names and types: nothing to change");
+        }
+        TuneChanges preview = new TuneChanges(List.copyOf(changes));
+        ProposalEntity saved = proposals.save(new ProposalEntity(CHANGE_TUNES, json.writeValueAsString(preview)));
+        return new Proposal(saved.getId(), CHANGE_TUNES, null, null, null, preview);
+    }
+
+    /**
+     * Places a tune (builder note 32, Connor, 8 Dec 2026: "the agent should suggest from the
+     * catalogue and then get the user to confirm what they want"). The piper's own word, said in
+     * the chat, is final. Otherwise the catalogue's type, when the list agrees or says nothing; when
+     * the list gives another, the piper picks between the two (CHOOSE), never Birl silently.
+     */
+    private TuneImport.Tune place(String name, TuneType given, boolean fromList, boolean fromPiper) {
         List<TuneNames.Suggestion> known = catalogue.matching(name);
+        String spelt = known.isEmpty() ? name : known.getFirst().name();
+        if (fromPiper && given != null) {
+            return new TuneImport.Tune(spelt, given, TuneImport.Source.PIPER);
+        }
+        boolean listSays = fromList && given != null;
         if (known.size() == 1) {
-            return new TuneImport.Tune(known.getFirst().name(), known.getFirst().type(), TuneImport.Source.CATALOGUE);
+            TuneType catalogueType = known.getFirst().type();
+            if (listSays && given != catalogueType) {
+                return new TuneImport.Tune(spelt, null, TuneImport.Source.CHOOSE, List.of(
+                        new TuneImport.Choice(given, "LIST"), new TuneImport.Choice(catalogueType, "CATALOGUE")));
+            }
+            return new TuneImport.Tune(spelt, catalogueType, TuneImport.Source.CATALOGUE);
         }
         if (known.size() > 1) {
-            // The catalogue has it under two types: the list may say which; if not, the piper.
-            return known.stream().filter(entry -> fromList && entry.type() == given).findFirst()
-                    .map(entry -> new TuneImport.Tune(entry.name(), entry.type(), TuneImport.Source.CATALOGUE))
-                    .orElse(new TuneImport.Tune(known.getFirst().name(), null, TuneImport.Source.UNKNOWN));
+            // The catalogue has it under two types or more: the list may say which.
+            if (listSays && known.stream().anyMatch(entry -> entry.type() == given)) {
+                return new TuneImport.Tune(spelt, given, TuneImport.Source.CATALOGUE);
+            }
+            List<TuneImport.Choice> choices = new ArrayList<>();
+            if (listSays) {
+                choices.add(new TuneImport.Choice(given, "LIST"));
+            }
+            known.stream().map(TuneNames.Suggestion::type).distinct().sorted()
+                    .forEach(type -> choices.add(new TuneImport.Choice(type, "CATALOGUE")));
+            return new TuneImport.Tune(spelt, null, listSays ? TuneImport.Source.CHOOSE : TuneImport.Source.UNKNOWN,
+                    List.copyOf(choices));
         }
         if (fromList && given != null) {
             return new TuneImport.Tune(name, given, TuneImport.Source.LIST);
@@ -253,6 +331,9 @@ public class Proposals {
         }
         if (proposal.getKind().equals(SET_ROTATION)) {
             return applyRotation(proposal);
+        }
+        if (proposal.getKind().equals(CHANGE_TUNES)) {
+            return applyTuneChanges(proposal);
         }
         if (!proposal.getKind().equals(ADD_TUNES)) {
             return applyPlan(proposal);
@@ -321,6 +402,51 @@ public class Proposals {
         return new Done(text, back, List.of());
     }
 
+    /** The tunes as they are now, and as each was just before: what Undo puts back. */
+    record ChangedTune(TuneChange change, TuneResponse before) {
+    }
+
+    /**
+     * Changes each tune that's still as the proposal found it: one changed or deleted since is
+     * passed over. Notes each as it was, for Undo.
+     */
+    private Done applyTuneChanges(ProposalEntity proposal) {
+        TuneChanges preview = json.readValue(proposal.getPayload(), TuneChanges.class);
+        List<ChangedTune> done = new ArrayList<>();
+        for (TuneChange change : preview.tunes()) {
+            Optional<TuneEntity> now = stored.findOneById(change.id());
+            if (now.isPresent() && now.get().getName().equals(change.nameBefore()) && now.get().getType() == change.typeBefore()) {
+                TuneResponse before = tunes.get(change.id());
+                tunes.rename(change.id(), change.name(), change.type());
+                done.add(new ChangedTune(change, before));
+            }
+        }
+        proposal.applied(json.writeValueAsString(done));
+        return new Done("Changed " + count(done.size()) + ".", done.size(), List.of());
+    }
+
+    /** Puts each changed tune back as it was, unless the piper has changed it again since. */
+    private Done undoTuneChanges(ProposalEntity proposal) {
+        List<ChangedTune> done = json.readValue(proposal.getMade(), new TypeReference<List<ChangedTune>>() { });
+        int back = 0;
+        int kept = 0;
+        for (ChangedTune changed : done) {
+            Optional<TuneEntity> now = stored.findOneById(changed.change().id());
+            if (now.isPresent() && now.get().getName().equals(changed.change().name())
+                    && now.get().getType() == changed.change().type()) {
+                tunes.restore(changed.before());
+                back++;
+            } else {
+                kept++;
+            }
+        }
+        proposal.undone();
+        String text = "Put " + count(back) + " back as " + (back == 1 ? "it was." : "they were.")
+                + (kept == 0 ? "" : " " + kept + " left as " + (kept == 1 ? "it is" : "they are")
+                        + ", as you've changed " + (kept == 1 ? "it" : "them") + " since.");
+        return new Done(text, back, List.of());
+    }
+
     /** Adds or changes the plan, through PlanService as the Plans screen does, checked again now. */
     private Done applyPlan(ProposalEntity proposal) {
         PlanProposal preview = json.readValue(proposal.getPayload(), PlanProposal.class);
@@ -349,6 +475,9 @@ public class Proposals {
         }
         if (proposal.getKind().equals(SET_ROTATION)) {
             return undoRotation(proposal);
+        }
+        if (proposal.getKind().equals(CHANGE_TUNES)) {
+            return undoTuneChanges(proposal);
         }
         if (!proposal.getKind().equals(ADD_TUNES)) {
             return undoPlan(proposal);

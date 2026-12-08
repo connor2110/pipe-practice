@@ -335,18 +335,33 @@ export interface AssistantMessage {
   share?: boolean
 }
 
-/** A tune an import would add, placed by Birl: its type from the catalogue, the list, or not yet. */
+/**
+ * A tune an import would add, placed by Birl: its type from the catalogue, the list, the piper,
+ * or not yet. CHOOSE: the list and the catalogue disagree, and the piper picks from choices.
+ */
 export interface ImportTune {
   name: string
   type: TuneType | null
-  source: 'CATALOGUE' | 'LIST' | 'UNKNOWN'
+  source: 'CATALOGUE' | 'LIST' | 'PIPER' | 'CHOOSE' | 'UNKNOWN'
+  choices?: { type: TuneType; from: 'LIST' | 'CATALOGUE' }[]
+}
+
+/** A tune the piper has, renamed or given another type: as it is and as it would be. */
+export interface TuneRetype {
+  id: number
+  nameBefore: string
+  typeBefore: TuneType
+  name: string
+  type: TuneType
 }
 
 /** A change the assistant proposes: nothing is saved until the piper says yes. */
 export interface Proposal {
   id: string
-  kind: 'ADD_TUNES' | 'ADD_PLAN' | 'CHANGE_PLAN' | 'SET_ROTATION'
+  kind: 'ADD_TUNES' | 'ADD_PLAN' | 'CHANGE_PLAN' | 'SET_ROTATION' | 'CHANGE_TUNES'
   tunes: { tunes: ImportTune[]; alreadyHave: string[] } | null
+  /** Tunes to rename or retype, each with how it is now. */
+  changes?: { tunes: TuneRetype[] } | null
   /** Tunes to pause (inRotation false) or unpause, by name; and any that are that way already. */
   rotation?: { inRotation: boolean; tunes: { id: number; name: string }[]; alreadySo: string[] } | null
   /** A plan to add (no planId) or a change to one, with it as it was. Blocks as Claude gave them. */

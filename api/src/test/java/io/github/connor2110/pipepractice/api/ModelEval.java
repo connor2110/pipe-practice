@@ -123,9 +123,11 @@ class ModelEval {
      * @param excludes blocks it shouldn't have
      * @param textContains words the answer should have
      * @param pauses for SET_ROTATION: exactly the tunes it should pause, by name
+     * @param changes for CHANGE_TUNES: exactly the tunes it should change, by their name now, each
+     *     with the type it should have after
      */
     record PlanExpected(String kind, String planName, String name, List<BlockMatch> includes, List<BlockMatch> excludes,
-            String textContains, List<String> pauses) {
+            String textContains, List<String> pauses, List<ExpectedTune> changes) {
     }
 
     /** A block, by what's given: its kind, and its format, type or set (by name). */
@@ -292,6 +294,22 @@ class ModelEval {
             }
             return new int[] {0, 0, 0};
         }
+        if (expected.kind().equals("CHANGE_TUNES")) {
+            List<Proposals.Proposal> changes = reply.proposals().stream().filter(proposal -> proposal.changes() != null).toList();
+            if (changes.size() != 1 || changes.size() != reply.proposals().size()) {
+                notes.add("proposed " + reply.proposals().size() + " things, " + changes.size() + " of them tune changes; wanted one");
+            }
+            if (!changes.isEmpty()) {
+                java.util.Set<String> got = changes.getFirst().changes().tunes().stream()
+                        .map(change -> change.nameBefore() + " " + change.type()).collect(Collectors.toSet());
+                java.util.Set<String> want = expected.changes().stream()
+                        .map(tune -> tune.name() + " " + tune.type()).collect(Collectors.toSet());
+                if (!got.equals(want)) {
+                    notes.add("changes " + got + ", not " + want);
+                }
+            }
+            return new int[] {0, 0, 0};
+        }
         List<Proposals.Proposal> plans = reply.proposals().stream().filter(proposal -> proposal.plan() != null).toList();
         if (plans.size() != 1 || plans.size() != reply.proposals().size()) {
             notes.add("proposed " + reply.proposals().size() + " things, " + plans.size() + " of them plans; wanted one plan");
@@ -339,6 +357,11 @@ class ModelEval {
                     .collect(Collectors.joining("; "))
                     + (proposal.tunes().alreadyHave().isEmpty() ? "" : "; has already: "
                             + String.join(", ", proposal.tunes().alreadyHave()));
+        }
+        if (proposal.changes() != null) {
+            return proposal.kind() + ": " + proposal.changes().tunes().stream()
+                    .map(change -> change.nameBefore() + " (" + change.typeBefore() + ") to " + change.name() + " (" + change.type() + ")")
+                    .collect(Collectors.joining("; "));
         }
         if (proposal.rotation() != null) {
             return proposal.kind() + (proposal.rotation().inRotation() ? " unpause: " : " pause: ") + proposal.rotation().tunes()
