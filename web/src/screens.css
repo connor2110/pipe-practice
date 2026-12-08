@@ -1263,6 +1263,8 @@
     background: #131314;
     color: #e3e3e3;
   }
+}
+
 /* The admin's shared tune lists: each a hairline row; a list's text as it was read. */
 .shared-list {
   padding: 12px 0;

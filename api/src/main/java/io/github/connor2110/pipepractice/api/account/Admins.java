@@ -29,6 +29,8 @@ public class Admins {
                 .map(String::strip)
                 .filter(id -> id.matches("[0-9]+"))
                 .map(Long::valueOf)
+                // Never 0: that's nobody signed in (CurrentAccount.NOBODY), never an admin.
+                .filter(id -> id > CurrentAccount.NOBODY)
                 .collect(Collectors.toUnmodifiableSet());
     }
 
