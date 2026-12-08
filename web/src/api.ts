@@ -301,6 +301,8 @@ export interface Allowance {
 export interface AssistantStatus {
   enabled: boolean
   allowance: Allowance | null
+  /** How many tune lists the piper has shared (Settings offers to delete them). */
+  sharedLists?: number
 }
 
 /** A turn of the conversation as the app keeps it: the words only. */
@@ -312,8 +314,10 @@ export interface AssistantTurn {
 export interface AssistantMessage {
   history: AssistantTurn[]
   message: string
-  /** A tune list: its name and its bytes as base64. Read for this message, never kept. */
+  /** A tune list: its name and its bytes as base64. Read for this message, not kept unless shared. */
   file?: { name: string; data: string }
+  /** The piper ticked "Share this list to help improve Birl": the file is kept with their account. */
+  share?: boolean
 }
 
 /** A tune an import would add, placed by Birl: its type from the catalogue, the list, or not yet. */
@@ -407,6 +411,7 @@ export const api = {
     call<AssistantReply>('/assistant/messages', { method: 'POST', body: JSON.stringify(message) }),
   applyProposal: (id: string, chosen: Record<string, TuneType> = {}) =>
     call<ProposalDone>(`/assistant/proposals/${id}/apply`, { method: 'POST', body: JSON.stringify({ chosen }) }),
+  deleteSharedLists: () => call<{ deleted: number }>('/assistant/shared-lists', { method: 'DELETE' }),
   undoProposal: (id: string) => call<ProposalDone>(`/assistant/proposals/${id}/undo`, { method: 'POST', body: '{}' }),
   saveSettings: (settings: Settings) => call<Settings>('/settings', { method: 'PUT', body: JSON.stringify(settings) }),
   addPlan: (plan: PlanChange) => call<SessionPlan>('/session-plans', { method: 'POST', body: JSON.stringify(plan) }),

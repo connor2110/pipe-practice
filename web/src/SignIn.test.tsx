@@ -14,12 +14,14 @@ let account: Account | 'unreachable' | 'missing'
 let plans: number
 let sessions: number
 let requests: { method: string; path: string; headers: Record<string, string> }[]
+let sharedLists: number
 
 beforeEach(() => {
   account = signedIn
   plans = 200
   sessions = 201
   requests = []
+  sharedLists = 0
   localStorage.clear()
   document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/'
   window.history.replaceState(null, '', '/')
@@ -43,6 +45,12 @@ beforeEach(() => {
       return sessions === 201 ? Response.json({ id: 7, items: [] }, { status: 201 }) : new Response(null, { status: sessions })
     }
     if (path === '/api/sign-out') return new Response(null, { status: 204 })
+    if (path === '/api/assistant/shared-lists' && method === 'DELETE') {
+      const deleted = sharedLists
+      sharedLists = 0
+      return Response.json({ deleted })
+    }
+    if (path === '/api/assistant') return Response.json({ enabled: true, allowance: null, sharedLists })
     if (path === '/api/settings') {
       return Response.json({ usualMinutes: 30, targetDate: null, targetName: null, usualLengths: {}, piobaireachdLengths: { SHORT: 420, MEDIUM: 720, LONG: 1200 } })
     }
@@ -239,6 +247,25 @@ test("the same account keeps what the phone holds even with a new email, and two
   render(<App date="2026-12-05" />)
   await waitFor(() => expect(localStorage.getItem('birl.owner')).toBe('43'))
   expect(localStorage.getItem('birl.unsent')).toBeNull()
+})
+
+test('a piper who shared tune lists can delete them from Settings; with none shared, no link', async () => {
+  sharedLists = 2
+  render(<Settings date="2026-12-05" onClose={vi.fn()} />)
+
+  const row = await screen.findByRole('region', { name: 'Account' })
+  await userEvent.click(await within(row).findByRole('button', { name: "Delete the tune lists I've shared (2)" }))
+
+  expect(await within(row).findByText('Your shared tune lists are deleted.')).toBeInTheDocument()
+  expect(requests.some((r) => r.method === 'DELETE' && r.path === '/api/assistant/shared-lists')).toBe(true)
+})
+
+test('with no tune lists shared, Settings offers nothing to delete', async () => {
+  render(<Settings date="2026-12-05" onClose={vi.fn()} />)
+
+  const row = await screen.findByRole('region', { name: 'Account' })
+  await waitFor(() => expect(requests.some((r) => r.path === '/api/assistant')).toBe(true))
+  expect(within(row).queryByRole('button', { name: /Delete the tune list/ })).not.toBeInTheDocument()
 })
 
 test('Settings offers the piper their data, and deleting the account asks first, offering the download', async () => {

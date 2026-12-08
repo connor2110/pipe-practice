@@ -19,6 +19,23 @@ const FILE_TOO_BIG = 'That file is over 5 MB. I can read Word (.docx), PDF, Exce
 const HISTORY_TURNS = 40
 const TURN_CHARACTERS = 8000
 
+/** The box a piper ticks to share a tune list (Connor, 8 Dec 2026), and what it means, under it. */
+export const SHARE_LABEL = 'Share this list to help improve Birl'
+export const SHARE_NOTE = "A copy is kept with your account so Birl's imports can get better. You can delete it in Settings."
+
+/** The opt-in box: unticked until the piper ticks it. */
+export function ShareBox({ checked, onChange }: { checked: boolean; onChange: (checked: boolean) => void }) {
+  return (
+    <label className="share-box">
+      <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} />
+      <span>
+        {SHARE_LABEL}
+        <span className="share-note secondary">{SHARE_NOTE}</span>
+      </span>
+    </label>
+  )
+}
+
 const INTRO = "Ask me to change your tunes, sets, plans or settings. I'll show you every change before it's saved."
 
 /** One thing in the conversation: the piper's message, the assistant's answer, or a problem. */
@@ -121,8 +138,10 @@ export function Assistant({ shown, onChanged }: {
  * opened with the tune list the piper just picked, straight into its import preview. The round
  * button stays off at first run; this is the only way in there.
  */
-export function AssistantImport({ file, allowance: given, onChanged, onClose }: {
+export function AssistantImport({ file, shared = false, allowance: given, onChanged, onClose }: {
   file: File
+  /** The piper ticked "Share this list" before picking it. */
+  shared?: boolean
   /** This month's messages, from the status first run already loaded (which showed the link). */
   allowance: Allowance | null
   onChanged: () => void
@@ -134,11 +153,11 @@ export function AssistantImport({ file, allowance: given, onChanged, onClose }: 
   const [allowance, setAllowance] = useState<Allowance | null>(null)
   return (
     <Panel allowance={allowance ?? given} online={online} onAllowance={setAllowance}
-      onChanged={onChanged} onClose={onClose} open startWith={file} />
+      onChanged={onChanged} onClose={onClose} open startWith={file} startShared={shared} />
   )
 }
 
-function Panel({ allowance, online, open, onAllowance, onChanged, onClose, startWith }: {
+function Panel({ allowance, online, open, onAllowance, onChanged, onClose, startWith, startShared = false }: {
   allowance: Allowance | null
   online: boolean
   open: boolean
@@ -147,6 +166,8 @@ function Panel({ allowance, online, open, onAllowance, onChanged, onClose, start
   onClose: () => void
   /** A tune list the piper has already picked (first run): sent at once, for its import preview. */
   startWith?: File
+  /** Whether the piper shares that starting file (ticked before picking it). */
+  startShared?: boolean
 }) {
   const id = useId()
   const wide = useWide()
@@ -159,6 +180,8 @@ function Panel({ allowance, online, open, onAllowance, onChanged, onClose, start
   const [chosen, setChosen] = useState<Record<string, Record<string, TuneType>>>({})
   const [text, setText] = useState('')
   const [file, setFile] = useState<File | null>(null)
+  // "Share this list": unticked for each new file, until the piper ticks it.
+  const [share, setShare] = useState(false)
   const [pending, setPending] = useState(false)
   const nextId = useRef(1)
   const box = useRef<HTMLTextAreaElement>(null)
@@ -210,11 +233,11 @@ function Panel({ allowance, online, open, onAllowance, onChanged, onClose, start
     return recent[0]?.role === 'assistant' ? recent.slice(1) : recent
   }
 
-  async function ask(message: string, attached: File | null, before: AssistantTurn[]) {
+  async function ask(message: string, attached: File | null, before: AssistantTurn[], shared = false) {
     setPending(true)
     try {
       const data = attached === null ? undefined : { name: attached.name, data: await base64(attached) }
-      const reply = await api.askAssistant({ history: before, message, file: data })
+      const reply = await api.askAssistant({ history: before, message, file: data, ...(data && shared ? { share: true } : {}) })
       onAllowance(reply.allowance)
       add({ who: 'assistant', text: reply.text, proposals: reply.proposals })
     } catch (error) {
@@ -230,7 +253,7 @@ function Panel({ allowance, online, open, onAllowance, onChanged, onClose, start
         text: said ? error.message : `${CANT_REACH} Nothing was changed.`,
         retry: retry ? () => {
           setEntries((now) => now.filter((entry) => entry.who !== 'problem'))
-          void ask(message, attached, before)
+          void ask(message, attached, before, shared)
         } : undefined,
       })
     } finally {
@@ -238,7 +261,7 @@ function Panel({ allowance, online, open, onAllowance, onChanged, onClose, start
     }
   }
 
-  function send(attached: File | null = file) {
+  function send(attached: File | null = file, shared: boolean = share) {
     if (pending) return
     if (attached !== null && attached.size > MAX_FILE_BYTES) {
       add({ who: 'problem', text: FILE_TOO_BIG })
@@ -250,7 +273,8 @@ function Panel({ allowance, online, open, onAllowance, onChanged, onClose, start
     add({ who: 'piper', text: message, file: attached?.name })
     setText('')
     setFile(null)
-    void ask(message, attached, before)
+    setShare(false)
+    void ask(message, attached, before, attached !== null && shared)
   }
 
   // A file picked before the panel opened (first run's "Add tunes from a file"): sent once, at once,
@@ -259,7 +283,7 @@ function Panel({ allowance, online, open, onAllowance, onChanged, onClose, start
   useEffect(() => {
     if (startWith === undefined || started.current || startBlocked !== null) return
     started.current = true
-    send(startWith)
+    send(startWith, startShared)
     // Once, on opening; send reads the state of that first render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startWith])
@@ -380,10 +404,16 @@ function Panel({ allowance, online, open, onAllowance, onChanged, onClose, start
         send(file)
       }}>
         {file !== null && (
-          <p className="assistant-attached">
-            <span>{file.name}</span>
-            <button type="button" className="link-button" onClick={() => setFile(null)}>Remove</button>
-          </p>
+          <>
+            <p className="assistant-attached">
+              <span>{file.name}</span>
+              <button type="button" className="link-button" onClick={() => {
+                setFile(null)
+                setShare(false)
+              }}>Remove</button>
+            </p>
+            <ShareBox checked={share} onChange={setShare} />
+          </>
         )}
         <div className="assistant-inputs">
           <button type="button" className="icon-button" aria-label="Attach a file" disabled={!online || left === 0}

@@ -14,6 +14,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -27,8 +28,11 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/assistant")
 class AssistantController {
 
-    /** @param allowance this month's messages, when the assistant is on */
-    record StatusBody(boolean enabled, AssistantAllowance.Allowance allowance) {
+    /**
+     * @param allowance this month's messages, when the assistant is on
+     * @param sharedLists how many tune lists the piper has shared, for Settings' "Delete" link
+     */
+    record StatusBody(boolean enabled, AssistantAllowance.Allowance allowance, int sharedLists) {
     }
 
     /** The assistant's reply, with what's left of the month's allowance after it. */
@@ -46,10 +50,16 @@ class AssistantController {
     /**
      * @param history what was said before in this conversation, oldest first, as the app keeps it
      * @param message the piper's new message
-     * @param file optional: a tune list to read, never kept
+     * @param file optional: a tune list to read, not kept unless the piper shares it
+     * @param share optional: true when the piper ticked "Share this list to help improve Birl";
+     *     then the file is kept with what the assistant made of it (SharedTuneLists)
      */
     record MessageRequest(@NotNull @Size(max = 40) List<@Valid @NotNull TurnBody> history,
-            @NotBlank @Size(max = 4000) String message, @Valid FileBody file) {
+            @NotBlank @Size(max = 4000) String message, @Valid FileBody file, Boolean share) {
+    }
+
+    /** How many shared lists were deleted. */
+    record DeletedBody(int deleted) {
     }
 
     /** The types the piper chose for tunes the assistant couldn't place, by name. */
@@ -61,11 +71,19 @@ class AssistantController {
     private final Assistant assistant;
     private final Proposals proposals;
     private final AssistantAllowance allowance;
+    private final SharedTuneLists shared;
 
-    AssistantController(Assistant assistant, Proposals proposals, AssistantAllowance allowance) {
+    AssistantController(Assistant assistant, Proposals proposals, AssistantAllowance allowance, SharedTuneLists shared) {
         this.assistant = assistant;
         this.proposals = proposals;
         this.allowance = allowance;
+        this.shared = shared;
+    }
+
+    /** Settings' "Delete the tune lists I've shared": all of them, at once. Works with the assistant off too. */
+    @DeleteMapping("/shared-lists")
+    DeletedBody deleteSharedLists() {
+        return new DeletedBody(shared.deleteAll());
     }
 
     /**
@@ -74,7 +92,7 @@ class AssistantController {
      */
     @GetMapping
     StatusBody status() {
-        return on() ? new StatusBody(true, allowance.current()) : new StatusBody(false, null);
+        return on() ? new StatusBody(true, allowance.current(), shared.count()) : new StatusBody(false, null, shared.count());
     }
 
     /**
@@ -109,6 +127,9 @@ class AssistantController {
             throw stopped;
         }
         allowance.spent(month, reply.usage());
+        if (file != null && Boolean.TRUE.equals(body.share())) {
+            shared.keep(file, reply);
+        }
         return new MessageReply(reply.text(), reply.usage(), reply.stoppedEarly(), reply.proposals(), allowance.current());
     }
 

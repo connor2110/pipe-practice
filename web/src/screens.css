@@ -1207,3 +1207,25 @@
     border-left: 1px solid var(--hairline);
   }
 }
+
+/* "Share this list to help improve Birl": the box, the words, and what it means, small, under them. */
+.share-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 8px 0;
+  font-size: 15px;
+}
+
+.share-box input {
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  flex: none;
+  accent-color: var(--accent);
+}
+
+.share-note {
+  display: block;
+  font-size: 13px;
+}

@@ -64,7 +64,7 @@ The assistant is optional. If you never open it, nothing goes to Anthropic.
 When you use it, Birl sends Anthropic:
 - **what you type to the assistant**, and the conversation so far;
 - **any file you send it**, such as a tune list. Birl reads the file for this one message and
-  doesn't keep it;
+  doesn't keep it, unless you choose to share it (below);
 - **what the assistant looks up to answer you**: your tunes (names, types, lengths, keys, and
   whether each is in rotation or a focus tune), fixed sets, session plans and settings, as each
   message needs them;
@@ -88,6 +88,16 @@ log (which nights you practised, and what you played on each).
   undo it. That record is part of your account: it's in "Download my data" and goes when you
   delete your account. Birl doesn't keep the conversation itself.
 - **Lawful basis:** contract. You ask for the assistant's help, and this is how it gives it.
+- **Sharing a tune list, if you choose to.** When you send a tune list you can tick "Share this
+  list to help improve Birl". It's unticked unless you tick it, each time. If you do:
+  - Birl keeps a copy of that file, with what the assistant made of it, so [Connor's name] can see
+    how well imports work on real lists and make them better.
+  - Only [Connor's name] reads it, and it isn't sent anywhere else.
+  - It's part of your account: it's in "Download my data", and it goes when you delete your
+    account.
+  - You can delete every list you've shared at any time, in Settings ("Delete the tune lists I've
+    shared").
+  - The lawful basis is your consent, which you withdraw by deleting them.
 
 ### How long
 

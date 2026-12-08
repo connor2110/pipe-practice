@@ -313,6 +313,7 @@ function AccountRow({ date }: { date: string }) {
         </button>
       )}
       <a className="link-button" href={DOWNLOAD} download>Download my data</a>
+      <SharedLists />
       <button type="button" className="link-button delete-link" onClick={() => setDeleting(true)}>Delete my account</button>
       {deleting && (
         <Sheet title="Delete your account?" onClose={() => setDeleting(false)}>
@@ -329,6 +330,38 @@ function AccountRow({ date }: { date: string }) {
         </Sheet>
       )}
     </section>
+  )
+}
+
+/**
+ * The tune lists the piper shared to help improve Birl (Connor, 8 Dec 2026): a link to delete them
+ * all, shown only while there are some. Withdrawing is as easy as the tick that shared them.
+ */
+function SharedLists() {
+  const status = useLoad(() => api.assistant().catch(() => null), 'settings-shared-lists')
+  const [deleted, setDeleted] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+  if (deleted) return <p className="secondary">Your shared tune lists are deleted.</p>
+  const count = status.state === 'ready' ? status.value?.sharedLists ?? 0 : 0
+  if (count === 0) return null
+
+  async function remove() {
+    setProblem(null)
+    try {
+      await api.deleteSharedLists()
+      setDeleted(true)
+    } catch (error) {
+      setProblem(friendlyError(error))
+    }
+  }
+
+  return (
+    <>
+      <button type="button" className="link-button" onClick={() => void remove()}>
+        Delete the tune {count === 1 ? 'list' : 'lists'} I've shared ({count})
+      </button>
+      {problem && <p role="alert">{problem}</p>}
+    </>
   )
 }
 

@@ -1,0 +1,99 @@
+package io.github.connor2110.pipepractice.api;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.anthropic.core.ObjectMappers;
+import com.anthropic.models.messages.Message;
+import io.github.connor2110.pipepractice.api.assistant.AssistantModel;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
+
+/**
+ * Sharing a tune list to help improve Birl (Connor, 8 Dec 2026): kept only when the piper ticks
+ * the box, theirs in the data download, and deleted from Settings. Claude is stood in for; all
+ * data is made up.
+ */
+@DatabaseTest
+class AssistantSharedListsDatabaseTest {
+
+    @TestConfiguration
+    static class StandIn {
+        @Bean
+        @Primary
+        AssistantModel standInClaude() {
+            return params -> {
+                try {
+                    return ObjectMappers.jsonMapper().readValue("""
+                            {"id": "msg_made_up", "type": "message", "role": "assistant", "model": "claude-haiku-5-5",
+                             "content": [{"type": "text", "text": "I found 1 tune."}], "stop_reason": "end_turn",
+                             "stop_sequence": null, "usage": {"input_tokens": 100, "output_tokens": 10}}
+                            """, Message.class);
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+            };
+        }
+    }
+
+    @Autowired
+    private MockMvcTester mvc;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @BeforeEach
+    void startEmpty() {
+        Tables.empty(jdbc);
+    }
+
+    private MvcTestResult send(String fileName, String content, Boolean share) {
+        String data = Base64.getEncoder().encodeToString(content.getBytes(StandardCharsets.UTF_8));
+        return mvc.post().uri("/assistant/messages").contentType(MediaType.APPLICATION_JSON).content("""
+                {"history": [], "message": "Add these", "file": {"name": "%s", "data": "%s"}%s}
+                """.formatted(fileName, data, share == null ? "" : ", \"share\": " + share)).exchange();
+    }
+
+    private int kept() {
+        return jdbc.queryForObject("SELECT count(*) FROM shared_tune_list", Integer.class);
+    }
+
+    @Test
+    void aListIsKeptOnlyWhenThePiperTicksTheBox() {
+        assertThat(send("tunes.txt", "Made-up Reel", null)).hasStatusOk();
+        assertThat(send("tunes.txt", "Made-up Reel", false)).hasStatusOk();
+        assertThat(kept()).isZero();
+        // No file, nothing to keep, whatever the box says.
+        assertThat(mvc.post().uri("/assistant/messages").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"history\": [], \"message\": \"Hello\", \"share\": true}").exchange()).hasStatusOk();
+        assertThat(kept()).isZero();
+
+        assertThat(send("My tunes.txt", "Made-up Reel\nMade-up Jig", true)).hasStatusOk();
+
+        assertThat(jdbc.queryForList("SELECT file_name || ' | ' || text || ' | ' || reply FROM shared_tune_list", String.class))
+                .containsExactly("My tunes.txt | Made-up Reel\nMade-up Jig | I found 1 tune.");
+        assertThat(mvc.get().uri("/assistant").exchange()).bodyJson().extractingPath("$.sharedLists").isEqualTo(1);
+    }
+
+    @Test
+    void aSharedListIsInTheDownloadAndSettingsDeletesThem() {
+        send("tunes.csv", "Name,Type\nMade-up Reel,Reel", true);
+
+        assertThat(mvc.get().uri("/account/data").exchange()).bodyJson()
+                .extractingPath("$.sharedTuneLists[0].file_name").isEqualTo("tunes.csv");
+
+        assertThat(mvc.delete().uri("/assistant/shared-lists").exchange()).hasStatusOk().bodyJson()
+                .extractingPath("$.deleted").isEqualTo(1);
+        assertThat(kept()).isZero();
+        assertThat(mvc.get().uri("/assistant").exchange()).bodyJson().extractingPath("$.sharedLists").isEqualTo(0);
+    }
+}
