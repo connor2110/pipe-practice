@@ -266,7 +266,8 @@ function Panel({ allowance, online, open, onAllowance, onChanged, onClose, start
     }
   }
 
-  function send(attached: File | null = file, shared: boolean = share) {
+  /** @param clearProblems the starting file, sent once possible: the line why it waited goes. */
+  function send(attached: File | null = file, shared: boolean = share, clearProblems = false) {
     if (pending) return
     if (attached !== null && attached.size > MAX_FILE_BYTES) {
       add({ who: 'problem', text: FILE_TOO_BIG })
@@ -275,6 +276,9 @@ function Panel({ allowance, online, open, onAllowance, onChanged, onClose, start
     const message = text.trim() || (attached !== null ? 'Add the tunes in this file.' : '')
     if (message === '') return
     const before = history()
+    if (clearProblems) {
+      setEntries((now) => now.filter((entry) => entry.who !== 'problem'))
+    }
     add({ who: 'piper', text: message, file: attached?.name })
     setText('')
     setFile(null)
@@ -289,7 +293,7 @@ function Panel({ allowance, online, open, onAllowance, onChanged, onClose, start
   useEffect(() => {
     if (startWith === undefined || started.current || startBlocked !== null) return
     started.current = true
-    send(startWith, startShared)
+    send(startWith, startShared, true)
     // Once, when it can go; send reads the state of the render it runs after.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startWith, online])

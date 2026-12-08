@@ -31,6 +31,9 @@ let allowanceLeft: number
 let applied: boolean
 let sent: { message: string; file?: { name: string } }[]
 
+// Restored after every test, passed or failed, so an offline stand-in never outlives its test.
+afterEach(() => vi.restoreAllMocks())
+
 beforeEach(() => {
   enabled = true
   replyLeft = 39
@@ -153,7 +156,8 @@ test('a file held back offline goes when the phone is back online', async () => 
   })
   expect(await within(panel).findByText('I found 2 tunes in your list.')).toBeInTheDocument()
   expect(sent).toHaveLength(1)
-  vi.restoreAllMocks()
+  // The line saying why it waited is gone: it's sent now.
+  expect(within(panel).queryByRole('alert')).not.toBeInTheDocument()
 })
 
 test('with the assistant off on the server, there is no link', async () => {
