@@ -65,6 +65,8 @@ beforeEach(() => {
     if (path === '/api/assistant/proposals/p-5/apply') return Response.json({ text: 'Added 1 tune.', added: 1, left: [] })
     if (path === '/api/assistant/proposals/p-6/apply') return Response.json({ text: 'Changed 2 tunes.', added: 2, left: [] })
     if (path === '/api/assistant/proposals/p-6/undo') return Response.json({ text: 'Put 2 back as they were.', added: 2, left: [] })
+    if (path === '/api/assistant/proposals/p-7/apply') return Response.json({ text: 'Archived 2 things.', added: 2, left: [] })
+    if (path === '/api/assistant/proposals/p-7/undo') return Response.json({ text: 'Restored 2 things again.', added: 2, left: [] })
     if (path === '/api/tune-types') return Response.json(types)
     if (path === '/api/formats') return Response.json(formats)
     if (path === '/api/fixed-sets') return Response.json([])
@@ -218,6 +220,38 @@ test('changing tunes the piper has shows each before and after, is saved on a ye
   await userEvent.click(within(panel).getByRole('button', { name: 'Undo' }))
   expect(await within(panel).findByText('Put 2 back as they were.')).toBeInTheDocument()
   expect(onChanged).toHaveBeenCalledTimes(2)
+})
+
+test("archiving, the plans' order and settings show what changes, are done on a yes, and have Undo", async () => {
+  replies.push(() => Response.json({
+    text: "I'll archive those two: they'll leave your lists, and you can restore them.", stoppedEarly: false, allowance,
+    proposals: [{ id: 'p-7', kind: 'ARCHIVE', tunes: null, plan: null, change: { title: 'To archive', action: 'Archive 2 things',
+      lines: [{ name: 'Made-up Reel', before: 'Tune', after: '' }, { name: 'Made-up Medley', before: 'Fixed set', after: '' }] } }],
+  }))
+  replies.push(() => Response.json({
+    text: 'Your usual session will be 45 minutes.', stoppedEarly: false, allowance,
+    proposals: [{ id: 'p-8', kind: 'SETTINGS', tunes: null, plan: null, change: { title: 'Settings to change',
+      action: 'Change 1 setting', lines: [{ name: 'Usual session', before: '30 minutes', after: '45 minutes' }] } }],
+  }))
+  const onChanged = vi.fn()
+  const panel = await openIt(onChanged)
+  await userEvent.type(within(panel).getByLabelText('Message'), 'Delete my reel and the medley{Enter}')
+
+  const card = await within(panel).findByRole('region', { name: 'Archive 2 things' })
+  expect(within(card).getByRole('heading', { name: 'To archive' })).toBeInTheDocument()
+  expect(within(card).getByText('Made-up Medley')).toBeInTheDocument()
+  expect(within(card).getByText('Fixed set')).toBeInTheDocument()
+  await userEvent.click(within(panel).getByRole('button', { name: 'Archive 2 things' }))
+  expect(await within(panel).findByText('Archived 2 things.')).toBeInTheDocument()
+  await userEvent.click(within(panel).getByRole('button', { name: 'Undo' }))
+  expect(await within(panel).findByText('Restored 2 things again.')).toBeInTheDocument()
+  expect(onChanged).toHaveBeenCalledTimes(2)
+
+  await userEvent.type(within(panel).getByLabelText('Message'), 'Make my sessions 45 minutes{Enter}')
+  const settings = await within(panel).findByRole('region', { name: 'Change 1 setting' })
+  expect(within(settings).getByText('30 minutes → 45 minutes')).toBeInTheDocument()
+  await userEvent.click(within(panel).getByRole('button', { name: "Don't" }))
+  expect(calls.some((call) => call.path === '/api/assistant/proposals/p-8/apply')).toBe(false)
 })
 
 test('a file can be shared to help improve Birl: unticked until the piper ticks it, and only for that file', async () => {

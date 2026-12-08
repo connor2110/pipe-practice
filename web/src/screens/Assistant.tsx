@@ -396,6 +396,13 @@ function Panel({ allowance, online, open, onAllowance, onChanged, onClose, start
                   )}
                 </Outcome>
               ))}
+              {entry.proposals.filter((proposal) => proposal.change).map((proposal) => (
+                <Outcome key={proposal.id} state={states[proposal.id]} proposal={proposal} undo={undo}>
+                  <ChangePreview proposal={proposal} saving={states[proposal.id]?.at === 'saving'}
+                    onApply={() => void apply(proposal)}
+                    onCancel={() => setStates((now) => ({ ...now, [proposal.id]: { at: 'cancelled' } }))} />
+                </Outcome>
+              ))}
               {entry.proposals.filter((proposal) => proposal.rotation).map((proposal) => (
                 <Outcome key={proposal.id} state={states[proposal.id]} proposal={proposal} undo={undo}>
                   <RotationPreview proposal={proposal} saving={states[proposal.id]?.at === 'saving'}
@@ -610,6 +617,41 @@ function ImportPreview({ proposal, types, chosen, saving, onChoose, onApply, onC
           </button>
         )}
         <button type="button" className="chip" disabled={saving} onClick={onCancel}>Cancel</button>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Archiving or restoring, the plans' order, or settings (builder note 33), as one preview: what
+ * changes, each as it is and as it would be, then the action ("Archive 2 things") and "Don't".
+ */
+function ChangePreview({ proposal, saving, onApply, onCancel }: {
+  proposal: Proposal
+  saving: boolean
+  onApply: () => void
+  onCancel: () => void
+}) {
+  const change = proposal.change
+  if (!change) return null
+  return (
+    <div className="assistant-preview">
+      <section className="assistant-card" aria-label={change.action}>
+        <h3 className="assistant-card-title">{change.title}</h3>
+        <ul className="hairline-list">
+          {change.lines.map((line) => (
+            <li key={line.name} className="assistant-row assistant-change">
+              <span className="tune-name">{line.name}</span>
+              <span className="secondary">
+                {line.after === '' ? line.before : line.before === '' ? line.after : `${line.before} → ${line.after}`}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <div className="assistant-actions">
+        <button type="button" className="primary-button" disabled={saving} onClick={onApply}>{change.action}</button>
+        <button type="button" className="chip" disabled={saving} onClick={onCancel}>Don&apos;t</button>
       </div>
     </div>
   )

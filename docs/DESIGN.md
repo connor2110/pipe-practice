@@ -661,8 +661,13 @@ plans and settings.
    assistant any power it doesn't already have through the tools.
 4. **Every change is confirmed.** The assistant shows what it will do ("Add these 35
    tunes?", with the list) and nothing is saved until the piper agrees.
-5. **No destructive tools.** It can pause but not delete. It cannot touch the
-   account, sign-in, payment or the tune-name catalogue.
+5. **It archives; it never deletes.** Decided by Connor (8 Dec 2026): the assistant
+   can do every action a piper can on their own tunes, sets, formats, plans,
+   settings and sessions. Asked to remove something, it archives it: the item
+   leaves the lists and recommendations but is kept whole and can be restored. An
+   archive is shown first, naming everything affected, and happens only when the
+   piper asks and confirms. It cannot touch the account, sign-in, payment, the
+   admin panel or the tune-name catalogue. The screens archive in the same way.
 6. **The same checks as the screens.** Each tool goes through the validation the API
    already has.
 7. **It stays on the subject.** Its instructions limit it to managing Birl; anything

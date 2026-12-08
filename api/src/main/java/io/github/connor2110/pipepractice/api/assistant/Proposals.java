@@ -70,10 +70,15 @@ public class Proposals {
      * of the three, by kind).
      */
     public record Proposal(UUID id, String kind, TuneImport tunes, PlanProposal plan, RotationProposal rotation,
-            TuneChanges changes) {
+            TuneChanges changes, PiperChanges.Change change) {
 
         public Proposal(UUID id, String kind, TuneImport tunes, PlanProposal plan, RotationProposal rotation) {
-            this(id, kind, tunes, plan, rotation, null);
+            this(id, kind, tunes, plan, rotation, null, null);
+        }
+
+        public Proposal(UUID id, String kind, TuneImport tunes, PlanProposal plan, RotationProposal rotation,
+                TuneChanges changes) {
+            this(id, kind, tunes, plan, rotation, changes, null);
         }
     }
 
@@ -127,9 +132,12 @@ public class Proposals {
     private final PlanService plans;
     private final UnlistedTuneNames catalogue;
     private final ObjectMapper json;
+    private final PiperChanges more;
 
     Proposals(ProposalRepository proposals, TuneService tunes, TuneRepository stored, FixedSetRepository fixedSets,
-            PracticeSessionRepository sessions, PlanService plans, UnlistedTuneNames catalogue, ObjectMapper json) {
+            PracticeSessionRepository sessions, PlanService plans, UnlistedTuneNames catalogue, ObjectMapper json,
+            PiperChanges more) {
+        this.more = more;
         this.proposals = proposals;
         this.tunes = tunes;
         this.stored = stored;
@@ -329,6 +337,9 @@ public class Proposals {
         if (proposal.isApplied()) {
             throw new ConflictException("That's already done");
         }
+        if (PiperChanges.handles(proposal.getKind())) {
+            return more.apply(proposal);
+        }
         if (proposal.getKind().equals(SET_ROTATION)) {
             return applyRotation(proposal);
         }
@@ -472,6 +483,9 @@ public class Proposals {
         ProposalEntity proposal = find(id);
         if (!proposal.isApplied() || proposal.isUndone()) {
             throw new ConflictException("There's nothing to undo");
+        }
+        if (PiperChanges.handles(proposal.getKind())) {
+            return more.undo(proposal);
         }
         if (proposal.getKind().equals(SET_ROTATION)) {
             return undoRotation(proposal);
