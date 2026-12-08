@@ -119,6 +119,23 @@
      {"name": "The Cairnmore Ferryman", "type": "REEL"},
      {"name": "The Kettle on the Hob", "type": "JIG"}]}},
 
+  {"id": "txt-short-forms", "about": "Short forms of types beside the names",
+   "message": "Add these",
+   "file": {"name": "tunes.txt", "lines": ["The Six-Mile Stile (HP)", "Lament for the Glen of Torran - Piob",
+     "Peter Stroan's Fancy 6/8", "Margaret Lindie's Lilt (SA)"]},
+   "tunes": {"add": [
+     {"name": "The Six-Mile Stile", "type": "HORNPIPE"},
+     {"name": "Lament for the Glen of Torran", "type": "PIOBAIREACHD"},
+     {"name": "Peter Stroan's Fancy", "type": "MARCH_6_8"},
+     {"name": "Margaret Lindie's Lilt", "type": "SLOW_AIR"}]}},
+
+  {"id": "csv-shortened", "about": "A name shortened from the catalogue's",
+   "message": "Add my tunes",
+   "file": {"name": "tunes.csv", "rows": [["Tune", "Type"], ["Captain Euan Rossie", "3/4 M"], ["Dancing Ferrets", "J"]]},
+   "tunes": {"add": [
+     {"name": "Captain Euan Rossie's Welcome", "type": "MARCH_3_4"},
+     {"name": "The Dancing Ferrets of Balnagall", "type": "JIG"}]}},
+
   {"id": "follow-up-type", "about": "The piper answers the assistant's question about a type",
    "history": [{"role": "user", "text": "Add Peter Stroan's Fancy"},
      {"role": "assistant", "text": "Peter Stroan's Fancy isn't in Birl's catalogue, so I need its type. What kind of tune is it?"}],

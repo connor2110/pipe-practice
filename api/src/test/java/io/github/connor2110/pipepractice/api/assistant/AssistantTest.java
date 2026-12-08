@@ -210,7 +210,7 @@ class AssistantTest {
         assertThat(system).hasSize(2);
         assertThat(system.get(0).get("cache_control").get("type").asText()).isEqualTo("ephemeral");
         assertThat(system.get(1).get("text").asText()).isEqualTo(Assistant.IMPORT_GUIDE)
-                .startsWith("Adding tunes from a list the piper sent").contains("[Gap: Connor will supply this list.");
+                .startsWith("Adding tunes from a list the piper sent").contains("A bare 6/8 is a march").doesNotContain("[Gap");
         assertThat(system.get(1).has("cache_control")).isFalse();
         assertThat(reply.usage()).isEqualTo(new Assistant.Usage(100, 20, 1, 3000, 0));
     }

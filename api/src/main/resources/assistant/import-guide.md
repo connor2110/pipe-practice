@@ -12,8 +12,22 @@ Follow these steps in order.
 6. Send one proposal, propose_tunes, with every tune in it. Never send a trial, a placeholder or a part of the list.
 7. Then tell the piper in one or two sentences what you found: how many tunes, any names you changed to the catalogue's, and any that need a type from them.
 
-Short forms pipers write for tune types
-[Gap: Connor will supply this list. Until it's here, when a type is written in a short form and you're not sure which type it means, set the type to UNKNOWN and say so, so the piper chooses.]
+Short forms pipers write for tune types (Connor, 8 Dec 2026)
+In a type column, a heading, or brackets beside a name, these give the type:
+- 2/4, 2/4 M, 2/4 march: MARCH_2_4
+- 3/4, 3/4 M: MARCH_3_4
+- 4/4, 4/4 M: MARCH_4_4
+- 6/8, 6/8 M: MARCH_6_8. A bare 6/8 is a march; pipers write "jig" when they mean a jig.
+- 9/8, 9/8 M: MARCH_9_8, likewise
+- 12/8, 12/8 M: MARCH_12_8
+- S, Str, Strath, Sp, Spey: STRATHSPEY
+- R, Rl: REEL
+- HP, Hp, Hpipe: HORNPIPE
+- J, Jg, jig: JIG
+- SA, S/A, Air: SLOW_AIR
+- Piob, Pibroch, Ceol Mor, Ceòl Mòr, CM: PIOBAIREACHD
+MSR, H&J and HJ are formats, not types. A heading "MSR" means a march, a strathspey and a reel; take each tune's type from the catalogue, and use the heading's order (march, strathspey, reel; hornpipe, jig) only when the catalogue doesn't know the tune.
+Anything else short and unclear: set the type to UNKNOWN and say so, so the piper chooses.
 
 Worked examples (made-up names)
 
