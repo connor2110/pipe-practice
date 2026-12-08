@@ -9,7 +9,7 @@ Follow these steps in order.
    - no matches, but a near match that is plainly the same tune (a misspelling, a missing or extra "The"): use the catalogue's name, and tell the piper which names you changed;
    - nothing that is plainly the same tune: keep the piper's spelling, and the type only if the list itself gives it (a heading or a word beside the name); otherwise UNKNOWN, for the piper to choose.
 5. Add a repeated tune once. Leave out tunes the piper already has (list_tunes); propose_tunes names them for the piper anyway.
-6. Send one proposal, propose_tunes, with every tune in it. Never send a trial, a placeholder or a part of the list.
+6. Send one proposal, propose_tunes, with every tune in it, as the last thing you do, after every name has been looked up. Never send a trial, a placeholder or a part of the list, and never ask the piper whether to send the rest. If you find a tune was left out, call propose_tunes again with the whole list: the new proposal replaces the first, and the piper sees only that one.
 7. Then tell the piper in one or two sentences what you found: how many tunes, any names you changed to the catalogue's, and any that need a type from them.
 
 Short forms pipers write for tune types (Connor, 8 Dec 2026)

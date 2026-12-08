@@ -58,12 +58,26 @@ class AssistantTest {
         }
     };
 
+    /** Proposes adding the one tune named, as propose_tunes would. */
+    private final AssistantTool propose = new AssistantTool() {
+        @Override
+        public Tool definition() {
+            return Schemas.tool("propose", "Proposes tunes.", Map.of("word", Schemas.string("A tune")));
+        }
+
+        @Override
+        public Object run(Map<String, Object> input) {
+            return new Proposals.Proposal(java.util.UUID.randomUUID(), "ADD_TUNES", new TuneImport(List.of(
+                    new TuneImport.Tune(String.valueOf(input.get("word")), null, TuneImport.Source.UNKNOWN)), List.of()), null, null);
+        }
+    };
+
     private Assistant assistant(AssistantModel model) {
         StaticListableBeanFactory beans = new StaticListableBeanFactory();
         if (model != null) {
             beans.addBean("claude", model);
         }
-        return new Assistant(beans.getBeanProvider(AssistantModel.class), List.of(echo), JsonMapper.builder().build(),
+        return new Assistant(beans.getBeanProvider(AssistantModel.class), List.of(echo, propose), JsonMapper.builder().build(),
                 "claude-sonnet-5-5");
     }
 
@@ -213,5 +227,24 @@ class AssistantTest {
                 .startsWith("Adding tunes from a list the piper sent").contains("A bare 6/8 is a march").doesNotContain("[Gap");
         assertThat(system.get(1).has("cache_control")).isFalse();
         assertThat(reply.usage()).isEqualTo(new Assistant.Usage(100, 20, 1, 3000, 0));
+    }
+
+    @Test
+    void aSecondTuneProposalInOneMessageReplacesTheFirstSoThePiperSeesOne() {
+        // As Haiku did in the model test: one tune proposed too early, then the whole list.
+        claude.replies.add(toolCall("toolu_1", "propose", "{\"word\": \"Made-up Reel\"}"));
+        claude.replies.add(toolCall("toolu_2", "propose", "{\"word\": \"Made-up Reel and Made-up Jig\"}"));
+        claude.replies.add(words("I found 2 tunes."));
+
+        Assistant.Reply reply = assistant(claude).answer(List.of(), "Add these");
+
+        assertThat(reply.proposals()).hasSize(1);
+        assertThat(reply.proposals().getFirst().tunes().tunes().getFirst().name()).isEqualTo("Made-up Reel and Made-up Jig");
+        JsonNode second = body(claude.requests.get(2)).get("messages");
+        assertThat(second.get(second.size() - 1).get("content").get(0).get("content").asText())
+                .contains("It replaces your earlier tune proposal in this message, which the piper won't see.");
+        JsonNode first = body(claude.requests.get(1)).get("messages");
+        assertThat(first.get(first.size() - 1).get("content").get(0).get("content").asText())
+                .doesNotContain("It replaces").contains("call propose_tunes again with the whole list");
     }
 }
