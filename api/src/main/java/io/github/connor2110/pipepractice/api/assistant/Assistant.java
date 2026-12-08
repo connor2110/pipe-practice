@@ -255,11 +255,19 @@ public class Assistant {
             Map<String, Object> input = call._input().convert(Map.class);
             Object out = tool.run(input == null ? Map.of() : input);
             if (out instanceof Proposals.Proposal proposal) {
+                // One tune proposal per message: a second replaces the first, so a model that sent
+                // its proposal too early (one tune, then the rest; builder note 31) mends it, and
+                // the piper sees only the last. The first is never shown, so never applied.
+                boolean replaced = proposal.tunes() != null && proposed.removeIf(earlier -> earlier.tunes() != null);
                 proposed.add(proposal);
-                return result.content(json.writeValueAsString(Map.of("proposal", proposal,
-                        "note", "Nothing is saved yet. The piper sees this and confirms it in the app; tell them what it "
-                                + "holds in a sentence, including any that need a type, and don't ask them to confirm in words.")))
-                        .build();
+                String note = "Nothing is saved yet. The piper sees this and confirms it in the app; tell them what it "
+                        + "holds in a sentence, including any that need a type, and don't ask them to confirm in words.";
+                if (proposal.tunes() != null) {
+                    note += (replaced ? " It replaces your earlier tune proposal in this message, which the piper won't see."
+                            : "") + " If any tune from the list is missing from it, call propose_tunes again with the whole "
+                            + "list: that replaces this one. Never ask the piper whether to send the rest.";
+                }
+                return result.content(json.writeValueAsString(Map.of("proposal", proposal, "note", note))).build();
             }
             return result.content(json.writeValueAsString(out)).build();
         } catch (IllegalArgumentException wrong) {

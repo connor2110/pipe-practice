@@ -34,8 +34,8 @@ Connor's to do: the AWS account, billing and the server itself (`infra/`, with i
 1. A Lightsail server in London, Ubuntu 24.04, 2 GB. Only ports 22 (from Connor's address), 80 and 443 open.
 2. Install Docker and the Compose plugin, from Docker's own apt repository.
 3. Copy this folder to `/opt/birl`, owned by root.
-4. Make `/opt/birl/.env` from `.env.example` and fill it in. Run `chmod 600 .env`.
-5. The AWS CLI (installed by `infra/first-boot.sh`): sign in as root with the `birl-server` user's key (`aws configure`, region `eu-west-2`). It can only use the backup bucket and send the server's figures (infra/README.md).
+4. Make `/opt/birl/.env` from `.env.example` and fill it in. Run `chmod 600 .env`. Install the two helpers: `install -m 0755 bin/birl-set-env bin/birl-set-aws-key /usr/local/bin/`. After that, set or change a line of `.env` with `echo 'KEY=value' | sudo birl-set-env`, which prints only the names it sets.
+5. The AWS CLI (installed by `infra/first-boot.sh`): sign in as root with the `birl-server` user's key. Pipe "ACCESS_KEY_ID SECRET" into `sudo birl-set-aws-key`, which sets region `eu-west-2` and prints only the key's last four characters. `aws configure` also works. It can only use the backup bucket and send the server's figures (infra/README.md).
 6. Copy `systemd/*` to `/etc/systemd/system/`, then run:
    ```
    systemctl daemon-reload

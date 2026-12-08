@@ -6,6 +6,7 @@ import { Sheet } from '../Sheet'
 import { useLoad } from '../useLoad'
 import { useInstall } from '../install'
 import { AddToHomeScreen } from './Installed'
+import { SharedListsReview } from './SharedLists'
 import { TuneNameReview } from './TuneNameReview'
 import { readInProgress, sendLeftovers, unsaved } from './tonightInProgress'
 import { forgetThePhonesCopy } from '../phonesCopy'
@@ -38,10 +39,16 @@ export function Settings({ date, backTo = 'Progress', onClose }: {
   onClose: () => void
 }) {
   const loaded = useLoad(() => Promise.all([api.settings(), api.tuneTypes()]), 'settings')
-  // The review of tune names pipers added, opened from the foot of Settings.
-  const [reviewing, setReviewing] = useState(false)
-  if (reviewing) {
-    return <TuneNameReview onClose={() => setReviewing(false)} />
+  // The admin's jobs (the review of tune names pipers added, and the lists they shared), at the
+  // foot of Settings for the admin alone. Unknown, they're not shown.
+  const account = useLoad(() => api.account().catch(() => null), 'settings-admin')
+  const admin = account.state === 'ready' && account.value?.admin === true
+  const [viewing, setViewing] = useState<'review' | 'shared' | null>(null)
+  if (viewing === 'review') {
+    return <TuneNameReview onClose={() => setViewing(null)} />
+  }
+  if (viewing === 'shared') {
+    return <SharedListsReview onClose={() => setViewing(null)} />
   }
   if (loaded.state === 'loading') {
     return <main className="screen" aria-busy="true"><h1 className="title">Settings</h1><PlaceholderRows rows={4} /></main>
@@ -56,17 +63,21 @@ export function Settings({ date, backTo = 'Progress', onClose }: {
   }
   const [settings, types] = loaded.value
   return <SettingsForm settings={settings} types={types} date={date} backTo={backTo} onClose={onClose}
-    onReview={() => setReviewing(true)} />
+    admin={admin} onReview={() => setViewing('review')} onShared={() => setViewing('shared')} />
 }
 
-function SettingsForm({ settings, types, date, backTo, onClose, onReview }: {
+function SettingsForm({ settings, types, date, backTo, onClose, admin, onReview, onShared }: {
   settings: SettingsData
   types: TuneTypeInfo[]
   date: string
   backTo: string
   onClose: () => void
-  /** Opens the review of tune names pipers added (an admin's, from release 3). */
+  /** Whether the admin's jobs are shown. */
+  admin: boolean
+  /** Opens the review of tune names pipers added (the admin's). */
   onReview: () => void
+  /** Opens the tune lists pipers shared (the admin's). */
+  onShared: () => void
 }) {
   const [usualMinutes, setUsualMinutes] = useState(settings.usualMinutes)
   const [targetName, setTargetName] = useState(settings.targetName ?? '')
@@ -230,7 +241,12 @@ function SettingsForm({ settings, types, date, backTo, onClose, onReview }: {
       <button type="button" className="primary-button" disabled={saving || !ready} onClick={save}>
         {saving ? 'Saving…' : 'Save'}
       </button>
-      <button type="button" className="link-button" onClick={onReview}>Tune names to review</button>
+      {admin && (
+        <>
+          <button type="button" className="link-button" onClick={onReview}>Tune names to review</button>
+          <button type="button" className="link-button" onClick={onShared}>Shared tune lists</button>
+        </>
+      )}
     </main>
   )
 }

@@ -1,0 +1,11 @@
+#!/bin/bash
+# Reads one line "ACCESS_KEY_ID SECRET" on standard input and saves it as this user's AWS sign-in
+# (region eu-west-2). Prints nothing secret.
+# Installed on the server as /usr/local/bin/birl-set-aws-key (deploy/README.md, "Setting up the server").
+set -euo pipefail
+IFS=$' \t\r' read -r id secret _ || true
+[[ "$id" =~ ^AKIA[A-Z0-9]{12,}$ && -n "$secret" ]] || { echo "no key read: nothing changed"; exit 1; }
+aws configure set aws_access_key_id "$id"
+aws configure set aws_secret_access_key "$secret"
+aws configure set region eu-west-2
+echo "saved key ending ${id: -4}"

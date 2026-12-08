@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 import type { UnlistedName } from '../api'
@@ -9,7 +9,10 @@ import { TuneNameReview } from './TuneNameReview'
 let unlisted: UnlistedName[]
 let writes: string[]
 
+let admin = true
+
 beforeEach(() => {
+  admin = true
   unlisted = [
     { name: 'Made-up Farewel', type: 'MARCH_2_4', times: 3, lastAdded: '2026-12-04', alsoTyped: ['Made-up Farewel, The'] },
     { name: 'Not A Tune', type: 'JIG', times: 1, lastAdded: '2026-12-05' },
@@ -24,6 +27,15 @@ beforeEach(() => {
       return new Response(null, { status: method === 'POST' ? 201 : 204 })
     }
     if (path.startsWith('/api/tune-names/unlisted')) return Response.json(unlisted)
+    if (path === '/api/account') {
+      return Response.json({ signInRequired: true, providers: ['google'], signedIn: true, provider: 'GOOGLE', email: null,
+        name: null, id: 1, admin })
+    }
+    if (path === '/api/admin/shared-lists') {
+      return Response.json([{ id: 4, sharedAt: '2026-12-08T10:00:00Z', fileName: 'tunes.docx', pdf: false,
+        text: 'Made-up Reel\nMade-up Jig', reply: 'I found 2 tunes.',
+        proposals: '[{"kind": "ADD_TUNES", "tunes": {"tunes": [{"name": "Made-up Reel", "type": "REEL"}, {"name": "Made-up Jig", "type": null}]}}]' }])
+    }
     if (path === '/api/tune-types') {
       return Response.json([{ type: 'MARCH_2_4', name: '2/4 march' }, { type: 'MARCH_6_8', name: '6/8 march' }, { type: 'JIG', name: 'jig' }])
     }
@@ -71,6 +83,29 @@ test('a name can be dismissed; with none left, nothing to review', async () => {
 
   expect(writes).toEqual(['DELETE /api/tune-names/unlisted {"name":"Not A Tune","type":"JIG"}'])
   expect(await screen.findByText('Nothing to review.')).toBeInTheDocument()
+})
+
+test('a piper who isn\'t the admin isn\'t shown the admin\'s jobs', async () => {
+  admin = false
+  render(<Settings date="2026-12-05" onClose={() => {}} />)
+
+  await screen.findByRole('heading', { name: 'Settings' })
+  await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([path]) => path === '/api/account')).toBe(true))
+  expect(screen.queryByRole('button', { name: 'Tune names to review' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Shared tune lists' })).not.toBeInTheDocument()
+})
+
+test('the admin reads the shared lists: the file, what the assistant said and proposed', async () => {
+  render(<Settings date="2026-12-05" onClose={() => {}} />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Shared tune lists' }))
+
+  const row = await screen.findByRole('listitem')
+  expect(within(row).getByText('tunes.docx')).toBeInTheDocument()
+  expect(within(row).getByText('I found 2 tunes.')).toBeInTheDocument()
+  expect(within(row).getByText('2 tunes: Made-up Reel (REEL), Made-up Jig (no type)')).toBeInTheDocument()
+  expect(within(row).getByRole('link', { name: 'Download the file' })).toHaveAttribute('href', '/api/admin/shared-lists/4/file')
+  await userEvent.click(within(row).getByRole('button', { name: 'Show the list' }))
+  expect(within(row).getByText(/Made-up Reel\s+Made-up Jig/)).toBeInTheDocument()
 })
 
 test('Settings opens the review, and the review goes back to Settings', async () => {

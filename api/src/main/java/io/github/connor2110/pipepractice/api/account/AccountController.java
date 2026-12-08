@@ -29,9 +29,10 @@ class AccountController {
      * @param provider, email, name the account's, when signed in
      * @param id the account's number, when signed in: it never changes, unlike the email, so the app
      *     knows whose practice the phone holds
+     * @param admin whether this piper may do an admin's jobs (Admins), so the app shows them
      */
     record AccountBody(boolean signInRequired, List<String> providers, boolean signedIn, String provider,
-            String email, String name, Long id) {
+            String email, String name, Long id, boolean admin) {
     }
 
     private final SignInMode mode;
@@ -39,9 +40,11 @@ class AccountController {
     private final Accounts accounts;
     private final AccountData data;
     private final SettingsRepository settings;
+    private final Admins admins;
 
     AccountController(SignInMode mode, CurrentAccount current, Accounts accounts, AccountData data,
-            SettingsRepository settings) {
+            SettingsRepository settings, Admins admins) {
+        this.admins = admins;
         this.mode = mode;
         this.current = current;
         this.accounts = accounts;
@@ -56,12 +59,12 @@ class AccountController {
             csrf.getToken();
         }
         if (!mode.required()) {
-            return new AccountBody(false, List.of(), true, null, null, null, null);
+            return new AccountBody(false, List.of(), true, null, null, null, null, admins.isAdmin());
         }
         return accounts.find(current.id())
                 .map(account -> new AccountBody(true, mode.providers(), true, account.provider(), account.email(), account.name(),
-                        account.id()))
-                .orElseGet(() -> new AccountBody(true, mode.providers(), false, null, null, null, null));
+                        account.id(), admins.isAdmin()))
+                .orElseGet(() -> new AccountBody(true, mode.providers(), false, null, null, null, null, false));
     }
 
     /** Download my data: everything kept for the piper, as a JSON file named for the day. */

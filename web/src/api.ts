@@ -286,6 +286,21 @@ export interface Account {
   name: string | null
   /** The account's number, when signed in: unlike the email it never changes. */
   id?: number | null
+  /** Whether this piper may do an admin's jobs: the tune-name review and shared lists. */
+  admin?: boolean
+}
+
+/** A tune list a piper shared (the admin's view): the list, and what the assistant made of it. */
+export interface SharedList {
+  id: number
+  sharedAt: string
+  fileName: string
+  /** A PDF, downloaded whole; otherwise `text` is the list as Birl read it. */
+  pdf: boolean
+  text: string | null
+  reply: string
+  /** What the assistant proposed, as JSON. */
+  proposals: string
 }
 
 /** This month's assistant messages (DESIGN.md, "The message bar"). */
@@ -404,6 +419,7 @@ export const api = {
   deleteFixedSet: (id: number) => call<null>(`/fixed-sets/${id}`, { method: 'DELETE' }),
   settings: () => call<Settings>('/settings'),
   account: () => call<Account>('/account'),
+  sharedLists: () => call<SharedList[]>('/admin/shared-lists'),
   signOut: () => call<null>('/sign-out', { method: 'POST' }),
   deleteAccount: () => call<null>('/account', { method: 'DELETE' }),
   assistant: () => call<AssistantStatus>('/assistant'),
