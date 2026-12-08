@@ -26,6 +26,8 @@ export function EditFixedSet({ set, tunes, types, lengths, date, onClose }: {
   const [problem, setProblem] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
   const byId = new Map(tunes.map((tune) => [tune.id, tune]))
+  // Archived tunes keep their place in the set; the set is played without them.
+  const archived = new Map((set?.archivedTunes ?? []).map((tune) => [tune.id, tune.name]))
   const total = tuneIds.reduce((sum, id) => sum + (lengths.get(id) ?? 0), 0)
 
   function move(index: number, by: number) {
@@ -56,7 +58,7 @@ export function EditFixedSet({ set, tunes, types, lengths, date, onClose }: {
   async function remove() {
     if (!set) return
     try {
-      await api.deleteFixedSet(set.id)
+      await api.archive('fixed-sets', set.id)
       onClose(true)
     } catch (error) {
       setConfirming(false)
@@ -99,13 +101,16 @@ export function EditFixedSet({ set, tunes, types, lengths, date, onClose }: {
       <ol className="hairline-list">
         {tuneIds.map((id, index) => {
           const tune = byId.get(id)
-          const tuneName = tune?.name ?? 'A tune'
+          const tuneName = tune?.name ?? archived.get(id) ?? 'A tune'
           return (
             <li key={`${id}-${index}`} className="block-row" {...reorder.row(index)}>
               <button type="button" className="grip" aria-label={`Move ${tuneName}`} {...reorder.grip(index)}>
                 <GripVertical size={20} aria-hidden="true" />
               </button>
-              <span className="block-text"><span className="tune-name">{tuneName}</span></span>
+              <span className="block-text">
+                <span className="tune-name">{tuneName}</span>
+                {archived.has(id) && <span className="secondary block-detail">Archived: played without it</span>}
+              </span>
               <span className="stepper">
                 <button type="button" className="chip" aria-label={`Move ${tuneName} up`} disabled={index === 0}
                   onClick={() => move(index, -1)}><ArrowUp size={18} aria-hidden="true" /></button>
@@ -135,15 +140,16 @@ export function EditFixedSet({ set, tunes, types, lengths, date, onClose }: {
         {saving ? 'Saving…' : 'Save'}
       </button>
       {set && !confirming && (
-        <button type="button" className="link-button delete-link" onClick={() => setConfirming(true)}>Delete this set</button>
+        <button type="button" className="link-button delete-link" onClick={() => setConfirming(true)}>Archive this set</button>
       )}
       {set && confirming && (
-        <Sheet title={`Delete ${set.name}?`} onClose={() => setConfirming(false)}>
-          <p>It leaves your repertoire; its tunes stay. The nights you've already played it on still count
-            towards your streak.</p>
+        <Sheet title={`Archive ${set.name}?`} onClose={() => setConfirming(false)}>
+          <p>It leaves your repertoire and Birl&apos;s recommendations; its tunes stay. You can restore it from
+            Archived, at the foot of Repertoire. The nights you&apos;ve already played it on still count towards
+            your streak.</p>
           {set.inRotation && <button type="button" className="primary-button" onClick={pause}>Pause it instead</button>}
           <div className="outlined-pair">
-            <button type="button" className="chip" onClick={remove}>Delete</button>
+            <button type="button" className="chip" onClick={remove}>Archive</button>
             <button type="button" className="chip" onClick={() => setConfirming(false)}>Cancel</button>
           </div>
         </Sheet>

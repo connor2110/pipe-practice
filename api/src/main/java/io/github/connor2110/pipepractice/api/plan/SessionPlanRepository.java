@@ -15,14 +15,17 @@ public interface SessionPlanRepository extends JpaRepository<SessionPlanEntity, 
     Optional<SessionPlanEntity> findOneById(Long id);
 
     /** The plans in rotation order. */
-    List<SessionPlanEntity> findAllByOrderByRotationOrder();
+    List<SessionPlanEntity> findAllByArchivedFalseOrderByRotationOrder();
+
+    /** The archived plans, for "Archived". */
+    List<SessionPlanEntity> findAllByArchivedTrueOrderByName();
 
     @Query("SELECT COALESCE(MAX(p.rotationOrder), 0) FROM SessionPlanEntity p")
     int lastRotationOrder();
 
-    @Query("SELECT DISTINCT p.name FROM SessionPlanEntity p JOIN p.blocks b WHERE b.formatId = :formatId ORDER BY p.name")
+    @Query("SELECT DISTINCT p.name FROM SessionPlanEntity p JOIN p.blocks b WHERE b.formatId = :formatId AND p.archived = false ORDER BY p.name")
     List<String> namesUsingFormat(@Param("formatId") String formatId);
 
-    @Query("SELECT DISTINCT p.name FROM SessionPlanEntity p JOIN p.blocks b WHERE b.fixedSetId = :fixedSetId ORDER BY p.name")
+    @Query("SELECT DISTINCT p.name FROM SessionPlanEntity p JOIN p.blocks b WHERE b.fixedSetId = :fixedSetId AND p.archived = false ORDER BY p.name")
     List<String> namesUsingFixedSet(@Param("fixedSetId") long fixedSetId);
 }

@@ -30,7 +30,7 @@ class TunesDatabaseTest {
     }
 
     @Test
-    void aTuneIsStoredChangedAndDeleted() {
+    void aTuneIsStoredChangedAndArchived() {
         var added = mvc.post().uri("/tunes").contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"name": " Piobaireachd A ", "type": "PIOBAIREACHD", "piobaireachdLength": "MEDIUM"}
@@ -53,8 +53,10 @@ class TunesDatabaseTest {
         assertThat(tunes.findAll()).singleElement()
                 .satisfies(tune -> assertThat(tune.toEngine(false).length().toMinutes()).isEqualTo(15));
 
-        assertThat(mvc.delete().uri(location).exchange()).hasStatus(HttpStatus.NO_CONTENT);
-        assertThat(mvc.get().uri(location).exchange()).hasStatus(HttpStatus.NOT_FOUND);
+        // The screens archive; nothing but the account is truly deleted (builder note 33).
+        assertThat(mvc.delete().uri(location).exchange()).hasStatus(HttpStatus.METHOD_NOT_ALLOWED);
+        assertThat(mvc.post().uri("/archive" + location).exchange()).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(mvc.get().uri("/tunes").exchange()).bodyJson().extractingPath("$.length()").isEqualTo(0);
     }
 
     @Test

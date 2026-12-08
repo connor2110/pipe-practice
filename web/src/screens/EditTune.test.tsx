@@ -29,11 +29,11 @@ beforeEach(() => {
         { name: 'Glenside Made-up March', type: 'MARCH_2_4', key: 'D' },
       ])
     }
-    if (path === '/api/tunes/7' && method === 'DELETE') {
+    if (path === '/api/archive/tunes/7' && method === 'POST') {
       return new Response(null, { status: 204 })
     }
-    if (path === '/api/tunes/8' && method === 'DELETE') {
-      return Response.json({ detail: 'Reel B is the only tune in Practice Medley: delete the set first, or pause the tune instead' },
+    if (path === '/api/archive/tunes/8' && method === 'POST') {
+      return Response.json({ detail: 'Reel B is the only tune left in Practice Medley: archive the set too, or pause the tune instead' },
         { status: 409 })
     }
     if (path === '/api/tunes/8') {
@@ -161,13 +161,14 @@ test('a piobaireachd is short, medium or long', async () => {
     { name: 'Piobaireachd A', type: 'PIOBAIREACHD', inRotation: true, notes: '', piobaireachdLength: 'LONG' })
 })
 
-test('deleting a tune asks first in a sheet, which offers to pause it instead', async () => {
+test('archiving a tune asks first in a sheet, which offers to pause it instead', async () => {
   const onClose = vi.fn()
   render(<EditTune tuneId={7} types={types} inSets={['Practice Medley']} date="2026-12-05" onClose={onClose} />)
 
-  await userEvent.click(await screen.findByRole('button', { name: 'Delete this tune' }))
-  const sheet = screen.getByRole('dialog', { name: 'Delete Reel A?' })
-  expect(sheet).toHaveTextContent('It leaves your repertoire and Practice Medley.')
+  await userEvent.click(await screen.findByRole('button', { name: 'Archive this tune' }))
+  const sheet = screen.getByRole('dialog', { name: 'Archive Reel A?' })
+  expect(sheet).toHaveTextContent("It leaves your repertoire and Birl's recommendations, and you can restore it from Archived")
+  expect(sheet).toHaveTextContent('Practice Medley keeps its place for it, and is played without it.')
   expect(sheet).toHaveTextContent('still count towards your streak')
   await userEvent.click(within(sheet).getByRole('button', { name: 'Pause it instead' }))
 
@@ -176,27 +177,28 @@ test('deleting a tune asks first in a sheet, which offers to pause it instead', 
     body: { name: 'Reel A', type: 'REEL', lengthSeconds: 50, notes: '', inRotation: false } }])
 })
 
-test('"Delete" in the sheet deletes the tune; "Cancel" closes it', async () => {
+test('"Archive" in the sheet archives the tune; "Cancel" closes it', async () => {
   const onClose = vi.fn()
   render(<EditTune tuneId={7} types={types} date="2026-12-05" onClose={onClose} />)
 
-  await userEvent.click(await screen.findByRole('button', { name: 'Delete this tune' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Archive this tune' }))
   await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
-  await userEvent.click(screen.getByRole('button', { name: 'Delete this tune' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Archive this tune' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Archive' }))
   await waitFor(() => expect(onClose).toHaveBeenCalledWith(true))
-  expect(sent.some((call) => call.method === 'DELETE' && call.path === '/api/tunes/7')).toBe(true)
+  expect(sent.some((call) => call.method === 'POST' && call.path === '/api/archive/tunes/7')).toBe(true)
+  expect(sent.some((call) => call.method === 'DELETE')).toBe(false)
 })
 
-test("when a tune can't be deleted, the app says why", async () => {
+test("when a tune can't be archived, the app says why", async () => {
   render(<EditTune tuneId={8} types={types} date="2026-12-05" onClose={vi.fn()} />)
 
-  await userEvent.click(await screen.findByRole('button', { name: 'Delete this tune' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Archive this tune' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Archive' }))
 
-  expect(await screen.findByRole('alert')).toHaveTextContent('only tune in Practice Medley')
+  expect(await screen.findByRole('alert')).toHaveTextContent('only tune left in Practice Medley')
 })
 
 test('with Advanced on, a tune can be made a focus tune; with it off, the switch is hidden and nothing changes', async () => {

@@ -12,5 +12,8 @@ public interface FormatRepository extends JpaRepository<FormatEntity, Long> {
      */
     Optional<FormatEntity> findOneById(Long id);
 
-    List<FormatEntity> findAllByOrderById();
+    List<FormatEntity> findAllByArchivedFalseOrderById();
+
+    /** The archived formats, for "Archived". */
+    List<FormatEntity> findAllByArchivedTrueOrderByName();
 }

@@ -64,6 +64,10 @@ public class TuneEntity {
     @Column(nullable = false)
     private boolean deleted;
 
+    /** Archived (builder note 33): out of the lists and recommendations, kept whole to restore. */
+    @Column(nullable = false)
+    private boolean archived;
+
     /** For JPA. */
     protected TuneEntity() {
     }
@@ -97,6 +101,15 @@ public class TuneEntity {
     /** Deleted, but kept for the log: no query finds it again. */
     void markDeleted() {
         deleted = true;
+    }
+
+    public boolean isArchived() {
+        return archived;
+    }
+
+    /** Archives it, or restores it: it's kept whole either way. */
+    public void setArchived(boolean archived) {
+        this.archived = archived;
     }
 
     /**

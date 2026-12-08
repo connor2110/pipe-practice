@@ -38,7 +38,7 @@ public class TuneService {
 
     @Transactional(readOnly = true)
     public List<TuneResponse> list() {
-        return tunes.findAllByOrderById().stream().map(TuneResponse::of).toList();
+        return tunes.findAllByArchivedFalseOrderById().stream().map(TuneResponse::of).toList();
     }
 
     @Transactional(readOnly = true)

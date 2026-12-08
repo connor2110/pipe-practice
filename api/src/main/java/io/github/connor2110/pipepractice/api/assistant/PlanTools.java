@@ -137,7 +137,7 @@ class PlanTools {
                 List<Object> all = new ArrayList<>();
                 Format.BUILT_IN.forEach(format -> all.add(Map.of("id", format.id(), "name", format.name(), "slots",
                         format.slots().stream().map(Enum::name).toList())));
-                reading(transactions).executeWithoutResult(status -> formats.findAll().forEach(format -> all.add(Map.of(
+                reading(transactions).executeWithoutResult(status -> formats.findAllByArchivedFalseOrderById().forEach(format -> all.add(Map.of(
                         "id", String.valueOf(format.getId()), "name", format.getName(),
                         "slots", format.getSlots().stream().map(Enum::name).toList()))));
                 return all;
@@ -156,7 +156,7 @@ class PlanTools {
 
             @Override
             public Object run(Map<String, Object> input) {
-                return reading(transactions).execute(status -> sets.findAll().stream().map(set -> Map.of("id", set.getId(),
+                return reading(transactions).execute(status -> sets.findAllByArchivedFalseOrderById().stream().map(set -> Map.of("id", set.getId(),
                         "name", set.getName(), "tuneIds", List.copyOf(set.getTuneIds()), "inRotation", set.isInRotation()))
                         .toList());
             }

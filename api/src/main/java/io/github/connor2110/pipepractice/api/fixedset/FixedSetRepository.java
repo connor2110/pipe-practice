@@ -15,7 +15,10 @@ public interface FixedSetRepository extends JpaRepository<FixedSetEntity, Long> 
     Optional<FixedSetEntity> findOneById(Long id);
 
     /** In the order added: the engine's final tie-break between sets. */
-    List<FixedSetEntity> findAllByOrderById();
+    List<FixedSetEntity> findAllByArchivedFalseOrderById();
+
+    /** The archived sets, for "Archived". */
+    List<FixedSetEntity> findAllByArchivedTrueOrderByName();
 
     /** The sets this tune is in. */
     @Query("SELECT DISTINCT s FROM FixedSetEntity s JOIN s.tuneIds t WHERE t = :tuneId ORDER BY s.id")

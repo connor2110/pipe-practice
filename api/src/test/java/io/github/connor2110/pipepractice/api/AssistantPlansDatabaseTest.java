@@ -154,16 +154,17 @@ class AssistantPlansDatabaseTest {
     }
 
     @Test
-    void undoingANewPlanDeletedSinceSaysSo() throws Exception {
+    void undoingANewPlanArchivedSinceSaysSoAndLeavesIt() throws Exception {
         SCRIPT.add(call("toolu_1", "propose_plan", "{\"name\": \"Plan B\", \"blocks\": [{\"kind\": \"FORMAT\", \"format\": \"msr\"}]}"));
         SCRIPT.add(words("Here it is."));
         String id = id(post("/assistant/messages", "{\"history\": [], \"message\": \"A plan\"}"));
         post("/assistant/proposals/" + id + "/apply", "{}");
         long plan = jdbc.queryForObject("SELECT id FROM session_plan", Long.class);
-        mvc.delete().uri("/session-plans/" + plan).exchange();
+        mvc.post().uri("/archive/plans/" + plan).exchange();
 
         assertThat(post("/assistant/proposals/" + id + "/undo", "{}")).hasStatus(HttpStatus.OK).bodyJson()
-                .extractingPath("$.text").isEqualTo("That plan has been deleted since, so there's nothing to take back.");
+                .extractingPath("$.text").isEqualTo("That plan has been archived since, so there's nothing to take back.");
+        assertThat(jdbc.queryForObject("SELECT archived FROM session_plan WHERE id = ?", Boolean.class, plan)).isTrue();
     }
 
     @Test
@@ -221,11 +222,11 @@ class AssistantPlansDatabaseTest {
         SCRIPT.add(words("An MSR instead of the set."));
         String id = id(post("/assistant/messages", "{\"history\": [], \"message\": \"An MSR instead\"}"));
         post("/assistant/proposals/" + id + "/apply", "{}");
-        // The set is in no plan now, so the piper can delete it.
-        assertThat(mvc.delete().uri("/fixed-sets/" + set).exchange()).hasStatus(HttpStatus.NO_CONTENT);
+        // The set is in no plan now, so the piper can archive it.
+        assertThat(mvc.post().uri("/archive/fixed-sets/" + set).exchange()).hasStatus(HttpStatus.NO_CONTENT);
 
         assertThat(post("/assistant/proposals/" + id + "/undo", "{}")).hasStatusOk().bodyJson().extractingPath("$.text")
-                .isEqualTo("I can't put Plan A back as it was: a set or format it used has been deleted since. "
+                .isEqualTo("I can't put Plan A back as it was: a set or format it used has been archived since. "
                         + "It's left as it is.");
         assertThat(jdbc.queryForList("SELECT kind || ' ' || count FROM plan_block", String.class)).containsExactly("FORMAT 1");
         // Done with: a second undo has nothing to do.

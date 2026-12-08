@@ -142,20 +142,21 @@ class AssistantImportDatabaseTest {
     }
 
     @Test
-    void undoLeavesATuneNowInASetAndOneDeletedSinceAndStillTakesTheRestBack() throws Exception {
+    void undoLeavesATuneNowInASetAndOneArchivedSinceAndStillTakesTheRestBack() throws Exception {
         var reply = post("/assistant/messages", "{\"history\": [], \"message\": \"Add these\"}");
         String id = reply.getResponse().getContentAsString().replaceAll("(?s).*\"id\":\"([0-9a-f-]{36})\".*", "$1");
         post("/assistant/proposals/" + id + "/apply", "{\"chosen\": {\"Made-up Mystery\": \"JIG\"}}");
         long farewell = jdbc.queryForObject("SELECT id FROM tune WHERE name = 'The Made-up Farewell'", Long.class);
         long hornpipe = jdbc.queryForObject("SELECT id FROM tune WHERE name = 'Made-up Hornpipe'", Long.class);
-        // Since then the piper has put the farewell in a set, and deleted the hornpipe themselves.
+        // Since then the piper has put the farewell in a set, and archived the hornpipe themselves.
         post("/fixed-sets", "{\"name\": \"Made-up Set\", \"tuneIds\": [" + farewell + "], \"inRotation\": true}");
-        mvc.delete().uri("/tunes/" + hornpipe).exchange();
+        mvc.post().uri("/archive/tunes/" + hornpipe).exchange();
 
         assertThat(post("/assistant/proposals/" + id + "/undo", "{}")).hasStatusOk().bodyJson().extractingPath("$.text")
-                .isEqualTo("Took 1 tune back out. 1 stays, as you've used or changed them since.");
-        assertThat(jdbc.queryForList("SELECT name FROM tune ORDER BY id", String.class))
-                .containsExactly("Reel A", "The Made-up Farewell");
+                .isEqualTo("Took 1 tune back out. 2 stay, as you've used or changed them since.");
+        // The archived hornpipe is kept, to restore.
+        assertThat(jdbc.queryForList("SELECT name || ' ' || archived FROM tune ORDER BY id", String.class))
+                .containsExactly("Reel A false", "The Made-up Farewell false", "Made-up Hornpipe true");
     }
 
     @Test
