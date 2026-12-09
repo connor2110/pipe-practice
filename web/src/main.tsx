@@ -8,6 +8,7 @@ import '@fontsource/geist/700.css'
 import './styles.css'
 import './screens.css'
 import { App } from './App'
+import { Privacy } from './screens/Privacy'
 
 const root = document.getElementById('root')
 if (root === null) {
@@ -15,7 +16,8 @@ if (root === null) {
 }
 createRoot(root).render(
   <StrictMode>
-    <App />
+    {/* The privacy notice is its own page, readable without signing in. */}
+    {window.location.pathname === '/privacy' ? <Privacy /> : <App />}
   </StrictMode>,
 )
 

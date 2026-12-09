@@ -8,7 +8,7 @@ legal advice, and nothing in the app links to it yet. Bracketed text is for Conn
 
 ## Privacy notice
 
-Last updated: [date]
+Last updated: 9 December 2026
 
 Birl is a practice planner for pipers. This notice says what Birl keeps about you, why, where,
 for how long, and what you can do about it. It's written for the UK GDPR and the Data Protection

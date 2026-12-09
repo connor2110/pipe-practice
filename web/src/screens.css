@@ -1302,3 +1302,21 @@
   font-size: 13px;
   white-space: pre-wrap;
 }
+
+/* The privacy notice (/privacy): plain reading text, at a comfortable measure. */
+.privacy {
+  max-width: 42rem;
+}
+
+.privacy-heading {
+  font-size: 18px;
+  margin: 24px 0 8px;
+}
+
+.privacy-list {
+  padding-left: 20px;
+}
+
+.privacy-list li {
+  margin: 6px 0;
+}

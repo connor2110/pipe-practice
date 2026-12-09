@@ -329,6 +329,7 @@ function AccountRow({ date }: { date: string }) {
         </button>
       )}
       <a className="link-button" href={DOWNLOAD} download>Download my data</a>
+      <a className="link-button" href="/privacy">Privacy notice</a>
       <SharedLists />
       <button type="button" className="link-button delete-link" onClick={() => setDeleting(true)}>Delete my account</button>
       {deleting && (
