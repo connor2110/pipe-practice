@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 import { App } from './App'
 import type { Account } from './api'
+import { Root } from './Root'
 import { Settings } from './screens/Settings'
 
 // Made-up accounts.
@@ -72,6 +73,22 @@ test('with sign-in on and no one signed in, the sign-in screen comes first, with
   expect(screen.queryByRole('navigation', { name: 'Screens' })).not.toBeInTheDocument()
   // Nothing of the piper's is asked for before they sign in.
   expect(requests.map((r) => r.path)).toEqual(['/api/account'])
+  // The privacy notice is a link away, before signing in.
+  expect(screen.getByRole('link', { name: 'Privacy notice' })).toHaveAttribute('href', '/privacy')
+})
+
+test('at /privacy the notice shows, with nothing asked of the server; anywhere else, the app', async () => {
+  account = signedOut
+  window.history.replaceState(null, '', '/privacy')
+  const notice = render(<Root />)
+  expect(screen.getByRole('heading', { level: 1, name: 'Privacy notice' })).toBeInTheDocument()
+  expect(requests).toEqual([])
+  notice.unmount()
+
+  window.history.replaceState(null, '', '/')
+  render(<Root />)
+  expect(await screen.findByRole('link', { name: 'Continue with Google' })).toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'Privacy notice' })).not.toBeInTheDocument()
 })
 
 test('an email already with the other service says which to use, and offers it first', async () => {
@@ -289,6 +306,7 @@ test('Settings offers the piper their data, and deleting the account asks first,
 
   const row = await screen.findByRole('region', { name: 'Account' })
   expect(within(row).getByRole('link', { name: 'Download my data' })).toHaveAttribute('href', '/api/account/data')
+  expect(within(row).getByRole('link', { name: 'Privacy notice' })).toHaveAttribute('href', '/privacy')
   await userEvent.click(within(row).getByRole('button', { name: 'Delete my account' }))
 
   const sheet = screen.getByRole('dialog', { name: 'Delete your account?' })
