@@ -9,6 +9,8 @@ export default defineConfig({
   // The version Settings shows, from package.json.
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   server: {
+    // The app's folder, and the one file beyond it a test reads: the privacy notice it keeps a copy of.
+    fs: { allow: ['.', '../docs/PRIVACY.md'] },
     proxy: {
       '/api': { target: 'http://localhost:8080', rewrite: (path) => path.replace(/^\/api/, '') },
     },
