@@ -18,6 +18,7 @@ it could read and change everything. So on the server the API refuses to start w
 | `restore-test.sh` | Restores the newest backup into a throwaway database and checks it. Weekly, by `birl-restore-test.timer`. |
 | `metrics.sh` | The server's memory, disk and CPU, sent to CloudWatch for the alarms in `infra/alerts.tf`. Every minute, by `birl-metrics.timer`. |
 | `systemd/` | The timers and the services they run. |
+| `journald/`, `logrotate/` | Keeping the technical log 14 days (docs/PRIVACY.md). |
 
 ## How a change reaches the server
 
@@ -41,9 +42,15 @@ Connor's to do: the AWS account, billing and the server itself (`infra/`, with i
    systemctl daemon-reload
    systemctl enable --now birl-deploy.timer birl-backup.timer birl-restore-test.timer birl-metrics.timer
    ```
-7. Run `./deploy.sh` once by hand, then `./backup.sh` and `./restore-test.sh`, and check all three pass.
-8. Point `usebirl.co.uk` at the server's static IP: an A record at GoDaddy, where the domain's DNS is. Caddy gets the certificate on the first visit.
-9. The tune-name catalogue, which is private and so never in the repo or the image:
+7. Keep the technical log 14 days, as docs/PRIVACY.md says. The containers log to the system journal (compose.prod.yaml):
+   ```
+   mkdir -p /etc/systemd/journald.conf.d && cp journald/birl.conf /etc/systemd/journald.conf.d/
+   systemctl restart systemd-journald
+   cp logrotate/rsyslog logrotate/ufw /etc/logrotate.d/
+   ```
+8. Run `./deploy.sh` once by hand, then `./backup.sh` and `./restore-test.sh`, and check all three pass.
+9. Point `usebirl.co.uk` at the server's static IP: an A record at GoDaddy, where the domain's DNS is. Caddy gets the certificate on the first visit.
+10. The tune-name catalogue, which is private and so never in the repo or the image:
    - Copy the CSV (`name,type`) to `/opt/birl/tune-names/tune-names.csv`.
    - Set `BIRL_TUNE_NAMES_FILE=/tune-names/tune-names.csv` in `.env`.
    - Run `./deploy.sh`, or restart the API.

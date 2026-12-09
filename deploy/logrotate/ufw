@@ -1,0 +1,15 @@
+# Ubuntu's own, kept 14 days instead of 4 weeks (see rsyslog beside this). Installed over
+# /etc/logrotate.d/ufw (deploy/README.md).
+/var/log/ufw.log
+{
+	rotate 14
+	daily
+	missingok
+	notifempty
+	compress
+	delaycompress
+	sharedscripts
+	postrotate
+		[ -x /usr/lib/rsyslog/rsyslog-rotate ] && /usr/lib/rsyslog/rsyslog-rotate || true
+	endscript
+}
