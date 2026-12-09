@@ -1,14 +1,15 @@
-# Birl's privacy notice: DRAFT
+# Birl's privacy notice
 
-**Status: a draft for Connor to read, change and approve before release 3 goes live.** It isn't
-legal advice, and nothing in the app links to it yet. Bracketed text is for Connor to fill in.
-"Open points" at the end lists what needs his decision.
+**Status: approved by Connor, 9 Dec 2026.** It isn't legal advice. The app shows the notice below at
+/privacy, linked from sign-in and Settings, from its own copy (web/src/privacy-notice.md), which
+a test keeps word for word the same as this. "Open points" at the end are notes for Connor, not
+part of the notice.
 
 ---
 
 ## Privacy notice
 
-Last updated: [date]
+Last updated: 9 December 2026
 
 Birl is a practice planner for pipers. This notice says what Birl keeps about you, why, where,
 for how long, and what you can do about it. It's written for the UK GDPR and the Data Protection
@@ -151,8 +152,8 @@ takes effect.
 5. **Account linking:** if an Apple and a Google sign-in for the same person become one account
    (DESIGN.md leaves this open), say so here.
 6. **Later releases:** subscriptions (Stripe) and push reminders each add something to this notice
-   before they ship. The assistant's section is drafted above (release 6). It must be settled
-   before any piper other than Connor uses the assistant (PLAN.md).
+   before they ship. The assistant's section (release 6) was approved with the rest of the notice
+   on 9 Dec 2026; the checks under point 7 still stand.
 7. **The assistant and Anthropic: filled in from Anthropic's own pages, checked 6 Dec 2026.**
    - **Retention and training:** "How long do you store my organization's data?" and "Is my data
      used for model training?", in Anthropic's privacy centre.

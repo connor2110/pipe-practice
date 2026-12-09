@@ -7,7 +7,7 @@ import '@fontsource/geist/600.css'
 import '@fontsource/geist/700.css'
 import './styles.css'
 import './screens.css'
-import { App } from './App'
+import { Root } from './Root'
 
 const root = document.getElementById('root')
 if (root === null) {
@@ -15,7 +15,7 @@ if (root === null) {
 }
 createRoot(root).render(
   <StrictMode>
-    <App />
+    <Root />
   </StrictMode>,
 )
 
