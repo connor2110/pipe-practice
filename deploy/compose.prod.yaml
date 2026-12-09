@@ -9,10 +9,18 @@
 # Memory is shared out for a 2 GB server, leaving room for the system and Docker.
 name: birl
 
+# Every container logs to the system journal, which keeps 14 days (journald/birl.conf): the
+# technical log the privacy notice speaks of. Docker's own log files have no time limit.
+x-logging: &logging
+  driver: journald
+  options:
+    tag: "birl-{{.Name}}"
+
 services:
   db:
     image: postgres:18
     restart: unless-stopped
+    logging: *logging
     environment:
       POSTGRES_DB: pipe_practice
       POSTGRES_USER: pipe_practice
@@ -29,6 +37,7 @@ services:
   api:
     image: ${BIRL_IMAGES:-ghcr.io/connor2110/pipe-practice}/api:${BIRL_VERSION:-latest}
     restart: unless-stopped
+    logging: *logging
     environment:
       DB_URL: jdbc:postgresql://db:5432/pipe_practice
       DB_USER: pipe_practice
@@ -73,6 +82,7 @@ services:
   web:
     image: ${BIRL_IMAGES:-ghcr.io/connor2110/pipe-practice}/web:${BIRL_VERSION:-latest}
     restart: unless-stopped
+    logging: *logging
     depends_on:
       api:
         condition: service_healthy
@@ -81,6 +91,7 @@ services:
   caddy:
     image: caddy:2.10-alpine
     restart: unless-stopped
+    logging: *logging
     environment:
       # The address Caddy serves and gets a certificate for: usebirl.co.uk on the server;
       # "localhost" gives a local certificate, for trying the stack (CI does).

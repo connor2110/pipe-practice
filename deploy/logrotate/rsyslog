@@ -1,0 +1,21 @@
+# Ubuntu's own, kept 14 days instead of 4 weeks: these hold addresses (sign-in attempts, the
+# firewall), and the privacy notice says the technical log is kept 14 days. Installed over
+# /etc/logrotate.d/rsyslog (deploy/README.md).
+/var/log/syslog
+/var/log/mail.log
+/var/log/kern.log
+/var/log/auth.log
+/var/log/user.log
+/var/log/cron.log
+{
+	rotate 14
+	daily
+	missingok
+	notifempty
+	compress
+	delaycompress
+	sharedscripts
+	postrotate
+		/usr/lib/rsyslog/rsyslog-rotate
+	endscript
+}

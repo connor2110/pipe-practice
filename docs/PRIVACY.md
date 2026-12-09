@@ -16,7 +16,7 @@ Act 2018.
 
 ### Who runs Birl
 
-Birl is run by [Connor's full name], who is the data controller. Write to [contact email]
+Birl is run by Connor Jardine, who is the data controller. Write to connorjardine97@gmail.com
 about anything in this notice.
 
 ### What Birl keeps
@@ -31,7 +31,7 @@ about anything in this notice.
   build a profile of you. It doesn't use your location, contacts or anything else on your phone.
 
 The server keeps a short technical log (when a request came, from which address, and whether it
-worked) to keep Birl running and secure. [How long: 14 days is suggested.]
+worked) to keep Birl running and secure, for 14 days.
 
 ### Why, and the lawful basis
 
@@ -93,9 +93,9 @@ log (which other nights you practised, and what you played on each).
 - **Lawful basis:** contract. You ask for the assistant's help, and this is how it gives it.
 - **Sharing a tune list, if you choose to.** When you send a tune list you can tick "Share this
   list to help improve Birl". It's unticked unless you tick it, each time. If you do:
-  - Birl keeps a copy of that file, with what the assistant made of it, so [Connor's name] can see
+  - Birl keeps a copy of that file, with what the assistant made of it, so Connor can see
     how well imports work on real lists and make them better.
-  - Only [Connor's name] reads it, and it isn't sent anywhere else.
+  - Only Connor reads it, and it isn't sent anywhere else.
   - It's part of your account: it's in "Download my data", and it goes when you delete your
     account.
   - You can delete every list you've shared at any time, in Settings ("Delete the tune lists I've
@@ -109,8 +109,8 @@ log (which other nights you practised, and what you played on each).
   keeps them, so you can restore them. They're in "Download my data", and they go when you
   delete your account.
 - When you delete your account, everything is removed from the server straight away. Copies in
-  backups go when those backups expire, within [35] days, and aren't used in the meantime.
-- The technical log: [14] days.
+  backups go when those backups expire, within 35 days, and aren't used in the meantime.
+- The technical log: 14 days.
 
 ### Your rights
 
@@ -118,7 +118,7 @@ You can:
 - **see and download** everything Birl keeps about you: Settings, "Download my data";
 - **correct** it: everything you put in can be edited in the app;
 - **delete** it: Settings, "Delete my account". It can't be undone;
-- **object** to the technical log or the name counts, by writing to [contact email].
+- **object** to the technical log or the name counts, by writing to connorjardine97@gmail.com.
 
 You can also complain to the Information Commissioner's Office (ico.org.uk, 0303 123 1113). It
 would help to hear from you first.
@@ -131,8 +131,7 @@ without a connection; signing out clears that.
 
 ### Children
 
-Birl is for people aged [13] and over. [If children under 13 are to use it, this needs more thought
-first.]
+Birl is for people aged 13 and over.
 
 ### Changes
 
@@ -143,14 +142,12 @@ takes effect.
 
 ## Open points for Connor
 
-1. **The controller's name and a contact email**, for the notice. A dedicated address
-   (privacy@usebirl.co.uk, say) keeps your own email out of it.
-2. **The ICO's data protection fee.** Anyone processing personal data for a service usually has
-   to pay it, at the lowest tier about £52 a year, unless an exemption applies. Check with the
-   ICO's self-assessment before going live.
-3. **The ages:** 13 and over is the usual line for online services in the UK. Younger pipers
-   (pipe bands have many) would bring in the Children's Code.
-4. **How long the technical log is kept:** 14 days is suggested.
+1. **The controller's name and a contact email: done.** Connor gave both on 9 Dec 2026. A
+   dedicated address (privacy@usebirl.co.uk, say) could replace the email later.
+2. **The ICO's data protection fee: none needed.** Connor, 9 Dec 2026.
+3. **The ages: 13 and over** (Connor, 9 Dec 2026). Younger pipers (pipe bands have many) would
+   bring in the Children's Code.
+4. **How long things are kept: the technical log 14 days, backups 35** (Connor, 9 Dec 2026).
 5. **Account linking:** if an Apple and a Google sign-in for the same person become one account
    (DESIGN.md leaves this open), say so here.
 6. **Later releases:** subscriptions (Stripe) and push reminders each add something to this notice
