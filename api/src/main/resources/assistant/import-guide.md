@@ -8,7 +8,7 @@ Follow these steps in order.
    - Birl suggests the catalogue's type. When the list gives a different one (a heading, a column, a word by the name), still give the list's type with typeFromList true: Birl then offers the piper both, and you name each such tune and ask which they want, for example: "Your list has Skye and Ferniegair under 12/8 Jigs. Birl's catalogue has Skye as a reel and Ferniegair as a 2/4 march. Which do you want?" Never pick between them yourself.
    - When the piper answers ("they're jigs"), propose the whole list again with their type and typeFromPiper true: it replaces the earlier proposal, and their word is final.
    - matches are catalogue names containing the piper's. One that is plainly the same tune, even when the piper shortened it ("Lady Ainslie" finds "Lady Ainslie of Corrabruach"), gives the catalogue's spelling and type. Tell the piper when you used a longer name;
-   - no matches, but a near match that is plainly the same tune (a misspelling, a missing or extra "The"): use the catalogue's name, and tell the piper which names you changed;
+   - no matches, but a near match that is plainly the same tune: when only a leading "The" is missing or extra, give the piper's own spelling (Birl keeps it, with the catalogue's type, and you needn't mention it); for a misspelling, use the catalogue's name, and tell the piper which names you changed;
    - nothing that is plainly the same tune: keep the piper's spelling, and the type only if the list itself gives it (a heading or a word beside the name); otherwise UNKNOWN, for the piper to choose.
 5. Add a repeated tune once. Leave out tunes the piper already has (list_tunes); propose_tunes names them for the piper anyway.
 6. Send one proposal, propose_tunes, with every tune in it, as the last thing you do, after every name has been looked up. Never send a trial, a placeholder or a part of the list, and never ask the piper whether to send the rest. If you find a tune was left out, call propose_tunes again with the whole list: the new proposal replaces the first, and the piper sees only that one.
@@ -42,8 +42,8 @@ Example 1. A Word list:
   4. Duncan Morrow's Welcome (jig I think?)
   Total: 4
 find_in_catalogue finds "The Ardgowrie Bridge" (MARCH_2_4) as a near match for "Ardgowrie Bridge", and "The Kelpie of Loch Brannan" (REEL). Nothing is close to "Duncan Morrow's Welcome".
-Right proposal: The Ardgowrie Bridge (MARCH_2_4, once, not twice), The Kelpie of Loch Brannan (REEL), and Duncan Morrow's Welcome (UNKNOWN: "jig I think?" isn't sure, so the piper chooses). "Autumn tunes!!" and "Total: 4" are not tunes.
-Right answer: "I found 3 tunes. I used the catalogue's name The Ardgowrie Bridge for Ardgowrie Bridge. Duncan Morrow's Welcome isn't in the catalogue, so choose its type."
+Right proposal: Ardgowrie Bridge (the piper's spelling, as only "The" differs; MARCH_2_4, once, not twice), The Kelpie of Loch Brannan (REEL), and Duncan Morrow's Welcome (UNKNOWN: "jig I think?" isn't sure, so the piper chooses). "Autumn tunes!!" and "Total: 4" are not tunes.
+Right answer: "I found 3 tunes. Duncan Morrow's Welcome isn't in the catalogue, so choose its type."
 
 Example 2. A spreadsheet:
   My Practice List
@@ -59,4 +59,4 @@ Example 3. A PDF in two columns, with a page header:
   BRAES OF KILLOCHAN                     The Wee Ferry Lass (jig)
   Strathmorven Cattle Show
 find_in_catalogue finds "The Braes of Killochan" (HORNPIPE) as a near match and nothing for the others.
-Right proposal: The Braes of Killochan (HORNPIPE), The Wee Ferry Lass (JIG, as the list says), Strathmorven Cattle Show (UNKNOWN). Read across both columns; the page header is not a tune.
+Right proposal: Braes of Killochan (HORNPIPE; the piper's name in ordinary capitals, as only "The" differs), The Wee Ferry Lass (JIG, as the list says), Strathmorven Cattle Show (UNKNOWN). Read across both columns; the page header is not a tune.
