@@ -233,13 +233,23 @@ function Panel({ allowance, online, open, onAllowance, onChanged, onClose, start
 
   const add = (entry: NewEntry) => setEntries((now) => [...now, { ...entry, id: nextId.current++ } as Entry])
 
-  /** The conversation so far as the server takes it: words only, the newest turns. */
+  /**
+   * The conversation so far as the server takes it: the words, the newest turns, and with each of
+   * the assistant's the proposals it showed (the server says what each was and what the piper did
+   * with it; without that, the assistant thought it had never sent them: builder note 41).
+   */
   function history(): AssistantTurn[] {
     const turns: AssistantTurn[] = []
     for (const entry of entries) {
       if (entry.who === 'piper') turns.push({ role: 'user', text: entry.text.slice(0, TURN_CHARACTERS) })
-      if (entry.who === 'assistant' && entry.text.trim() !== '') {
-        turns.push({ role: 'assistant', text: entry.text.slice(0, TURN_CHARACTERS) })
+      if (entry.who === 'assistant' && (entry.text.trim() !== '' || entry.proposals.length > 0)) {
+        const text = entry.text.trim() === '' ? '(No words: only what I proposed.)' : entry.text
+        turns.push({
+          role: 'assistant', text: text.slice(0, TURN_CHARACTERS),
+          ...(entry.proposals.length > 0 ? {
+            proposals: entry.proposals.map((proposal) => ({ id: proposal.id, declined: states[proposal.id]?.at === 'cancelled' })),
+          } : {}),
+        })
       }
     }
     // The server takes turns in pairs from the piper first; drop any leading assistant turn.
