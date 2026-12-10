@@ -7,7 +7,7 @@ import { Repertoire } from './Repertoire'
 // Made-up data: one reel in use, a jig archived, and a set that holds both.
 const types: TuneTypeInfo[] = [
   { type: 'REEL', name: 'reel', defaultLengthSeconds: 50 },
-  { type: 'JIG', name: 'jig', defaultLengthSeconds: 65 },
+  { type: 'JIG_6_8', name: 'jig', defaultLengthSeconds: 65 },
 ]
 const progress: Progress = {
   streaks: { current: 0, longest: 0 }, nextPlan: null,
@@ -23,7 +23,7 @@ let calls: { method: string; path: string }[]
 beforeEach(() => {
   calls = []
   archived = {
-    tunes: [{ id: 3, name: 'Jig A', type: 'JIG' }],
+    tunes: [{ id: 3, name: 'Jig A', type: 'JIG_6_8' }],
     fixedSets: [{ id: 4, name: 'Old Medley' }],
     formats: [],
     plans: [{ id: 5, name: 'Plan B' }],

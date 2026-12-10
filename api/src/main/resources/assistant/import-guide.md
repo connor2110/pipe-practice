@@ -22,14 +22,14 @@ In a type column, a heading, or brackets beside a name, these give the type:
 - 6/8, 6/8 M: MARCH_6_8. A bare 6/8 is a march; pipers write "jig" when they mean a jig.
 - 9/8, 9/8 M: MARCH_9_8, likewise
 - 12/8, 12/8 M: MARCH_12_8
-- A time signature with a type word ("12/8 Jigs", "6/8 Jigs", "9/8 Jigs") takes the type word: JIG. So does "Irish Jigs".
+- Jigs go by time signature, as marches do: "6/8 Jigs" is JIG_6_8, "9/8 Jigs" JIG_9_8, "12/8 Jigs" JIG_12_8. A jig with no time signature ("Jigs", "Irish Jigs", "J", "Jg") is JIG_6_8, with typeFromList true: if Birl's catalogue has the tune as a 9/8 or 12/8 jig, Birl offers the piper both.
 - S, Str, Strath, Sp, Spey: STRATHSPEY
 - R, Rl: REEL
 - HP, Hp, Hpipe: HORNPIPE
-- J, Jg, jig: JIG
+- J, Jg, jig: JIG_6_8 (see jigs above)
 - SA, S/A, Air: SLOW_AIR
 - Piob, Pibroch, Ceol Mor, Ceòl Mòr, CM: PIOBAIREACHD
-MSR, H&J and HJ are formats, not types. A heading "MSR" means a march, a strathspey and a reel; take each tune's type from the catalogue, and use the heading's order (march, strathspey, reel; hornpipe, jig) only when the catalogue doesn't know the tune.
+MSR, H&J and HJ are formats, not types. A heading "MSR" means a march, a strathspey and a reel; take each tune's type from the catalogue, and use the heading's order (march, strathspey, reel; hornpipe, 6/8 jig) only when the catalogue doesn't know the tune.
 Anything else short and unclear: set the type to UNKNOWN and say so, so the piper chooses.
 
 Worked examples (made-up names)
@@ -59,4 +59,4 @@ Example 3. A PDF in two columns, with a page header:
   BRAES OF KILLOCHAN                     The Wee Ferry Lass (jig)
   Strathmorven Cattle Show
 find_in_catalogue finds "The Braes of Killochan" (HORNPIPE) as a near match and nothing for the others.
-Right proposal: Braes of Killochan (HORNPIPE; the piper's name in ordinary capitals, as only "The" differs), The Wee Ferry Lass (JIG, as the list says), Strathmorven Cattle Show (UNKNOWN). Read across both columns; the page header is not a tune.
+Right proposal: Braes of Killochan (HORNPIPE; the piper's name in ordinary capitals, as only "The" differs), The Wee Ferry Lass (JIG_6_8, as the list says "jig"), Strathmorven Cattle Show (UNKNOWN). Read across both columns; the page header is not a tune.

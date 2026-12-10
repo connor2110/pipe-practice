@@ -86,7 +86,7 @@ class EvalCasesTest {
     @Test
     void aCatalogueLineIsSplitWithItsQuotedCommasAndQuotesKept() {
         assertThat(ModelEval.csvCells("Made-up Reel,REEL")).containsExactly("Made-up Reel", "REEL");
-        assertThat(ModelEval.csvCells("\"Made-up, \"\"Quoted\"\" Jig\",JIG")).containsExactly("Made-up, \"Quoted\" Jig", "JIG");
+        assertThat(ModelEval.csvCells("\"Made-up, \"\"Quoted\"\" Jig\",JIG_6_8")).containsExactly("Made-up, \"Quoted\" Jig", "JIG_6_8");
     }
 
     @Test

@@ -517,10 +517,11 @@ class ModelEval {
             {"The Heather Brae Farewell", "MARCH_2_4"}, {"Mrs Agnes Dunbar of Kilwhannie", "STRATHSPEY"},
             {"The Cairnmore Ferryman", "REEL"}, {"Lament for the Glen of Torran", "PIOBAIREACHD"},
             {"The Bridge at Achnabrae", "MARCH_6_8"}, {"Leaving Strathorran", "SLOW_AIR"},
-            {"Captain Euan Rossie's Welcome", "MARCH_3_4"}, {"The Dancing Ferrets of Balnagall", "JIG"},
-            {"The Six-Mile Stile", "HORNPIPE"}, {"The Wren in the Thatch", "REEL"}, {"The Wren in the Thatch", "JIG"},
+            {"Captain Euan Rossie's Welcome", "MARCH_3_4"}, {"The Dancing Ferrets of Balnagall", "JIG_6_8"},
+            {"The Six-Mile Stile", "HORNPIPE"}, {"The Wren in the Thatch", "REEL"}, {"The Wren in the Thatch", "JIG_6_8"},
             {"Dunvarrie Castle", "MARCH_2_4"}, {"Brigadier Hamish Laird", "MARCH_2_4"}, {"The Tollcross Ceilidh", "REEL"},
             {"Kirsty Maclachlan's Strathspey", "STRATHSPEY"}, {"The Glenquoich Piper", "MARCH_4_4"},
+            {"Maggie Torrance's Fancy", "JIG_9_8"},
         };
         for (String[] name : catalogue) {
             jdbc.update("INSERT INTO tune_name (name, type) VALUES (?, ?)", name[0], name[1]);

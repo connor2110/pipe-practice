@@ -76,6 +76,42 @@ class MigrationsDatabaseTest {
         jdbc.update("INSERT INTO before_accounts.settings (usual_minutes, account_id) VALUES (30, 2)");
     }
 
+    @Test
+    void everyJigBecomesA68JigAndAPipersOwnJigLengthHoldsForAllThree() {
+        // Builder note 37 (Connor, 8 Dec 2026): what was typed "jig" becomes a 6/8 jig.
+        JdbcTemplate jdbc = new JdbcTemplate(dataSource);
+        jdbc.execute("DROP SCHEMA IF EXISTS before_jigs CASCADE");
+        migrate("before_jigs", "23");
+        jdbc.update("INSERT INTO before_jigs.tune (account_id, name, type, length_seconds) VALUES (1, 'Made-up Jig', 'JIG', 65)");
+        jdbc.update("INSERT INTO before_jigs.tune (account_id, name, type, length_seconds) VALUES (1, 'Made-up Reel', 'REEL', 50)");
+        jdbc.update("INSERT INTO before_jigs.tune_name (name, type) VALUES ('Made-up Jig', 'JIG')");
+        jdbc.update("INSERT INTO before_jigs.usual_length (account_id, type, length_seconds) VALUES (1, 'JIG', 70)");
+        long format = jdbc.queryForObject("INSERT INTO before_jigs.format (account_id, name) VALUES (1, 'Air and jig') RETURNING id",
+                Long.class);
+        jdbc.update("INSERT INTO before_jigs.format_slot (format_id, position, type) VALUES (?, 0, 'SLOW_AIR'), (?, 1, 'JIG')",
+                format, format);
+        long plan = jdbc.queryForObject("INSERT INTO before_jigs.session_plan (account_id, name, rotation_order) "
+                + "VALUES (1, 'Plan A', 1) RETURNING id", Long.class);
+        jdbc.update("INSERT INTO before_jigs.plan_block (session_plan_id, position, kind, tune_type, size, count) "
+                + "VALUES (?, 0, 'TYPE', 'JIG', 2, 1)", plan);
+        jdbc.update("INSERT INTO before_jigs.assistant_proposal (id, account_id, kind, payload) VALUES "
+                + "('00000000-0000-0000-0000-000000000001', 1, 'ADD_TUNES', '{\"type\":\"JIG\",\"name\":\"JIGGER\"}')");
+
+        migrate("before_jigs", "24");
+
+        assertThat(jdbc.queryForList("SELECT name || ' ' || type FROM before_jigs.tune ORDER BY id", String.class))
+                .containsExactly("Made-up Jig JIG_6_8", "Made-up Reel REEL");
+        assertThat(jdbc.queryForObject("SELECT type FROM before_jigs.tune_name", String.class)).isEqualTo("JIG_6_8");
+        assertThat(jdbc.queryForList("SELECT type || ' ' || length_seconds FROM before_jigs.usual_length ORDER BY type",
+                String.class)).containsExactly("JIG_12_8 70", "JIG_6_8 70", "JIG_9_8 70");
+        assertThat(jdbc.queryForList("SELECT type FROM before_jigs.format_slot ORDER BY position", String.class))
+                .containsExactly("SLOW_AIR", "JIG_6_8");
+        assertThat(jdbc.queryForObject("SELECT tune_type FROM before_jigs.plan_block", String.class)).isEqualTo("JIG_6_8");
+        // Only the type in a proposal's JSON, not a name that happens to hold the letters.
+        assertThat(jdbc.queryForObject("SELECT payload FROM before_jigs.assistant_proposal", String.class))
+                .isEqualTo("{\"type\":\"JIG_6_8\",\"name\":\"JIGGER\"}");
+    }
+
     private void migrate(String schema, String target) {
         Flyway.configure().dataSource(dataSource).schemas(schema).target(target).load().migrate();
     }

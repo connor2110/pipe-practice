@@ -32,7 +32,7 @@ final class Generators {
 
     /** The types the generated repertoires use: enough for MSRs, Hornpipe & Jigs and groups. */
     static final List<TuneType> TYPES = List.of(
-            TuneType.MARCH_2_4, TuneType.STRATHSPEY, TuneType.REEL, TuneType.HORNPIPE, TuneType.JIG,
+            TuneType.MARCH_2_4, TuneType.STRATHSPEY, TuneType.REEL, TuneType.HORNPIPE, TuneType.JIG_6_8, TuneType.JIG_9_8, TuneType.JIG_12_8,
             TuneType.MARCH_3_4, TuneType.PIOBAIREACHD);
 
     private Generators() {

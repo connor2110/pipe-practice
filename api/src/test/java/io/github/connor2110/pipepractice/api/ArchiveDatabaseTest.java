@@ -49,10 +49,10 @@ class ArchiveDatabaseTest {
 
     @Test
     void archivedItemsLeaveTheListsAreListedAsArchivedAndComeBackAsTheyWere() {
-        long jig = id(send("POST", "/tunes", "{\"name\": \"Made-up Jig\", \"type\": \"JIG\", \"notes\": \"Watch the birls\"}"));
+        long jig = id(send("POST", "/tunes", "{\"name\": \"Made-up Jig\", \"type\": \"JIG_6_8\", \"notes\": \"Watch the birls\"}"));
         long reel = id(send("POST", "/tunes", "{\"name\": \"Made-up Reel\", \"type\": \"REEL\"}"));
         long set = id(send("POST", "/fixed-sets", "{\"name\": \"Made-up Medley\", \"tuneIds\": [" + reel + "]}"));
-        long format = id(send("POST", "/formats", "{\"name\": \"Air and jig\", \"slots\": [\"SLOW_AIR\", \"JIG\"]}"));
+        long format = id(send("POST", "/formats", "{\"name\": \"Air and jig\", \"slots\": [\"SLOW_AIR\", \"JIG_6_8\"]}"));
         long plan = id(send("POST", "/session-plans", "{\"name\": \"Plan A\", \"blocks\": [{\"kind\": \"FORMAT\", \"format\": \"msr\"}]}"));
 
         assertThat(archive("tunes", jig)).hasStatus(HttpStatus.NO_CONTENT);
@@ -71,7 +71,7 @@ class ArchiveDatabaseTest {
                 .doesNotContain("Air and jig");
         assertThat(mvc.get().uri("/session-plans").exchange()).bodyJson().extractingPath("$.length()").isEqualTo(0);
         assertThat(mvc.get().uri("/archive").exchange()).hasStatusOk().bodyJson().isLenientlyEqualTo("""
-                {"tunes": [{"kind": "TUNE", "id": %d, "name": "Made-up Jig", "type": "JIG"}],
+                {"tunes": [{"kind": "TUNE", "id": %d, "name": "Made-up Jig", "type": "JIG_6_8"}],
                  "fixedSets": [{"kind": "FIXED_SET", "id": %d, "name": "Made-up Medley"}],
                  "formats": [{"kind": "FORMAT", "id": %d, "name": "Air and jig"}],
                  "plans": [{"kind": "PLAN", "id": %d, "name": "Plan A"}]}

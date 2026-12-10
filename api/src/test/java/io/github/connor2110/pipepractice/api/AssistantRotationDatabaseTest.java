@@ -72,7 +72,7 @@ class AssistantRotationDatabaseTest {
         SCRIPT.clear();
         SENT.clear();
         reel = add("Made-up Reel", "REEL");
-        jig = add("Made-up Jig", "JIG");
+        jig = add("Made-up Jig", "JIG_6_8");
         hornpipe = add("Made-up Hornpipe", "HORNPIPE");
     }
 
@@ -176,7 +176,7 @@ class AssistantRotationDatabaseTest {
         assertThat(text).contains("\"today\":\"" + today + "\"",
                 "\"name\":\"Made-up Reel\",\"type\":\"REEL\",\"inRotation\":true,\"playsLast4Weeks\":1,\"lastPlayed\":\""
                         + today.minusDays(3) + "\"",
-                "\"name\":\"Made-up Jig\",\"type\":\"JIG\",\"inRotation\":true,\"playsLast4Weeks\":0,\"lastPlayed\":null",
+                "\"name\":\"Made-up Jig\",\"type\":\"JIG_6_8\",\"inRotation\":true,\"playsLast4Weeks\":0,\"lastPlayed\":null",
                 "\"name\":\"Made-up Hornpipe\",\"type\":\"HORNPIPE\",\"inRotation\":false");
     }
 }

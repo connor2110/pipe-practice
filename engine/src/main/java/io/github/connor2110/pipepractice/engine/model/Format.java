@@ -17,7 +17,7 @@ public record Format(String id, String name, List<TuneType> slots) {
             List.of(TuneType.MARCH_2_4, TuneType.STRATHSPEY, TuneType.REEL));
 
     public static final Format HORNPIPE_AND_JIG = new Format("hornpipe-and-jig", "Hornpipe & Jig",
-            List.of(TuneType.HORNPIPE, TuneType.JIG));
+            List.of(TuneType.HORNPIPE, TuneType.JIG_6_8)); // A 6/8 jig only (Connor, 8 Dec 2026).
 
     /** The formats every piper has without adding them. */
     public static final List<Format> BUILT_IN = List.of(MSR, HORNPIPE_AND_JIG);

@@ -9,7 +9,7 @@ const types: TuneTypeInfo[] = [
   { type: 'MARCH_2_4', name: '2/4 march', defaultLengthSeconds: 110 },
   { type: 'STRATHSPEY', name: 'strathspey', defaultLengthSeconds: 65 },
   { type: 'REEL', name: 'reel', defaultLengthSeconds: 50 },
-  { type: 'JIG', name: 'jig', defaultLengthSeconds: 65 },
+  { type: 'JIG_6_8', name: 'jig', defaultLengthSeconds: 65 },
 ]
 const formats: Format[] = [{ id: 'msr', name: 'MSR', slots: ['MARCH_2_4', 'STRATHSPEY', 'REEL'], builtIn: true }]
 const allowance = { used: 12, limit: 40, left: 28, startsAgain: '2027-01-01' }
@@ -141,12 +141,12 @@ test('a tune list becomes a preview; nothing is added until Add, and Undo takes 
   expect(within(needType).getByText('Choose type')).toHaveClass('tag-gold')
   expect(within(panel).getByRole('button', { name: 'Add 2 tunes' })).toBeInTheDocument()
   await userEvent.click(within(panel).getByRole('button', { name: 'Fix the 1 first' }))
-  await userEvent.selectOptions(within(needType).getByLabelText('Type for Made-up Mystery'), 'JIG')
+  await userEvent.selectOptions(within(needType).getByLabelText('Type for Made-up Mystery'), 'JIG_6_8')
   expect(within(needType).getByRole('button', { name: 'Jig' })).toBeInTheDocument()
   expect(calls.some((call) => call.path.includes('/apply'))).toBe(false)
 
   await userEvent.click(within(panel).getByRole('button', { name: 'Add 3 tunes' }))
-  expect(calls.find((call) => call.path === '/api/assistant/proposals/p-1/apply')?.body).toEqual({ chosen: { 'Made-up Mystery': 'JIG' } })
+  expect(calls.find((call) => call.path === '/api/assistant/proposals/p-1/apply')?.body).toEqual({ chosen: { 'Made-up Mystery': 'JIG_6_8' } })
   expect(await within(panel).findByText('Added 3 tunes.')).toBeInTheDocument()
   expect(onChanged).toHaveBeenCalledTimes(1)
 
@@ -183,7 +183,7 @@ test('when the list and the catalogue disagree, the piper picks between the two 
     text: 'Your list has Made-up Skye under 12/8 Jigs; the catalogue has it as a reel. Which do you want?',
     stoppedEarly: false, allowance,
     proposals: [{ id: 'p-5', kind: 'ADD_TUNES', plan: null, tunes: { alreadyHave: [], tunes: [
-      { name: 'Made-up Skye', type: null, source: 'CHOOSE', choices: [{ type: 'JIG', from: 'LIST' }, { type: 'REEL', from: 'CATALOGUE' }] },
+      { name: 'Made-up Skye', type: null, source: 'CHOOSE', choices: [{ type: 'JIG_6_8', from: 'LIST' }, { type: 'REEL', from: 'CATALOGUE' }] },
     ] } }],
   }))
   const panel = await openIt()
@@ -197,7 +197,7 @@ test('when the list and the catalogue disagree, the piper picks between the two 
   await userEvent.click(jig)
   expect(within(card).getByRole('button', { name: 'Jig, from your list' })).toHaveAttribute('aria-pressed', 'true')
   await userEvent.click(within(panel).getByRole('button', { name: 'Add 1 tune' }))
-  expect(calls.find((call) => call.path === '/api/assistant/proposals/p-5/apply')?.body).toEqual({ chosen: { 'Made-up Skye': 'JIG' } })
+  expect(calls.find((call) => call.path === '/api/assistant/proposals/p-5/apply')?.body).toEqual({ chosen: { 'Made-up Skye': 'JIG_6_8' } })
   expect(await within(panel).findByText('Added 1 tune.')).toBeInTheDocument()
 })
 
@@ -205,8 +205,8 @@ test('changing tunes the piper has shows each before and after, is saved on a ye
   replies.push(() => Response.json({
     text: "I'll make those two jigs.", stoppedEarly: false, allowance,
     proposals: [{ id: 'p-6', kind: 'CHANGE_TUNES', tunes: null, plan: null, changes: { tunes: [
-      { id: 1, nameBefore: 'Made-up Skye', typeBefore: 'REEL', name: 'Made-up Skye', type: 'JIG' },
-      { id: 2, nameBefore: 'Made-up Fernie', typeBefore: 'MARCH_2_4', name: 'Made-up Ferniehill', type: 'JIG' },
+      { id: 1, nameBefore: 'Made-up Skye', typeBefore: 'REEL', name: 'Made-up Skye', type: 'JIG_6_8' },
+      { id: 2, nameBefore: 'Made-up Fernie', typeBefore: 'MARCH_2_4', name: 'Made-up Ferniehill', type: 'JIG_6_8' },
     ] } }],
   }))
   const onChanged = vi.fn()

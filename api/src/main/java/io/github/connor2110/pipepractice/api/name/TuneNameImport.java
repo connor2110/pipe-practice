@@ -104,6 +104,12 @@ class TuneNameImport implements ApplicationRunner {
     }
 
     private static TuneType type(String name) {
+        // The file's "JIG", from before jigs were split by time signature (builder note 37), is a
+        // 6/8 jig, as every catalogue jig became. Skipped instead, the import would then remove every
+        // jig as "no longer in the file".
+        if (name.equals("JIG")) {
+            return TuneType.JIG_6_8;
+        }
         try {
             return TuneType.valueOf(name);
         } catch (IllegalArgumentException notOne) {
