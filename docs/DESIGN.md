@@ -761,6 +761,34 @@ Drawn by the planning session on the design canvas (6 Dec 2026), six boards unde
 - **Not drawn:** the wide-screen side panel, the dark version, and the full list
   behind "See all".
 
+## Buttons, not links
+
+Decided by Connor (10 Dec 2026): Birl is mostly used on a phone, so nothing a piper taps
+is an underlined or coloured text link. Every action is a button, and a second, more
+muted button style is allowed. This replaces every "text link", "link in accent" and
+"plain underlined link" earlier in this document. The three levels are the planning
+session's design:
+
+- **Main.** Filled navy, white text, 52px high. One per screen at most: the thing the
+  piper most likely wants ("Start playing", "Save", "Add 34 tunes").
+- **Second.** Outlined, 48px high. A real alternative beside or under the main one
+  ("Drop something else", "Keep it all", "Archive", "Cancel" in a sheet).
+- **Quiet (new).** No outline, a pale tint behind dark text, 44px high, 12px corners,
+  medium weight, never underlined. Light: `#E3EAF2` behind `#0E1626`. Dark: a tint one
+  step lighter than the screen, with the light text. Used for everything that was a
+  text link: "Cancel" and "Back" at the top of a screen, "Close", "Undo", "See all",
+  "Remove", "Add tunes from a file", "Archive this tune", "Archived (4)", "Swap a
+  tune", "Settings" on Progress, and the landing page's "Sign in", "Privacy notice"
+  and "Contact". It is as wide as its words where it sat on the left; full width where
+  it sat centred under other buttons.
+- Touch targets stay at 44px or more. The tab bar and rows that open a tune are not
+  links and do not change.
+- The one exception: a link inside a sentence of running text, such as inside the
+  privacy notice itself, stays a link.
+- Drawn on the canvas (10 Dec 2026) across 46 screens. The dark screens there have no
+  quiet buttons on them, so the dark tint is not drawn. The builder chose `#1F2B40`
+  (10 Dec 2026), one step lighter than the dark screen `#0E1626`, under the light text.
+
 ## Still to design
 
 Nothing outstanding for version 1. Connor signed off every section above on 4 Dec
