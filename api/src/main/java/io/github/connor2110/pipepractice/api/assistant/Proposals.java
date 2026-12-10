@@ -310,7 +310,7 @@ public class Proposals {
      */
     private TuneImport.Tune place(String name, TuneType given, boolean fromList, boolean fromPiper) {
         List<TuneNames.Suggestion> known = catalogue.matching(name);
-        String spelt = known.isEmpty() ? name : known.getFirst().name();
+        String spelt = known.isEmpty() ? name : spelling(name, known.getFirst().name());
         if (fromPiper && given != null) {
             return new TuneImport.Tune(spelt, given, TuneImport.Source.PIPER);
         }
@@ -614,6 +614,26 @@ public class Proposals {
     /** Locked until this transaction ends: applying and undoing happen once each, whoever asks twice. */
     private ProposalEntity find(UUID id) {
         return proposals.findLocked(id).orElseThrow(() -> new NotFoundException("proposal", id.toString()));
+    }
+
+    /**
+     * The name to add: the catalogue's spelling, which corrects a misspelling or a shortened name,
+     * unless only a leading "The" differs (ignoring capitals), when the piper's own stands (Connor,
+     * 10 Dec 2026: "Yes, keep theirs"; builder note 44).
+     */
+    static String spelling(String piper, String catalogue) {
+        String theirs = piper.strip();
+        boolean oneHasThe = hasThe(theirs) != hasThe(catalogue);
+        return oneHasThe && withoutThe(theirs).equalsIgnoreCase(withoutThe(catalogue)) ? theirs : catalogue;
+    }
+
+    private static boolean hasThe(String name) {
+        return name.strip().regionMatches(true, 0, "the ", 0, 4);
+    }
+
+    private static String withoutThe(String name) {
+        String stripped = name.strip();
+        return hasThe(stripped) ? stripped.substring(4).strip() : stripped;
     }
 
     /** Up to eight names, then how many more. */
