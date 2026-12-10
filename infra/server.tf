@@ -14,6 +14,14 @@ resource "aws_lightsail_instance" "birl" {
   key_pair_name     = aws_lightsail_key_pair.admin.name
   # First boot: Docker with Compose, and the AWS CLI for the backups. The rest is deploy/README.md.
   user_data = file("${path.module}/first-boot.sh")
+
+  # The live server holds the database and /opt/birl/.env: never replaced or destroyed by a plan.
+  # User data runs only at first boot, so a change to first-boot.sh is for a new server, not this
+  # one; without this, a plan wanted to replace it (builder note 34, 8 Dec 2026).
+  lifecycle {
+    ignore_changes  = [user_data]
+    prevent_destroy = true
+  }
 }
 
 # Its own name: Lightsail refuses two resources named alike ("Some names are already in use").
