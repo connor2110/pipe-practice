@@ -85,8 +85,8 @@ export function ShorterNight({ recommendation, dropped, choosing, onDrop, onKeep
         onClick={onDrop}>
         {choosing ? (names.length === 0 ? 'Drop these' : `Drop ${those}`) : `Drop ${those}`}
       </button>
-      {!choosing && <button type="button" className="link-button" onClick={onChoose}>Drop something else</button>}
-      <button type="button" className="link-button" onClick={onKeep}>Keep it all</button>
+      {!choosing && <button type="button" className="second-button" onClick={onChoose}>Drop something else</button>}
+      <button type="button" className="second-button" onClick={onKeep}>Keep it all</button>
     </section>
   )
 }
