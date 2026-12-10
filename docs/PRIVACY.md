@@ -145,7 +145,9 @@ takes effect.
 
 1. **The controller's name and a contact email: done.** Connor gave both on 9 Dec 2026. A
    dedicated address (privacy@usebirl.co.uk, say) could replace the email later.
-2. **The ICO's data protection fee: none needed.** Connor, 9 Dec 2026.
+2. **The ICO's data protection fee: none needed.** Connor ran the ICO's "do I need to pay"
+   self-assessment on 8 Dec 2026 ("it says i don't need to pay the fee"). Run it again if Birl
+   starts charging, or the way it uses personal data changes.
 3. **The ages: 13 and over** (Connor, 9 Dec 2026). Younger pipers (pipe bands have many) would
    bring in the Children's Code.
 4. **How long things are kept: the technical log 14 days, backups 35** (Connor, 9 Dec 2026).
