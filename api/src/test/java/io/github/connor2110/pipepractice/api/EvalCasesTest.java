@@ -33,7 +33,13 @@ class EvalCasesTest {
         assertThat(cases).hasSizeGreaterThanOrEqualTo(20);
         assertThat(cases).extracting(ModelEval.Case::id).doesNotHaveDuplicates();
         for (ModelEval.Case test : cases) {
-            assertThat(test.message()).as(test.id()).isNotBlank();
+            // One message, or a conversation of several (turns), not both.
+            if (test.turns() == null) {
+                assertThat(test.message()).as(test.id()).isNotBlank();
+            } else {
+                assertThat(test.message()).as(test.id()).isNull();
+                assertThat(test.turns()).as(test.id()).hasSizeGreaterThan(1).allSatisfy(turn -> assertThat(turn).isNotBlank());
+            }
             assertThat(test.tunes() == null).as(test.id() + " expects tunes or a plan, not both").isNotEqualTo(test.plan() == null);
             if (test.tunes() != null) {
                 assertThat(test.tunes().add()).as(test.id()).isNotEmpty().allSatisfy(tune -> assertThat(tune.name()).isNotBlank());

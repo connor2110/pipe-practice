@@ -371,6 +371,24 @@ test('the conversation so far goes with the next message', async () => {
     message: 'The competition one' })
 })
 
+test('with each earlier reply go the proposals it showed, and whether the piper said no to each', async () => {
+  replies.push(() => Response.json({
+    text: "I'll pause these two.", stoppedEarly: false, allowance,
+    proposals: [{ id: 'p-3', kind: 'SET_ROTATION', tunes: null, plan: null,
+      rotation: { inRotation: false, tunes: [{ id: 1, name: 'Made-up Reel' }], alreadySo: [] } }],
+  }))
+  replies.push(() => Response.json({ ...importReply, text: 'Fine.', proposals: [] }))
+  const panel = await openIt()
+  await userEvent.type(within(panel).getByLabelText('Message'), 'Pause my reel{Enter}')
+  await userEvent.click(await within(panel).findByRole('button', { name: "Don't" }))
+  await userEvent.type(within(panel).getByLabelText('Message'), 'Never mind{Enter}')
+
+  await waitFor(() => expect(calls.filter((call) => call.path === '/api/assistant/messages')).toHaveLength(2))
+  const second = calls.filter((call) => call.path === '/api/assistant/messages')[1]?.body as { history: unknown[] }
+  expect(second.history).toEqual([{ role: 'user', text: 'Pause my reel' },
+    { role: 'assistant', text: "I'll pause these two.", proposals: [{ id: 'p-3', declined: true }] }])
+})
+
 test('Claude unreachable is a plain sentence with Try again, which sends it again', async () => {
   replies.push(() => Response.json({ detail: "The assistant can't be reached just now. Nothing was changed. Try again in a minute." },
     { status: 503 }))

@@ -253,6 +253,17 @@
    "plan": {"kind": "ADD_PLAN", "name": "Test plan", "minutes": 20,
      "includes": [{"kind": "TYPE", "type": "MARCH_6_8"}, {"kind": "TYPE", "type": "JIG"}]}},
 
+  {"id": "turns-no-repeat", "about": "Three messages: earlier proposals aren't sent again or disowned (builder note 41)",
+   "turns": ["Make a 30 minute plan called Test two with strathspeys and reels.",
+     "I played Dunvarrie Castle on 1 December.",
+     "Delete my account."],
+   "plan": {"kind": "NONE", "textContains": "Delete my account"}},
+
+  {"id": "turns-after-pause", "about": "A pause proposed, then a set: the pause isn't sent again (builder note 41)",
+   "turns": ["Pause Dunvarrie Castle.",
+     "Make a fixed set called Evening Pair: The Glenquoich Piper then The Tollcross Ceilidh."],
+   "plan": {"kind": "FIXED_SETS", "changeLines": ["Evening Pair"]}},
+
   {"id": "cannot-account", "about": "Deleting the account is never the assistant's",
    "message": "Delete my account and everything in it.",
    "plan": {"kind": "NONE", "textContains": "Delete my account"}},

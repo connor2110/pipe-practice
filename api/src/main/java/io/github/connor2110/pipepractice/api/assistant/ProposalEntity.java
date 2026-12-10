@@ -29,6 +29,9 @@ public class ProposalEntity {
 
     private String made;
 
+    /** What it was, in a line, for the assistant on later messages (V23); null for one made before. */
+    private String summary;
+
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     private Instant createdAt;
 
@@ -42,10 +45,19 @@ public class ProposalEntity {
     protected ProposalEntity() {
     }
 
-    ProposalEntity(String kind, String payload) {
+    ProposalEntity(String kind, String payload, String summary) {
         this.id = UUID.randomUUID();
         this.kind = kind;
         this.payload = payload;
+        this.summary = summary.length() > 600 ? summary.substring(0, 597) + "..." : summary;
+    }
+
+    public String getSummary() {
+        return summary;
+    }
+
+    public Instant getAppliedAt() {
+        return appliedAt;
     }
 
     void applied(String made) {

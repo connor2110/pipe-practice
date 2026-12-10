@@ -344,6 +344,11 @@ export interface AssistantStatus {
 export interface AssistantTurn {
   role: 'user' | 'assistant'
   text: string
+  /**
+   * For an assistant turn, the proposals shown with it, and whether the piper said no to each:
+   * the server tells the assistant what they were and what was done with them.
+   */
+  proposals?: { id: string; declined: boolean }[]
 }
 
 export interface AssistantMessage {
