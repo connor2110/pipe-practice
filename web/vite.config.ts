@@ -9,8 +9,9 @@ export default defineConfig({
   // The version Settings shows, from package.json.
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   server: {
-    // The app's folder, and the one file beyond it a test reads: the privacy notice it keeps a copy of.
-    fs: { allow: ['.', '../docs/PRIVACY.md'] },
+    // The app's folder, and docs/ beyond it, where a test reads the privacy notice the app keeps a copy
+    // of. The folder, not the one file: Vite's check of a single file failed on Windows (it held on Linux).
+    fs: { allow: ['.', '../docs'] },
     proxy: {
       '/api': { target: 'http://localhost:8080', rewrite: (path) => path.replace(/^\/api/, '') },
     },
