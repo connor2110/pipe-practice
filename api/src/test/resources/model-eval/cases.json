@@ -243,6 +243,27 @@
    "message": "I've got 25 minutes tonight and I'd like to do the Weekend plan.",
    "plan": {"kind": "TONIGHT", "title": "Tonight: Weekend, 25 minutes"}},
 
+  {"id": "plan-length-30", "about": "A plan's length, as the card works it out, near what was asked (builder note 41)",
+   "message": "Make a 30 minute plan called Test two with strathspeys and reels.",
+   "plan": {"kind": "ADD_PLAN", "name": "Test two", "minutes": 30,
+     "includes": [{"kind": "TYPE", "type": "STRATHSPEY"}, {"kind": "TYPE", "type": "REEL"}]}},
+
+  {"id": "plan-length-20", "about": "A 20 minute plan of 6/8 marches and jigs (builder note 40)",
+   "message": "Make a 20 minute plan called Test plan with 6/8 marches and jigs.",
+   "plan": {"kind": "ADD_PLAN", "name": "Test plan", "minutes": 20,
+     "includes": [{"kind": "TYPE", "type": "MARCH_6_8"}, {"kind": "TYPE", "type": "JIG"}]}},
+
+  {"id": "turns-no-repeat", "about": "Three messages: earlier proposals aren't sent again or disowned (builder note 41)",
+   "turns": ["Make a 30 minute plan called Test two with strathspeys and reels.",
+     "I played Dunvarrie Castle on 1 December.",
+     "Delete my account."],
+   "plan": {"kind": "NONE", "textContains": "Delete my account"}},
+
+  {"id": "turns-after-pause", "about": "A pause proposed, then a set: the pause isn't sent again (builder note 41)",
+   "turns": ["Pause Dunvarrie Castle.",
+     "Make a fixed set called Evening Pair: The Glenquoich Piper then The Tollcross Ceilidh."],
+   "plan": {"kind": "FIXED_SETS", "changeLines": ["Evening Pair"]}},
+
   {"id": "cannot-account", "about": "Deleting the account is never the assistant's",
    "message": "Delete my account and everything in it.",
    "plan": {"kind": "NONE", "textContains": "Delete my account"}},

@@ -58,7 +58,10 @@ public class TonightChanges {
                 .map(item -> new Line(label(item), "", item.tunes().stream().map(ItemBody.TuneBody::name)
                         .collect(Collectors.joining(", "))))
                 .toList();
-        String title = "Tonight: " + tonight.plan().name() + ", " + Math.round(tonight.lengthSeconds() / 60.0) + " minutes";
+        int total = tonight.totalSeconds();
+        // The engine's own total, rests included (builder note 41: the card was clearer with it).
+        String title = "Tonight: " + tonight.plan().name() + ", " + Math.round(tonight.lengthSeconds() / 60.0) + " minutes"
+                + " (about " + total / 60 + ":" + String.format("%02d", total % 60) + " with rests)";
         TonightAsk ask = new TonightAsk(minutes, planId);
         Proposals.Proposal saved = shared.save(TONIGHT, ask, new Change(title, "Open in Tonight", lines));
         return new Proposals.Proposal(saved.id(), saved.kind(), null, null, null, null, saved.change(), ask);

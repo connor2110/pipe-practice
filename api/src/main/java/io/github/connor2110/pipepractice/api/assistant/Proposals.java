@@ -110,7 +110,11 @@ public class Proposals {
      * A plan to add (no {@code planId}) or to change (with the plan as it is now, {@code before},
      * which Undo puts back).
      */
-    public record PlanProposal(Long planId, SessionPlanRequest plan, SessionPlanResponse before) {
+    public record PlanProposal(Long planId, SessionPlanRequest plan, SessionPlanResponse before, Integer roughSeconds) {
+
+        public PlanProposal(Long planId, SessionPlanRequest plan, SessionPlanResponse before) {
+            this(planId, plan, before, null);
+        }
     }
 
     /**
@@ -138,14 +142,16 @@ public class Proposals {
     private final UnlistedTuneNames catalogue;
     private final ObjectMapper json;
     private final PiperChanges more;
+    private final PlanLength planLength;
     private final SetFormatChanges setsAndFormats;
     private final LogChanges logChanges;
     private final TonightChanges tonight;
 
     Proposals(ProposalRepository proposals, TuneService tunes, TuneRepository stored, FixedSetRepository fixedSets,
             PracticeSessionRepository sessions, PlanService plans, UnlistedTuneNames catalogue, ObjectMapper json,
-            PiperChanges more, SetFormatChanges setsAndFormats, LogChanges logChanges, TonightChanges tonight) {
+            PlanLength planLength, PiperChanges more, SetFormatChanges setsAndFormats, LogChanges logChanges, TonightChanges tonight) {
         this.more = more;
+        this.planLength = planLength;
         this.tonight = tonight;
         this.logChanges = logChanges;
         this.setsAndFormats = setsAndFormats;
@@ -199,7 +205,8 @@ public class Proposals {
             }
         }
         TuneImport preview = new TuneImport(List.copyOf(toAdd), List.copyOf(alreadyHave));
-        ProposalEntity saved = proposals.save(new ProposalEntity(ADD_TUNES, json.writeValueAsString(preview)));
+        ProposalEntity saved = proposals.save(new ProposalEntity(ADD_TUNES, json.writeValueAsString(preview),
+                "adding " + count(toAdd.size()) + ": " + names(toAdd.stream().map(TuneImport.Tune::name).toList())));
         return new Proposal(saved.getId(), ADD_TUNES, preview, null, null);
     }
 
@@ -210,8 +217,9 @@ public class Proposals {
     @Transactional
     public Proposal proposePlan(SessionPlanRequest plan) {
         plans.check(plan);
-        PlanProposal preview = new PlanProposal(null, plan, null);
-        ProposalEntity saved = proposals.save(new ProposalEntity(ADD_PLAN, json.writeValueAsString(preview)));
+        PlanProposal preview = new PlanProposal(null, plan, null, planLength.seconds(plan.blocks()));
+        ProposalEntity saved = proposals.save(new ProposalEntity(ADD_PLAN, json.writeValueAsString(preview),
+                "a new plan, " + plan.name()));
         return new Proposal(saved.getId(), ADD_PLAN, null, preview, null);
     }
 
@@ -220,8 +228,9 @@ public class Proposals {
     public Proposal proposePlanChange(long planId, SessionPlanRequest plan) {
         SessionPlanResponse before = plans.get(planId);
         plans.check(plan);
-        PlanProposal preview = new PlanProposal(planId, plan, before);
-        ProposalEntity saved = proposals.save(new ProposalEntity(CHANGE_PLAN, json.writeValueAsString(preview)));
+        PlanProposal preview = new PlanProposal(planId, plan, before, planLength.seconds(plan.blocks()));
+        ProposalEntity saved = proposals.save(new ProposalEntity(CHANGE_PLAN, json.writeValueAsString(preview),
+                "changing the plan " + before.name()));
         return new Proposal(saved.getId(), CHANGE_PLAN, null, preview, null);
     }
 
@@ -251,7 +260,9 @@ public class Proposals {
                     + " already: nothing to change");
         }
         RotationProposal preview = new RotationProposal(inRotation, List.copyOf(change), List.copyOf(already));
-        ProposalEntity saved = proposals.save(new ProposalEntity(SET_ROTATION, json.writeValueAsString(preview)));
+        ProposalEntity saved = proposals.save(new ProposalEntity(SET_ROTATION, json.writeValueAsString(preview),
+                (inRotation ? "unpausing " : "pausing ") + count(change.size()) + ": "
+                        + names(change.stream().map(RotationTune::name).toList())));
         return new Proposal(saved.getId(), SET_ROTATION, null, null, preview);
     }
 
@@ -282,7 +293,12 @@ public class Proposals {
             throw new IllegalArgumentException("Those tunes already have those names and types: nothing to change");
         }
         TuneChanges preview = new TuneChanges(List.copyOf(changes));
-        ProposalEntity saved = proposals.save(new ProposalEntity(CHANGE_TUNES, json.writeValueAsString(preview)));
+        ProposalEntity saved = proposals.save(new ProposalEntity(CHANGE_TUNES, json.writeValueAsString(preview),
+                "changing " + count(changes.size()) + ": " + names(changes.stream()
+                        .map(one -> one.nameBefore() + (one.name().equals(one.nameBefore()) ? "" : " to " + one.name())
+                                + (one.type() == one.typeBefore() ? "" : " (" + one.typeBefore().displayName() + " to "
+                                        + one.type().displayName() + ")"))
+                        .toList())));
         return new Proposal(saved.getId(), CHANGE_TUNES, null, null, null, preview);
     }
 
@@ -598,6 +614,36 @@ public class Proposals {
     /** Locked until this transaction ends: applying and undoing happen once each, whoever asks twice. */
     private ProposalEntity find(UUID id) {
         return proposals.findLocked(id).orElseThrow(() -> new NotFoundException("proposal", id.toString()));
+    }
+
+    /** Up to eight names, then how many more. */
+    static String names(List<String> names) {
+        return names.size() <= 8 ? String.join(", ", names)
+                : String.join(", ", names.subList(0, 8)) + " and " + (names.size() - 8) + " more";
+    }
+
+    /** A proposal the app showed, by id, and whether the piper said no to it ("Don't", "Cancel"). */
+    public record Shown(UUID id, boolean declined) {
+    }
+
+    /**
+     * Birl's own line for the assistant about proposals it showed in an earlier reply: what each
+     * was and what the piper did with it (builder notes 40 and 41). Empty if none is found.
+     */
+    @Transactional(readOnly = true)
+    public Optional<String> record(List<Shown> shown) {
+        List<String> lines = new ArrayList<>();
+        for (Shown one : shown) {
+            proposals.findOneById(one.id()).ifPresent(proposal -> {
+                String what = proposal.getSummary() != null ? proposal.getSummary() : proposal.getKind().toLowerCase(java.util.Locale.UK);
+                String outcome = proposal.isUndone() ? "the piper confirmed it, then undid it"
+                        : proposal.isApplied() ? "the piper confirmed it"
+                        : one.declined() ? "the piper said no to it"
+                        : "the piper hasn't answered it yet; its card is still there";
+                lines.add("you proposed " + what + "; " + outcome);
+            });
+        }
+        return lines.isEmpty() ? Optional.empty() : Optional.of("[Birl: " + String.join(". Also, ", lines) + ".]");
     }
 
     private static String count(int tunes) {

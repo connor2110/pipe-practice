@@ -232,4 +232,81 @@ class AssistantPlansDatabaseTest {
         // Done with: a second undo has nothing to do.
         assertThat(post("/assistant/proposals/" + id + "/undo", "{}")).hasStatus(HttpStatus.CONFLICT);
     }
+
+    @Test
+    void theAssistantIsToldThePlansLengthAsTheCardWorksItOutAndAResizedPlanReplacesTheFirst() throws Exception {
+        // Builder note 41's own: five strathspeys and five reels came to "About 11:35 with rests" on
+        // the card (two items, one 2-minute rest between them), while the model said 28 minutes.
+        SCRIPT.add(call("toolu_1", "propose_plan", """
+                {"name": "Test two", "blocks": [{"kind": "TYPE", "type": "STRATHSPEY", "size": 5},
+                 {"kind": "TYPE", "type": "REEL", "size": 5}]}"""));
+        SCRIPT.add(call("toolu_2", "propose_plan", """
+                {"name": "Test two", "blocks": [{"kind": "TYPE", "type": "STRATHSPEY", "size": 10},
+                 {"kind": "TYPE", "type": "REEL", "size": 10}]}"""));
+        SCRIPT.add(words("Here it is."));
+        var reply = post("/assistant/messages", "{\"history\": [], \"message\": \"A 30 minute plan\"}");
+
+        JsonNode first = ObjectMappers.jsonMapper().valueToTree(SENT.get(1)._body()).get("messages");
+        String note = first.get(first.size() - 1).get("content").get(0).get("content").asText();
+        assertThat(note).contains("about 11:35 with rests").contains("a block of several tunes of one type is one item");
+        JsonNode second = ObjectMappers.jsonMapper().valueToTree(SENT.get(2)._body()).get("messages");
+        assertThat(second.get(second.size() - 1).get("content").get(0).get("content").asText())
+                .contains("about 21:10 with rests").contains("as this one replaced the last");
+        // Only the resized plan is shown.
+        assertThat(reply).hasStatusOk().bodyJson().extractingPath("$.proposals.length()").isEqualTo(1);
+        assertThat(reply).bodyJson().extractingPath("$.proposals[0].plan.plan.blocks[0].size").isEqualTo(10);
+    }
+
+    /** A message's words, whether sent as a string or as one text block. */
+    private static String said(JsonNode message) {
+        JsonNode content = message.get("content");
+        return content.isTextual() ? content.asText() : content.get(0).get("text").asText();
+    }
+
+    /** The history the stand-in was sent with its first request of the last message. */
+    private static JsonNode history() {
+        return ObjectMappers.jsonMapper().valueToTree(SENT.getLast()._body()).get("messages");
+    }
+
+    @Test
+    void laterMessagesTellTheAssistantWhatItProposedAndWhatThePiperDidWithIt() throws Exception {
+        // Builder note 41: with words only, the model thought it had never sent its proposals.
+        SCRIPT.add(call("toolu_1", "propose_plan", "{\"name\": \"Test two\", \"blocks\": [{\"kind\": \"FORMAT\", \"format\": \"msr\"}]}"));
+        SCRIPT.add(words("Here is Test two."));
+        String plan = id(post("/assistant/messages", "{\"history\": [], \"message\": \"A plan\"}"));
+        SCRIPT.add(call("toolu_2", "propose_plan", "{\"name\": \"Test three\", \"blocks\": [{\"kind\": \"FORMAT\", \"format\": \"msr\"}]}"));
+        SCRIPT.add(words("Here is Test three."));
+        String other = id(post("/assistant/messages", "{\"history\": [], \"message\": \"Another\"}"));
+        post("/assistant/proposals/" + plan + "/apply", "{}");
+
+        SCRIPT.add(words("Noted."));
+        post("/assistant/messages", """
+                {"history": [{"role": "user", "text": "A plan"},
+                             {"role": "assistant", "text": "Here is Test two.", "proposals": [{"id": "%s", "declined": false}]},
+                             {"role": "user", "text": "Another"},
+                             {"role": "assistant", "text": "Here is Test three.", "proposals": [{"id": "%s", "declined": true}]}],
+                 "message": "Thanks"}""".formatted(plan, other));
+        JsonNode sent = history();
+        assertThat(said(sent.get(1))).isEqualTo(
+                "Here is Test two.\n\n[Birl: you proposed a new plan, Test two; the piper confirmed it.]");
+        assertThat(said(sent.get(3))).isEqualTo(
+                "Here is Test three.\n\n[Birl: you proposed a new plan, Test three; the piper said no to it.]");
+
+        // Undone, or not answered yet; and an id that isn't theirs (or isn't there) adds nothing.
+        post("/assistant/proposals/" + plan + "/undo", "{}");
+        SCRIPT.add(words("Noted."));
+        post("/assistant/messages", """
+                {"history": [{"role": "user", "text": "A plan"},
+                             {"role": "assistant", "text": "Here is Test two.", "proposals": [{"id": "%s", "declined": false},
+                               {"id": "00000000-0000-0000-0000-000000000000", "declined": false}]},
+                             {"role": "user", "text": "Another"},
+                             {"role": "assistant", "text": "Here is Test three.", "proposals": [{"id": "%s", "declined": false}]}],
+                 "message": "Thanks"}""".formatted(plan, other));
+        sent = history();
+        assertThat(said(sent.get(1))).endsWith(
+                "[Birl: you proposed a new plan, Test two; the piper confirmed it, then undid it.]");
+        assertThat(said(sent.get(3))).endsWith(
+                "[Birl: you proposed a new plan, Test three; the piper hasn't answered it yet; its card is still there.]");
+    }
 }
+

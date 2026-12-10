@@ -44,7 +44,15 @@ class AssistantController {
             AssistantAllowance.Allowance allowance) {
     }
 
-    record TurnBody(@NotNull @Pattern(regexp = "user|assistant") String role, @NotBlank @Size(max = 8000) String text) {
+    /**
+     * @param proposals for an assistant turn, the proposals the app showed with it, and whether the
+     *     piper said no to each: Birl tells the assistant what they were and what the piper did
+     */
+    record TurnBody(@NotNull @Pattern(regexp = "user|assistant") String role, @NotBlank @Size(max = 8000) String text,
+            @Size(max = 20) List<@Valid @NotNull ShownBody> proposals) {
+    }
+
+    record ShownBody(@NotNull java.util.UUID id, boolean declined) {
     }
 
     /** A file the piper attached: its name (for its kind) and its bytes as base64. */
@@ -118,8 +126,7 @@ class AssistantController {
         });
         Assistant.Reply reply;
         try {
-            reply = assistant.answer(body.history().stream().map(turn -> new Assistant.Turn(turn.role(), turn.text()))
-                    .toList(), body.message(), file);
+            reply = assistant.answer(body.history().stream().map(this::turn).toList(), body.message(), file);
         } catch (Assistant.Stopped stopped) {
             // Given back only if Claude never answered: once it has, the message is used and its
             // tokens were paid for, so they're counted, whatever failed after.
@@ -141,6 +148,19 @@ class AssistantController {
             }
         }
         return new MessageReply(reply.text(), reply.usage(), reply.stoppedEarly(), reply.proposals(), allowance.current());
+    }
+
+    /**
+     * A turn as the assistant sees it: an assistant turn that showed proposals ends with Birl's own
+     * line saying what each was and what the piper did with it (builder notes 40 and 41).
+     */
+    private Assistant.Turn turn(TurnBody turn) {
+        if (!"assistant".equals(turn.role()) || turn.proposals() == null || turn.proposals().isEmpty()) {
+            return new Assistant.Turn(turn.role(), turn.text());
+        }
+        return new Assistant.Turn(turn.role(), proposals.record(turn.proposals().stream()
+                .map(one -> new Proposals.Shown(one.id(), one.declined())).toList())
+                .map(line -> turn.text() + "\n\n" + line).orElse(turn.text()));
     }
 
     /** On here: a key for Claude, and an allowance of at least one message (0 switches it off). */

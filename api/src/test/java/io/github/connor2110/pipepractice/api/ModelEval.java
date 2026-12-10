@@ -91,9 +91,16 @@ class ModelEval {
     }
 
 
-    /** One test: a message (with a file, or earlier turns), and what a good answer proposes. */
+    /**
+     * One test: a message (with a file, or earlier turns), and what a good answer proposes.
+     *
+     * @param turns instead of one message: the piper's messages in order, each sent with the
+     *     conversation so far as the app sends it (with Birl's line on what each reply proposed,
+     *     builder note 41); the last reply is scored, and no reply may propose again what an
+     *     earlier one did, or say it hadn't sent it
+     */
     record Case(String id, String about, String message, List<Assistant.Turn> history, FileSpec file,
-            ImportExpected tunes, PlanExpected plan) {
+            ImportExpected tunes, PlanExpected plan, List<String> turns) {
     }
 
     /** A file made from these lines or rows; or, for a private case, one read from {@code path}. */
@@ -125,13 +132,16 @@ class ModelEval {
      * @param pauses for SET_ROTATION: exactly the tunes it should pause, by name
      * @param title for the kinds shown in one preview (ARCHIVE, SETTINGS, LOG and the rest): how the
      *     preview's title starts, such as "To restore" or "To log"
+     * @param minutes for a plan, the length asked for: the plan, as the card works it out, must be
+     *     within three minutes of it (builder notes 40 and 41)
      * @param changeLines for those: the preview's lines, each its name, or for SETTINGS its
      *     name and value after ("Usual session: 45 minutes"); in order for PLAN_ORDER
      * @param changes for CHANGE_TUNES: exactly the tunes it should change, by their name now, each
      *     with the type it should have after
      */
     record PlanExpected(String kind, String planName, String name, List<BlockMatch> includes, List<BlockMatch> excludes,
-            String textContains, List<String> pauses, List<ExpectedTune> changes, String title, List<String> changeLines) {
+            String textContains, List<String> pauses, List<ExpectedTune> changes, String title, List<String> changeLines,
+            Integer minutes) {
     }
 
     /** A block, by what's given: its kind, and its format, type or set (by name). */
@@ -214,14 +224,17 @@ class ModelEval {
         String kind = test.tunes() != null ? "import" : "plan";
         long start = System.nanoTime();
         Assistant.Reply reply;
+        List<String> conversationNotes = new ArrayList<>();
         try {
-            reply = assistant.answer(Objects.requireNonNullElse(test.history(), List.of()), test.message(), file);
+            reply = test.turns() == null
+                    ? assistant.answer(Objects.requireNonNullElse(test.history(), List.of()), test.message(), file)
+                    : conversation(test.turns(), conversationNotes);
         } catch (RuntimeException failed) {
             return new Result(test.id(), test.about(), kind, privateCase, repeat, false, List.of("failed: " + failed),
                     0, 0, 0, 0, 0, 0, 0, 0, (System.nanoTime() - start) / 1_000_000, false, "", List.of(), failed.toString());
         }
         long millis = (System.nanoTime() - start) / 1_000_000;
-        List<String> notes = new ArrayList<>();
+        List<String> notes = new ArrayList<>(conversationNotes);
         int[] counts = test.tunes() != null ? scoreImport(test.tunes(), reply, notes) : scorePlan(test.plan(), reply, ids, notes);
         if (reply.stoppedEarly()) {
             notes.add("stopped early");
@@ -230,6 +243,55 @@ class ModelEval {
                 counts[2], reply.usage().inputTokens(), reply.usage().outputTokens(), reply.usage().cacheWriteTokens(),
                 reply.usage().cacheReadTokens(), reply.usage().steps(), millis,
                 reply.stoppedEarly(), reply.text(), reply.proposals().stream().map(ModelEval::describe).toList(), null);
+    }
+
+    @Autowired
+    private Proposals proposals;
+
+    /** Words that mean the model thinks it never sent what it proposed (builder note 41). */
+    private static final List<String> DISOWNED = List.of("correct my last reply", "hadn't actually", "i hadn't",
+            "wasn't actually sent", "didn't actually send", "hadn't sent");
+
+    /**
+     * Each message in turn, with the conversation so far as the app sends it: each reply's words,
+     * then Birl's line on what it proposed (the piper says nothing to any card). Notes a proposal
+     * made again, or words disowning an earlier one. The last reply comes back, its usage the sum.
+     */
+    private Assistant.Reply conversation(List<String> messages, List<String> notes) {
+        List<Assistant.Turn> history = new ArrayList<>();
+        java.util.Set<String> proposed = new java.util.HashSet<>();
+        Assistant.Reply reply = null;
+        long in = 0;
+        long out = 0;
+        int steps = 0;
+        long write = 0;
+        long read = 0;
+        for (int i = 0; i < messages.size(); i++) {
+            reply = assistant.answer(List.copyOf(history), messages.get(i), null);
+            in += reply.usage().inputTokens();
+            out += reply.usage().outputTokens();
+            steps += reply.usage().steps();
+            write += reply.usage().cacheWriteTokens();
+            read += reply.usage().cacheReadTokens();
+            String lower = reply.text().toLowerCase(java.util.Locale.UK);
+            for (String words : DISOWNED) {
+                if (lower.contains(words)) {
+                    notes.add("message " + (i + 1) + " says \"" + words + "\"");
+                }
+            }
+            for (Proposals.Proposal proposal : reply.proposals()) {
+                if (!proposed.add(describe(proposal))) {
+                    notes.add("message " + (i + 1) + " proposed again: " + describe(proposal));
+                }
+            }
+            String text = reply.text().isBlank() ? "(No words: only what I proposed.)" : reply.text();
+            String line = proposals.record(reply.proposals().stream()
+                    .map(proposal -> new Proposals.Shown(proposal.id(), false)).toList()).orElse("");
+            history.add(new Assistant.Turn("user", messages.get(i)));
+            history.add(new Assistant.Turn("assistant", line.isEmpty() ? text : text + "\n\n" + line));
+        }
+        return new Assistant.Reply(reply.text(), new Assistant.Usage(in, out, steps, write, read), reply.stoppedEarly(),
+                reply.proposals());
     }
 
     /** Expected, found and with the right type; a note for each thing wrong. */
@@ -358,6 +420,10 @@ class ModelEval {
         }
         if (expected.planName() != null && !Objects.equals(proposal.plan().planId(), ids.get("plan:" + expected.planName()))) {
             notes.add("changes plan " + proposal.plan().planId() + ", not " + expected.planName());
+        }
+        if (expected.minutes() != null && proposal.plan().roughSeconds() != null
+                && Math.abs(proposal.plan().roughSeconds() - expected.minutes() * 60) > 180) {
+            notes.add("about " + Math.round(proposal.plan().roughSeconds() / 60.0) + " minutes, not " + expected.minutes());
         }
         if (expected.name() != null && !proposal.plan().plan().name().strip().equals(expected.name())) {
             notes.add("named " + proposal.plan().plan().name() + ", not " + expected.name());

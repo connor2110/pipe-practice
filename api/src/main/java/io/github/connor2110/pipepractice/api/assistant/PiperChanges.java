@@ -393,7 +393,11 @@ public class PiperChanges {
     }
 
     Proposals.Proposal save(String kind, Object payload, Change preview) {
-        ProposalEntity saved = proposals.save(new ProposalEntity(kind, json.writeValueAsString(payload)));
+        ProposalEntity saved = proposals.save(new ProposalEntity(kind, json.writeValueAsString(payload),
+                preview.title() + ": " + Proposals.names(preview.lines().stream()
+                        .map(line -> line.name() + (line.after().isEmpty() ? "" : " (" + (line.before().isEmpty() ? ""
+                                : line.before() + " to ") + line.after() + ")"))
+                        .toList())));
         return new Proposals.Proposal(saved.getId(), kind, null, null, null, null, preview);
     }
 

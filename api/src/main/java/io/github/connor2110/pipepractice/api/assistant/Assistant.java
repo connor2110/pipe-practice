@@ -263,6 +263,10 @@ public class Assistant {
                 // its proposal too early (one tune, then the rest; builder note 31) mends it, and
                 // the piper sees only the last. The first is never shown, so never applied.
                 boolean replaced = proposal.tunes() != null && proposed.removeIf(earlier -> earlier.tunes() != null);
+                // A plan proposed again in the same message (resized, say) replaces the one before it.
+                boolean planReplaced = proposal.plan() != null && proposed.removeIf(earlier -> earlier.plan() != null
+                        && java.util.Objects.equals(earlier.plan().planId(), proposal.plan().planId())
+                        && earlier.plan().plan().name().strip().equalsIgnoreCase(proposal.plan().plan().name().strip()));
                 proposed.add(proposal);
                 String note = "Nothing is saved yet. The piper sees this and confirms it in the app; tell them what it "
                         + "holds in a sentence, including any that need a type, and don't ask them to confirm in words.";
@@ -276,6 +280,15 @@ public class Assistant {
                     note += " The list and Birl's catalogue disagree on these, so the piper picks: " + String.join("; ", toPick)
                             + ". Name each with both types and ask which they want. When they say, propose the whole "
                             + "list again with their type and typeFromPiper true.";
+                }
+                if (proposal.plan() != null && proposal.plan().roughSeconds() != null) {
+                    int seconds = proposal.plan().roughSeconds();
+                    note += " The piper's card says it takes about " + seconds / 60 + ":" + String.format("%02d", seconds % 60)
+                            + " with rests: a rest comes between one item and the next, and a block of several tunes "
+                            + "of one type is one item, played straight through. Give that figure if you give one; "
+                            + "never work out your own. If it's more than three minutes off the length asked for, "
+                            + "propose the plan again with the same name, resized: that replaces this one"
+                            + (planReplaced ? " (as this one replaced the last)." : ".");
                 }
                 if (proposal.tunes() != null) {
                     note += (replaced ? " It replaces your earlier tune proposal in this message, which the piper won't see."
