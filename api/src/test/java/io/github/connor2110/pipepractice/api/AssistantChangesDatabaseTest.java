@@ -358,7 +358,7 @@ class AssistantChangesDatabaseTest {
         var proposal = tonight.propose(25, plan, LocalDate.of(2026, 12, 8));
         assertThat(proposal.kind()).isEqualTo("TONIGHT");
         assertThat(proposal.tonight()).isEqualTo(new io.github.connor2110.pipepractice.api.assistant.TonightChanges.TonightAsk(25, plan));
-        assertThat(proposal.change().title()).isEqualTo("Tonight: Made-up Reels, 25 minutes");
+        assertThat(proposal.change().title()).startsWith("Tonight: Made-up Reels, 25 minutes (about ").endsWith(" with rests)");
         assertThat(proposal.change().action()).isEqualTo("Open in Tonight");
         // The engine's own choice, as the Tonight screen would get it.
         assertThat(proposal.change().lines()).singleElement().satisfies(line -> {
