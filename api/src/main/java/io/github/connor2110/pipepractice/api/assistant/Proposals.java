@@ -670,7 +670,12 @@ public class Proposals {
         return tunes == 1 ? "1 tune" : tunes + " tunes";
     }
 
+    /**
+     * A name as the duplicate checks compare it: spaces and capitals aside, and a leading "The"
+     * aside too (PLAN.md section 9: with or without it, the same tune). Since a piper's own "The"
+     * now stands (builder note 44), "The Curlew" and "Curlew" must still count as one.
+     */
     private static String key(String name) {
-        return name.strip().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
+        return withoutThe(name.strip()).replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
     }
 }
