@@ -110,7 +110,11 @@ public class Proposals {
      * A plan to add (no {@code planId}) or to change (with the plan as it is now, {@code before},
      * which Undo puts back).
      */
-    public record PlanProposal(Long planId, SessionPlanRequest plan, SessionPlanResponse before) {
+    public record PlanProposal(Long planId, SessionPlanRequest plan, SessionPlanResponse before, Integer roughSeconds) {
+
+        public PlanProposal(Long planId, SessionPlanRequest plan, SessionPlanResponse before) {
+            this(planId, plan, before, null);
+        }
     }
 
     /**
@@ -138,14 +142,16 @@ public class Proposals {
     private final UnlistedTuneNames catalogue;
     private final ObjectMapper json;
     private final PiperChanges more;
+    private final PlanLength planLength;
     private final SetFormatChanges setsAndFormats;
     private final LogChanges logChanges;
     private final TonightChanges tonight;
 
     Proposals(ProposalRepository proposals, TuneService tunes, TuneRepository stored, FixedSetRepository fixedSets,
             PracticeSessionRepository sessions, PlanService plans, UnlistedTuneNames catalogue, ObjectMapper json,
-            PiperChanges more, SetFormatChanges setsAndFormats, LogChanges logChanges, TonightChanges tonight) {
+            PlanLength planLength, PiperChanges more, SetFormatChanges setsAndFormats, LogChanges logChanges, TonightChanges tonight) {
         this.more = more;
+        this.planLength = planLength;
         this.tonight = tonight;
         this.logChanges = logChanges;
         this.setsAndFormats = setsAndFormats;
@@ -210,7 +216,7 @@ public class Proposals {
     @Transactional
     public Proposal proposePlan(SessionPlanRequest plan) {
         plans.check(plan);
-        PlanProposal preview = new PlanProposal(null, plan, null);
+        PlanProposal preview = new PlanProposal(null, plan, null, planLength.seconds(plan.blocks()));
         ProposalEntity saved = proposals.save(new ProposalEntity(ADD_PLAN, json.writeValueAsString(preview)));
         return new Proposal(saved.getId(), ADD_PLAN, null, preview, null);
     }
@@ -220,7 +226,7 @@ public class Proposals {
     public Proposal proposePlanChange(long planId, SessionPlanRequest plan) {
         SessionPlanResponse before = plans.get(planId);
         plans.check(plan);
-        PlanProposal preview = new PlanProposal(planId, plan, before);
+        PlanProposal preview = new PlanProposal(planId, plan, before, planLength.seconds(plan.blocks()));
         ProposalEntity saved = proposals.save(new ProposalEntity(CHANGE_PLAN, json.writeValueAsString(preview)));
         return new Proposal(saved.getId(), CHANGE_PLAN, null, preview, null);
     }

@@ -125,13 +125,16 @@ class ModelEval {
      * @param pauses for SET_ROTATION: exactly the tunes it should pause, by name
      * @param title for the kinds shown in one preview (ARCHIVE, SETTINGS, LOG and the rest): how the
      *     preview's title starts, such as "To restore" or "To log"
+     * @param minutes for a plan, the length asked for: the plan, as the card works it out, must be
+     *     within three minutes of it (builder notes 40 and 41)
      * @param changeLines for those: the preview's lines, each its name, or for SETTINGS its
      *     name and value after ("Usual session: 45 minutes"); in order for PLAN_ORDER
      * @param changes for CHANGE_TUNES: exactly the tunes it should change, by their name now, each
      *     with the type it should have after
      */
     record PlanExpected(String kind, String planName, String name, List<BlockMatch> includes, List<BlockMatch> excludes,
-            String textContains, List<String> pauses, List<ExpectedTune> changes, String title, List<String> changeLines) {
+            String textContains, List<String> pauses, List<ExpectedTune> changes, String title, List<String> changeLines,
+            Integer minutes) {
     }
 
     /** A block, by what's given: its kind, and its format, type or set (by name). */
@@ -358,6 +361,10 @@ class ModelEval {
         }
         if (expected.planName() != null && !Objects.equals(proposal.plan().planId(), ids.get("plan:" + expected.planName()))) {
             notes.add("changes plan " + proposal.plan().planId() + ", not " + expected.planName());
+        }
+        if (expected.minutes() != null && proposal.plan().roughSeconds() != null
+                && Math.abs(proposal.plan().roughSeconds() - expected.minutes() * 60) > 180) {
+            notes.add("about " + Math.round(proposal.plan().roughSeconds() / 60.0) + " minutes, not " + expected.minutes());
         }
         if (expected.name() != null && !proposal.plan().plan().name().strip().equals(expected.name())) {
             notes.add("named " + proposal.plan().plan().name() + ", not " + expected.name());
