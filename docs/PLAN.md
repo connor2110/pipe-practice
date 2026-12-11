@@ -783,6 +783,13 @@ Decided by Connor on 5 Dec 2026, going through the builder's questions:
   they were: ticking on two devices should both count. An assistant's proposal confirmed after
   a record it changes has changed is refused whole, with the same words, and nothing of it is
   done.
+- **Rate limits** (builder note 51, A; Connor, 11 Dec 2026: "go with your suggestion"): 120
+  requests a minute for each signed-in piper; 60 a minute for each address without sign-in (the
+  account check and the sign-in start: a person opening the page uses one or two); over either,
+  "Too many requests, try again in a minute." (a 429). The health check is never limited. One
+  assistant message at a time for each piper: another sent while one is being answered is
+  refused, and takes nothing from the month's allowance. Kept in the API's memory, which is right
+  while there's one API container. Only with sign-in on, as on the server.
 
 ## 10. Open questions
 
