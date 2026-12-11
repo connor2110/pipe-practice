@@ -53,7 +53,11 @@ change once Connor has tried it.
   so. Connor's reasoning: pipers aren't technical, the community is small, and a copy
   would look bad on whoever made it. Because the code is public:
   - Secrets never go in the repo. Use `.env` (gitignored) locally and AWS Secrets
-    Manager or Parameter Store when it's deployed.
+    Manager or Parameter Store when it's deployed. Accepted exception (Connor, 11 Dec 2026:
+    "Yes, keep the file"): the server keeps its secrets in `/opt/birl/.env` (root only,
+    mode 600), until the hosting next changes (a managed database or a second server), when
+    it's looked at again. Don't move them or add a secret store until asked.
+    `deploy/README.md`, "The server's secrets", names what it holds.
   - Turn on GitHub secret scanning and push protection.
   - Test and seed data are made up. Never commit a real person's practice log.
   - Security comes from checks on who is signed in and who owns each record, never from

@@ -1,7 +1,7 @@
 # Birl on its server
 
 Release 3's hosting (docs/PLAN.md section 9, "Hosting shape"): one small server running the Compose
-stack, with HTTPS from Caddy, nightly backups to S3 and a weekly restore test. CI checks all of
+stack, with HTTPS from Caddy, backups to S3 every 6 hours and a weekly restore test. CI checks all of
 this on every pull request (the `production-stack` job), with a local certificate.
 
 **Not without sign-in.** With `GOOGLE_CLIENT_ID` empty, the API has no sign-in: anyone who can reach
@@ -14,7 +14,7 @@ it could read and change everything. So on the server the API refuses to start w
 | `Caddyfile` | HTTPS for `SITE_ADDRESS`, a certificate from Let's Encrypt, security headers, and HTTP sent on to HTTPS. |
 | `.env.example` | What the server's `.env` holds: the database password, the address, where backups go. |
 | `deploy.sh` | Pulls the newest images and recreates what changed. Every 5 minutes, by `birl-deploy.timer`. |
-| `backup.sh` | A dump of the database, checked, then copied to `BACKUP_TARGET`. Nightly, by `birl-backup.timer`. |
+| `backup.sh` | A dump of the database, checked, then copied to `BACKUP_TARGET`. Every 6 hours (03:15, 09:15, 15:15 and 21:15 UK time), by `birl-backup.timer`. |
 | `restore-test.sh` | Restores the newest backup into a throwaway database and checks it. Weekly, by `birl-restore-test.timer`. |
 | `metrics.sh` | The server's memory, disk and CPU, sent to CloudWatch for the alarms in `infra/alerts.tf`; and the app's own: the slowest `/sessions/recommend`, the 5xx answers and the slowest call to Claude, read from the API's Actuator on `127.0.0.1:8081` (published to the server alone, never through Caddy; no alarms on these yet). Every minute, by `birl-metrics.timer`. |
 | `systemd/` | The timers and the services they run. |
@@ -62,6 +62,82 @@ Connor's to do: the AWS account, billing and the server itself (`infra/`, with i
 - `systemctl list-timers 'birl-*'`: when each last ran and runs next.
 - `journalctl -u birl-backup -u birl-restore-test --since '-8 days'`: the backups and restore tests, each with its size and counts.
 - `docker compose -f compose.prod.yaml --env-file .env ps`: the four containers and their health.
+
+## The hosting decision: one server
+
+Decided by Connor (11 Dec 2026): "i think we're fine for now but keep a note to explore this further
+especially with costs". So Birl runs on **one server**, knowingly:
+
+- **Backups every 6 hours** (03:15, 09:15, 15:15 and 21:15 UK time; Connor, 11 Dec 2026: "Yes, every
+  6 hours"), so **up to 6 hours of practice logs can be lost**. Each is checked with `pg_restore`
+  before it's kept, and the bucket keeps each for 35 days. (Nightly at 03:15 until then.)
+- **A restore test every Sunday** at 04:30, of the newest backup. Its timer was switched on after
+  Sunday 6 December's run time, so its first run is Sunday 13 December 2026.
+- **If the server is lost, the site is down** until it's rebuilt by hand (below).
+- **Nothing alarms on a missing backup.** The alarms (`infra/alerts.tf`) watch the site, and the
+  server's memory, disk and CPU; none checks that a backup arrived lately.
+- **Size:** a dump was 251 KB on 11 Dec 2026 (226 to 251 KB that week). Four a day for 35 days
+  is 140 dumps, about 35 MB at that size: pennies a month in S3.
+- To look at later (the planning session keeps this): backups more often, a managed database, a
+  second server, and what each costs.
+
+**A deploy's gap.** When a new API image arrives, the API restarts and runs any migrations, and
+requests to it fail until it's healthy again. Measured on the live site on 11 Dec 2026 (the health
+check asked once a second through Caddy, during a deploy at 21:13 UTC): **22 seconds** of 502
+answers from the API, then normal. (Only the API was asked: the web app's container doesn't
+restart when only the API's image changes.)
+
+## Rebuilding the server
+
+**Not tried end to end.** Each step is one this repository already uses, but the whole hasn't been
+done, and it mustn't be tried on the live server. From the main PC, where Terraform's state lives:
+
+1. **A new server.** Terraform guards the server (`prevent_destroy`). Lift that for the rebuild,
+   then `terraform apply` in `infra/` to make a new instance. The static IP is its own resource, and
+   is attached to the new server, so the address and the domain's A record stay as they are.
+2. **Set it up** as in "Setting up the server" above, steps 2 to 8. Make `.env` afresh, from the
+   list below.
+3. **Restore the newest backup.** Find it with `aws s3 ls` on `BACKUP_TARGET`, try it with
+   `./restore-test.sh <file>`, then restore it into the new database with `pg_restore --clean
+   --if-exists`, with the API and web app stopped. Then `./deploy.sh`.
+4. **Point the address at it.** With the static IP kept, nothing to do. If it changed, update the
+   A record at GoDaddy and wait for it, then check the certificate arrives.
+5. Check: the site and sign-in work, `systemctl list-timers 'birl-*'` shows all four, and a backup
+   and the restore test pass by hand.
+
+## The server's secrets
+
+They're kept in `/opt/birl/.env`: owned by root, mode 600, so only root on the server can read it.
+That's an accepted exception to the repository's rule of AWS's secret store when deployed (Connor,
+11 Dec 2026: "Yes, keep the file"). It's looked at again when the hosting next changes (a managed
+database or a second server). Don't move them, or add a secret store, until asked.
+
+What `.env` holds, by name only, and where each comes from on a rebuild:
+
+| Name | Secret | Where it's (re)issued |
+| --- | --- | --- |
+| `DB_PASSWORD` | yes | Made up anew: a long random string. It only lives here and in the database container. |
+| `SITE_ADDRESS` | no | `usebirl.co.uk`. |
+| `BACKUP_TARGET` | no | Terraform's `backup_target` output (`infra/`). |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | the secret, yes | Google Cloud console, the project's OAuth client: add a new secret, delete the old. |
+| `ANTHROPIC_API_KEY` | yes | Anthropic's console, API keys: a new key, then revoke the old. The Surface keeps its own copy for the model test (it'd need fetching again). |
+| `BIRL_ASSISTANT_MODEL` | no | As `compose.prod.yaml` says. |
+| `BIRL_TUNE_NAMES_FILE` | no | `/tune-names/tune-names.csv`. The CSV itself is private: from Connor's `birl-data` folder. |
+| `BIRL_ADMIN_ACCOUNTS` | no | Connor's account number (1), from the database. |
+
+Outside `.env`: the `birl-server` user's AWS access key, in root's AWS settings (`birl-set-aws-key`).
+It's reissued in AWS's IAM console (`infra/README.md`).
+
+## Changing the backup schedule on the server
+
+The server's copy of `systemd/birl-backup.timer` only changes when it's copied over. That needs a
+person with the server's key (Connor, or the planning session with his OK):
+
+```
+sudo cp /path/to/birl-backup.timer /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl restart birl-backup.timer
+systemctl list-timers birl-backup.timer
+```
 
 ## Restoring for real
 

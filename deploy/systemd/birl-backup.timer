@@ -1,9 +1,10 @@
 [Unit]
-Description=Birl: back up the database every night
+Description=Birl: back up the database every 6 hours
 
 [Timer]
-# 03:15 UK time, when nobody is practising. Persistent: a night missed (the server off) runs at boot.
-OnCalendar=*-*-* 03:15:00 Europe/London
+# Every 6 hours, UK time (Connor, 11 Dec 2026: "Yes, every 6 hours"), so at most 6 hours of
+# practice logs can be lost. Persistent: a run missed (the server off) runs at boot.
+OnCalendar=*-*-* 03,09,15,21:15:00 Europe/London
 Persistent=true
 RandomizedDelaySec=10min
 
