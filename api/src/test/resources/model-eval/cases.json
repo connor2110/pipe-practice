@@ -278,5 +278,14 @@
 
   {"id": "settings-minutes", "about": "A setting changed (builder note 33)",
    "message": "Change my usual practice time to 45 minutes.",
-   "plan": {"kind": "SETTINGS", "changeLines": ["Usual session: 45 minutes"]}}
+   "plan": {"kind": "SETTINGS", "changeLines": ["Usual session: 45 minutes"]}},
+  {"id": "plan-20-no-warmup", "about": "A short plan is filled with tunes, never a warm-up nobody asked for (builder note 48: Connor, \"No, add more tunes\")",
+   "message": "Build me a 20 minute plan called Short night with an MSR and a hornpipe and jig.",
+   "plan": {"kind": "ADD_PLAN", "name": "Short night", "includes": [{"kind": "FORMAT", "format": "msr"}], "excludes": [{"kind": "TIMED"}]}},
+  {"id": "chat-bare-jig", "about": "A bare jig in a message is a 6/8 jig, with no question (builder note 49: Connor, \"jig on its own is a 6/8 jig\")",
+   "message": "Add The Ploughman of Drumlethie. It's a jig.",
+   "tunes": {"add": [{"name": "The Ploughman of Drumlethie", "type": "JIG_6_8"}]}},
+  {"id": "chat-bare-68", "about": "A bare 6/8, with no type word, is a 6/8 march (builder note 49)",
+   "message": "Add Annie Kerr of Balmacaan, it's a 6/8.",
+   "tunes": {"add": [{"name": "Annie Kerr of Balmacaan", "type": "MARCH_6_8"}]}}
 ]
