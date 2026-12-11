@@ -138,3 +138,22 @@ test('on a phone there is no sidebar name or Settings tab: Settings opens from P
   expect(within(tabs).queryByText('Birl')).not.toBeInTheDocument()
   expect(within(tabs).queryByRole('button', { name: 'Settings' })).not.toBeInTheDocument()
 })
+
+// Builder note 48: tunes added from a file at the first run, then the app left before choosing a
+// plan. Tonight can't be worked out without one, so the piper goes back to choosing a plan, in
+// plain words, rather than seeing the engine's "A request needs at least one session plan".
+test('a piper with tunes but no session plan is taken to choosing one, not to Tonight', async () => {
+  const tunes = progress.tunes.map((tune) => ({ id: tune.id, name: tune.name, type: tune.type, inRotation: true }))
+  vi.stubGlobal('fetch', vi.fn(async (path: string) => {
+    if (path.startsWith('/api/session-plans')) return new Response('[]', { status: 200 })
+    if (path === '/api/tunes') return new Response(JSON.stringify(tunes), { status: 200 })
+    return new Response(JSON.stringify(answer(path)), { status: 200 })
+  }))
+  render(<App date="2026-12-05" />)
+
+  expect(await screen.findByRole('heading', { name: 'What does a session look like?' })).toBeInTheDocument()
+  expect(screen.getByText('Step 2 of 3')).toBeInTheDocument()
+  expect(screen.getByText('You have tunes but no session plan yet, and Tonight needs one to work from.')).toBeInTheDocument()
+  expect(screen.queryByText(/at least one session plan/)).not.toBeInTheDocument()
+  expect(vi.mocked(fetch).mock.calls.some(([path]) => String(path).startsWith('/api/sessions/recommend'))).toBe(false)
+})
