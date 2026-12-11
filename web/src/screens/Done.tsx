@@ -45,7 +45,7 @@ export function Done({ date, items, log, onBack, onFinish }: {
   return (
     <main className="screen">
       <h1 className="title">Done for tonight</h1>
-      <div className="streak-figures">
+      <div className="streak-figures done-figures">
         <Figure value={progress.state === 'ready' ? String(progress.value.streaks.current) : '…'}
           label="nights in a row" accent />
         <Figure value={minutesAndSeconds(secondsPlayed(items, log.played))} label="played" />
