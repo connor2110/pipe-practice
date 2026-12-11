@@ -77,7 +77,7 @@ flowchart TB
     piper -->|HTTPS| caddy
     api --> google["Google sign-in"]
     api --> claude["Claude Haiku 5.5<br/>(the assistant)"]
-    db --> s3["S3 backups<br/>nightly at 03:15, kept 35 days"]
+    db --> s3["S3 backups<br/>every 6 hours, kept 35 days"]
     server --> cloudwatch["CloudWatch<br/>alarms by email"]
     actions["GitHub Actions<br/>tests, builds the images"] -.->|"the server pulls them"| server
 ```

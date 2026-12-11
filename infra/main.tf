@@ -1,5 +1,5 @@
 # Birl's AWS (release 3; docs/PLAN.md section 9, "Hosting shape"): one Lightsail server in London
-# running the Compose stack in deploy/, a bucket for its nightly backups, a monthly budget, and a
+# running the Compose stack in deploy/, a bucket for its backups, a monthly budget, and a
 # check from outside that emails when the site is down or slow. Written and validated in CI; Connor
 # applies it once his AWS account is set up (infra/README.md).
 
