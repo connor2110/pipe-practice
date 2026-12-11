@@ -7,9 +7,9 @@ import googleG from '../google-g.svg'
  * "/about", and Settings' "About Birl" opens it there ("?from=app"), where its button reads "Open
  * Birl". It asks the server nothing, so it's quick, and Google and search engines can read it.
  *
- * The wording is the planning session's proposal, not yet agreed by Connor. Not on it until he
- * says: a price or the word "free", figures or user counts, quotes, real pipers' names, and
- * anything about who made Birl (the wording is his to give).
+ * The wording is the planning session's proposal, not yet agreed by Connor, apart from "Who it's
+ * for" (his: "made by pipers for pipers", and no name on it). Not on it until he says: a price or
+ * the word "free", figures or user counts, quotes, or real pipers' names.
  */
 export function Landing({ providers = ['google'], signedIn = false }: {
   /** The sign-in services the server offers; at /about, without asking it, Google's. */
@@ -105,6 +105,14 @@ export function Landing({ providers = ['google'], signedIn = false }: {
             <h3>On your phone</h3>
             <p>Add Birl to your home screen. It works offline, and catches up when you&apos;re back online.</p>
           </article>
+        </section>
+
+        {/* Connor, 11 Dec 2026: no name on it, "made by pipers for pipers". */}
+        <section className="landing-who" aria-labelledby="landing-who">
+          <h2 id="landing-who" className="landing-heading">Who it&apos;s for</h2>
+          <p>Birl is for solo pipers who want every tune they play to get its share of practice, from the tunes
+            they&apos;re learning to the ones they&apos;re keeping up for the next competition. Made by pipers, for
+            pipers.</p>
         </section>
 
         <section className="landing-again">{start}</section>
