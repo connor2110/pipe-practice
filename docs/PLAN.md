@@ -696,7 +696,11 @@ Decided by Connor on 5 Dec 2026, going through the builder's questions:
   "The Duchess of Edinburgh" matches "Duchess of Edinburgh" and is never put up for
   review. When an imported name differs from the catalogue's only by a leading "The", the
   piper's own spelling is kept, with the catalogue's type (Connor, 10 Dec 2026: "Yes, keep
-  theirs"); the catalogue still corrects capitals, a misspelling or a shortened name. Nothing is added to the catalogue automatically: only what an admin approves
+  theirs"); the catalogue still corrects capitals, a misspelling or a shortened name.
+  A type set on the review "instead" of the catalogue's wins (Connor, 11 Dec 2026: "If someone
+  changes the type on review screen then that should win"): the name's other types go, and
+  loading the file at start doesn't bring them back. "Add as another type" keeps both, as some
+  tunes are rightly under two. Nothing is added to the catalogue automatically: only what an admin approves
   on the review panel. Loading the file at start makes the catalogue match it (#61): a
   name taken out of the file leaves the catalogue, while names approved on the review
   panel stay; a missing or empty file changes nothing.

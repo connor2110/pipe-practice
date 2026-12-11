@@ -29,7 +29,8 @@ public class UnlistedTuneNames {
      * @param times how many times, all its spellings together
      * @param alsoTyped the other spellings pipers used for it, most added first
      */
-    public record Unlisted(String name, TuneType type, int times, LocalDate lastAdded, List<String> alsoTyped) {
+    public record Unlisted(String name, TuneType type, int times, LocalDate lastAdded, List<String> alsoTyped,
+            List<TuneType> catalogueTypes) {
 
         public Unlisted {
             alsoTyped = List.copyOf(alsoTyped);
@@ -111,14 +112,48 @@ public class UnlistedTuneNames {
      */
     @Transactional
     public boolean addToCatalogue(String name, TuneType type) {
+        return addToCatalogue(name, type, false);
+    }
+
+    /**
+     * The same, and with {@code instead}, the type wins (Connor, 11 Dec 2026: "If someone changes
+     * the type on review screen then that should win"): the catalogue's other types for the name go,
+     * however it's spelt with or without "The", and loading the private file at start doesn't bring
+     * them back (TuneNameImport). Without it, a second type is added beside the first, as some
+     * tunes are rightly under two.
+     */
+    @Transactional
+    public boolean addToCatalogue(String name, TuneType type, boolean instead) {
         String typed = name.strip().replaceAll("\\s+", " ");
         if (typed.isEmpty() || typed.length() > TuneNameImport.MAX_NAME) {
             throw new IllegalArgumentException("A tune name is 1 to " + TuneNameImport.MAX_NAME + " characters");
         }
-        return jdbc.update("""
-                INSERT INTO tune_name (name, type, from_review) VALUES (?, ?, TRUE)
+        boolean added = jdbc.update("""
+                INSERT INTO tune_name (name, type, from_review, replaces_others) VALUES (?, ?, TRUE, ?)
                 ON CONFLICT (name, type) DO NOTHING
-                """, typed, type.name()) > 0;
+                """, typed, type.name(), instead) > 0;
+        if (instead) {
+            jdbc.update("UPDATE tune_name SET from_review = TRUE, replaces_others = TRUE WHERE name = ? AND type = ?",
+                    typed, type.name());
+            jdbc.update("DELETE FROM tune_name n WHERE " + CATALOGUE_KEY_NO_THE + " = ? AND n.type <> ?",
+                    CURLY, PLAIN, withoutThe(key(typed)), type.name());
+        }
+        return added;
+    }
+
+    /** The types the catalogue has this name under, with or without "The", in TuneType's order. */
+    List<TuneType> catalogueTypes(String name) {
+        return jdbc.queryForList("SELECT DISTINCT n.type FROM tune_name n WHERE " + CATALOGUE_KEY_NO_THE + " = ?",
+                String.class, CURLY, PLAIN, withoutThe(key(name))).stream().map(TuneType::valueOf).sorted().toList();
+    }
+
+    /** Each name whose reviewed type wins over the file's (by its key without "The"), and that type. */
+    Map<String, TuneType> reviewedTypesThatWin() {
+        Map<String, TuneType> wins = new java.util.HashMap<>();
+        jdbc.query("SELECT name, type FROM tune_name WHERE replaces_others", row -> {
+            wins.put(withoutThe(key(row.getString("name"))), TuneType.valueOf(row.getString("type")));
+        });
+        return wins;
     }
 
     /** Takes a name off the list to review (dismissed, or added under another spelling). */
@@ -164,7 +199,7 @@ public class UnlistedTuneNames {
                 ORDER BY u.times DESC, u.last_added DESC, u.name_key
                 """.formatted(CATALOGUE_KEY_NO_THE),
                 (row, i) -> new Unlisted(row.getString("name"), TuneType.valueOf(row.getString("type")),
-                        row.getInt("times"), row.getObject("last_added", LocalDate.class), List.of()),
+                        row.getInt("times"), row.getObject("last_added", LocalDate.class), List.of(), List.of()),
                 CURLY, PLAIN);
         // Spellings of one tune (same type, same loose key) as one row: the most added spelling
         // first (the rows come most added first), the others listed with it.
@@ -174,7 +209,8 @@ public class UnlistedTuneNames {
                 .map(group -> new Unlisted(group.getFirst().name(), group.getFirst().type(),
                         group.stream().mapToInt(Unlisted::times).sum(),
                         group.stream().map(Unlisted::lastAdded).max(Comparator.naturalOrder()).orElseThrow(),
-                        group.stream().skip(1).map(Unlisted::name).toList()))
+                        group.stream().skip(1).map(Unlisted::name).toList(),
+                        catalogueTypes(group.getFirst().name())))
                 .sorted(Comparator.comparingInt(Unlisted::times).reversed()
                         .thenComparing(Unlisted::lastAdded, Comparator.reverseOrder()))
                 .limit(Math.clamp(limit, 1, MAX_RESULTS))

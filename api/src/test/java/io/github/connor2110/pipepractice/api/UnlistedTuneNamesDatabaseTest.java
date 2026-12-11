@@ -52,9 +52,9 @@ class UnlistedTuneNamesDatabaseTest {
 
         String today = LocalDate.now().toString();
         assertThat(mvc.get().uri("/tune-names/unlisted").exchange()).bodyJson().isStrictlyEqualTo("""
-                [{"name": "Unlisted Made-up March", "type": "MARCH_2_4", "times": 2, "lastAdded": "%1$s", "alsoTyped": []},
-                 {"name": "Other Made-up Jig", "type": "JIG_6_8", "times": 1, "lastAdded": "%1$s", "alsoTyped": []},
-                 {"name": "Unlisted Made-up March", "type": "MARCH_6_8", "times": 1, "lastAdded": "%1$s", "alsoTyped": []}]
+                [{"name": "Unlisted Made-up March", "type": "MARCH_2_4", "times": 2, "lastAdded": "%1$s", "alsoTyped": [], "catalogueTypes": []},
+                 {"name": "Other Made-up Jig", "type": "JIG_6_8", "times": 1, "lastAdded": "%1$s", "alsoTyped": [], "catalogueTypes": []},
+                 {"name": "Unlisted Made-up March", "type": "MARCH_6_8", "times": 1, "lastAdded": "%1$s", "alsoTyped": [], "catalogueTypes": []}]
                 """.formatted(today));
     }
 
@@ -137,4 +137,16 @@ class UnlistedTuneNamesDatabaseTest {
         assertThat(mvc.get().uri("/tune-names").param("search", "the made-up duchess").exchange()).bodyJson()
                 .extractingPath("$[*].name").asArray().containsExactly("Made-up Duchess of Somewhere");
     }
+
+    @Test
+    void aNameTheCatalogueHasUnderAnotherTypeSaysWhichSoItsTypeCanWin() {
+        // Connor, 11 Dec 2026: the review can set a type instead of the catalogue's.
+        jdbc.update("INSERT INTO tune_name (name, type) VALUES ('Made-up Other Type', 'JIG_6_8')");
+        mvc.post().uri("/tunes").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\": \"The Made-up Other Type\", \"type\": \"JIG_12_8\"}").exchange();
+
+        assertThat(mvc.get().uri("/tune-names/unlisted").exchange()).bodyJson().isLenientlyEqualTo("""
+                [{"name": "The Made-up Other Type", "type": "JIG_12_8", "catalogueTypes": ["JIG_6_8"]}]""");
+    }
 }
+

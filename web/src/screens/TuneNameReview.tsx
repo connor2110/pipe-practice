@@ -17,7 +17,7 @@ export function TuneNameReview({ onClose }: { onClose: () => void }) {
   const [done, setDone] = useState<ReadonlySet<string>>(new Set())
   const [problem, setProblem] = useState<string | null>(null)
 
-  async function act(row: UnlistedName, add: { name: string; type: TuneType } | null) {
+  async function act(row: UnlistedName, add: { name: string; type: TuneType; instead?: boolean } | null) {
     try {
       if (add !== null) await api.addToCatalogue(add)
       await api.dismissUnlisted({ name: row.name, type: row.type })
@@ -65,11 +65,14 @@ function rowKey(row: UnlistedName): string {
 function ReviewRow({ row, types, onAct }: {
   row: UnlistedName
   types: TuneTypeInfo[]
-  onAct: (add: { name: string; type: TuneType } | null) => void
+  onAct: (add: { name: string; type: TuneType; instead?: boolean } | null) => void
 }) {
   const [name, setName] = useState(row.name)
   const [type, setType] = useState<TuneType>(row.type)
-  const label = `${row.name}, ${types.find((t) => t.type === row.type)?.name ?? row.type}`
+  const typeName = (t: TuneType) => types.find((info) => info.type === t)?.name ?? t
+  const label = `${row.name}, ${typeName(row.type)}`
+  // The catalogue's types for this name other than the one chosen here.
+  const others = (row.catalogueTypes ?? []).filter((t) => t !== type)
   return (
     <li className="review-row" aria-label={label}>
       <label className="field">
@@ -88,11 +91,28 @@ function ReviewRow({ row, types, onAct }: {
       {row.alsoTyped && row.alsoTyped.length > 0 && (
         <p className="secondary">Also typed as {row.alsoTyped.join('; ')}. Adding or dismissing covers them all.</p>
       )}
-      <div className="outlined-pair">
-        <button type="button" className="chip" disabled={name.trim() === ''}
-          onClick={() => onAct({ name: name.trim(), type })}>Add to catalogue</button>
-        <button type="button" className="chip" onClick={() => onAct(null)}>Dismiss</button>
-      </div>
+      {others.length > 0 && (
+        <p className="secondary">In the catalogue as {others.map(typeName).join(' and ')}.</p>
+      )}
+      {others.length > 0 ? (
+        // The catalogue has it under another type: this one can win (Connor, 11 Dec 2026), or join
+        // it, as some tunes are rightly under two.
+        <>
+          <button type="button" className="second-button" disabled={name.trim() === ''}
+            onClick={() => onAct({ name: name.trim(), type, instead: true })}>Use this type instead</button>
+          <div className="outlined-pair">
+            <button type="button" className="chip" disabled={name.trim() === ''}
+              onClick={() => onAct({ name: name.trim(), type })}>Add as another type</button>
+            <button type="button" className="chip" onClick={() => onAct(null)}>Dismiss</button>
+          </div>
+        </>
+      ) : (
+        <div className="outlined-pair">
+          <button type="button" className="chip" disabled={name.trim() === ''}
+            onClick={() => onAct({ name: name.trim(), type })}>Add to catalogue</button>
+          <button type="button" className="chip" onClick={() => onAct(null)}>Dismiss</button>
+        </div>
+      )}
     </li>
   )
 }

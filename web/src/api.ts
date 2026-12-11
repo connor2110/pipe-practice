@@ -175,6 +175,8 @@ export interface UnlistedName {
   lastAdded: string
   /** Other spellings pipers used for the same tune, most added first. */
   alsoTyped?: string[]
+  /** The types the catalogue has this name under already, if any. */
+  catalogueTypes?: TuneType[]
 }
 
 export interface FixedSet {
@@ -500,7 +502,9 @@ export const api = {
   tuneNames: (search: string) => call<TuneNameSuggestion[]>(`/tune-names?search=${encodeURIComponent(search)}&limit=8`),
   /** Names pipers added that the catalogue doesn't have, most added first (an admin's review). */
   unlistedNames: () => call<UnlistedName[]>('/tune-names/unlisted?limit=200'),
-  addToCatalogue: (name: TuneNameSuggestion) => call<null>('/tune-names', { method: 'POST', body: JSON.stringify(name) }),
+  /** With instead, the type wins over the catalogue's others for the name (Connor, 11 Dec 2026). */
+  addToCatalogue: (name: TuneNameSuggestion & { instead?: boolean }) =>
+    call<null>('/tune-names', { method: 'POST', body: JSON.stringify(name) }),
   dismissUnlisted: (name: TuneNameSuggestion) =>
     call<null>('/tune-names/unlisted', { method: 'DELETE', body: JSON.stringify(name) }),
   calendar: (date: string, month: string) => call<PracticeCalendar>(`/progress/calendar?date=${date}&month=${month}`),

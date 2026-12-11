@@ -7,10 +7,13 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.DefaultApplicationArguments;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -82,4 +85,34 @@ class TuneNameImportDatabaseTest {
         // This class's other test searches these names strictly, in whatever order they run.
         jdbc.update("DELETE FROM tune_name WHERE name = 'Importfile Approved'");
     }
+
+    @Test
+    void aTypeTheReviewSetsInsteadWinsOverTheFileAndLoadingAgainDoesntBringTheOldOneBack() throws Exception {
+        // Connor, 11 Dec 2026: "If someone changes the type on review screen then that should win".
+        try {
+            assertThat(mvc.post().uri("/tune-names").contentType(MediaType.APPLICATION_JSON).content("""
+                    {"name": "The Importfile Farewell to Nowhere", "type": "MARCH_2_4", "instead": true}""").exchange())
+                    .hasStatus(HttpStatus.CREATED);
+            assertThat(types("%Farewell to Nowhere")).containsExactly("The Importfile Farewell to Nowhere MARCH_2_4");
+
+            tuneNameImport.run(new DefaultApplicationArguments());
+            assertThat(types("%Farewell to Nowhere")).containsExactly("The Importfile Farewell to Nowhere MARCH_2_4");
+
+            // Without "instead", another type is added beside the file's: some tunes are under two.
+            mvc.post().uri("/tune-names").contentType(MediaType.APPLICATION_JSON).content("""
+                    {"name": "Importfile Gathering, The", "type": "REEL"}""").exchange();
+            assertThat(types("Importfile Gathering%")).containsExactly("Importfile Gathering, The MARCH_12_8",
+                    "Importfile Gathering, The REEL");
+        } finally {
+            // Left as the file has it, for the other tests (they share the database).
+            jdbc.update("DELETE FROM tune_name WHERE name LIKE '%Importfile%' AND from_review");
+            tuneNameImport.run(new DefaultApplicationArguments());
+        }
+    }
+
+    private List<String> types(String like) {
+        return jdbc.queryForList("SELECT name || ' ' || type FROM tune_name WHERE name LIKE ? ORDER BY name, type",
+                String.class, like);
+    }
 }
+
