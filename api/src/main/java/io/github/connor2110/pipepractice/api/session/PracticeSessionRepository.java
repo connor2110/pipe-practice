@@ -23,10 +23,15 @@ public interface PracticeSessionRepository extends JpaRepository<PracticeSession
     /** The session started with this key, if there is one. */
     Optional<PracticeSessionEntity> findByStartKey(String startKey);
 
-    @Query("SELECT COUNT(t) FROM PlayedItemEntity i JOIN i.tunes t WHERE t.tuneId = :tuneId")
+    /*
+     * The counts start from the session, which has the account (AccountScope), not from its items,
+     * which don't (builder note 50): only this piper's log is counted. Before, they counted every
+     * piper's, harmlessly, as a log can only hold its own piper's tunes and sets.
+     */
+    @Query("SELECT COUNT(t) FROM PracticeSessionEntity s JOIN s.items i JOIN i.tunes t WHERE t.tuneId = :tuneId")
     long timesLogged(@Param("tuneId") long tuneId);
 
-    @Query("SELECT COUNT(i) FROM PlayedItemEntity i WHERE i.fixedSetId = :fixedSetId")
+    @Query("SELECT COUNT(i) FROM PracticeSessionEntity s JOIN s.items i WHERE i.fixedSetId = :fixedSetId")
     long timesSetLogged(@Param("fixedSetId") long fixedSetId);
 
     /** Whether the log has this tune in it, played or not. */
