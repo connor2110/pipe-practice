@@ -58,6 +58,7 @@ engine/   The recommender: plain Java, no dependencies, no clock (the date is al
 cli/      A command line over the engine, on JSON files: recommend, edit and log a session.
 api/      Spring Boot REST API over the engine, with PostgreSQL (JPA, Flyway). OpenAPI at /docs.
 web/      The app: React and TypeScript on Vite, following DESIGN.md, light or dark with the phone.
+android/  Birl for Google Play: the website in an app (a Trusted Web Activity), built with Bubblewrap.
 samples/  A made-up repertoire and log for the command line.
 ```
 
@@ -132,3 +133,7 @@ cli/build/install/pipe-practice/bin/pipe-practice log       -r samples/repertoir
 
 © Connor Jardine. All rights reserved. The source is shown for reference and is not
 licensed for reuse.
+
+Third-party files keep their own licences, as their headers say: the Gradle wrapper
+(`gradlew`, `gradlew.bat`, `gradle/wrapper/`, here and in `android/`) and the Android project
+Google's Bubblewrap generated in `android/` are under the Apache License 2.0.

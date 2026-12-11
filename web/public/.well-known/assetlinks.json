@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "uk.co.usebirl.app",
+      "sha256_cert_fingerprints": [
+        "DE:B7:B0:AE:45:9D:82:12:33:24:4B:1A:A6:28:66:DB:4D:CC:94:3A:E6:22:A1:BA:06:97:06:F6:D5:F1:28:AB"
+      ]
+    }
+  }
+]

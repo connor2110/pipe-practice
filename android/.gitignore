@@ -1,0 +1,11 @@
+# Build output (build.ps1 writes the signed app here; it goes to Google Play, not the repository).
+.gradle/
+build/
+app/build/
+local.properties
+*.apk
+*.aab
+*.idsig
+# The upload key lives in ~/.birl/android, never here.
+*.jks
+*.keystore
