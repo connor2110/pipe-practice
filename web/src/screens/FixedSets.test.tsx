@@ -8,7 +8,7 @@ import { Repertoire } from './Repertoire'
 const tunes: Tune[] = [
   { id: 1, name: 'Reel A', type: 'REEL', lengthSeconds: 50, parts: 4, notes: '', inRotation: true, focus: false },
   { id: 2, name: 'Reel B', type: 'REEL', lengthSeconds: 55, parts: 4, notes: '', inRotation: true, focus: false },
-  { id: 3, name: 'Jig A', type: 'JIG', lengthSeconds: 65, parts: 4, notes: '', inRotation: false, focus: false },
+  { id: 3, name: 'Jig A', type: 'JIG_6_8', lengthSeconds: 65, parts: 4, notes: '', inRotation: false, focus: false },
 ]
 const medley: FixedSet = { id: 9, name: 'Practice Medley', tuneIds: [3, 1], inRotation: true, lengthSeconds: 115 }
 const progress: Progress = {
@@ -19,7 +19,7 @@ const progress: Progress = {
 }
 const types: TuneTypeInfo[] = [
   { type: 'REEL', name: 'reel', defaultLengthSeconds: 50 },
-  { type: 'JIG', name: 'jig', defaultLengthSeconds: 65 },
+  { type: 'JIG_6_8', name: 'jig', defaultLengthSeconds: 65 },
 ]
 
 let saved: { method: string; path: string; body: unknown }[]

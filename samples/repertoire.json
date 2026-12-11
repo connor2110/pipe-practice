@@ -23,9 +23,9 @@
     { "id": "m68-c", "name": "6/8 March C", "type": "6/8 march" },
     { "id": "hp-a", "name": "Hornpipe A", "type": "hornpipe" },
     { "id": "hp-b", "name": "Hornpipe B", "type": "hornpipe" },
-    { "id": "jig-a", "name": "Jig A", "type": "jig" },
-    { "id": "jig-b", "name": "Jig B", "type": "jig" },
-    { "id": "jig-c", "name": "Jig C", "type": "jig" },
+    { "id": "jig-a", "name": "Jig A", "type": "6/8 jig" },
+    { "id": "jig-b", "name": "Jig B", "type": "6/8 jig" },
+    { "id": "jig-c", "name": "Jig C", "type": "6/8 jig" },
     { "id": "air-a", "name": "Slow Air A", "type": "slow air" },
     { "id": "piob-a", "name": "Piobaireachd A", "type": "piobaireachd", "length": "medium" },
     { "id": "piob-b", "name": "Piobaireachd B", "type": "piobaireachd", "length": "short" }

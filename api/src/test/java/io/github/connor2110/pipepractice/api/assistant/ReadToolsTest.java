@@ -22,7 +22,7 @@ class ReadToolsTest {
         TuneNames names = mock(TuneNames.class);
         when(names.search("made-up reel", 5)).thenReturn(List.of(new TuneNames.Suggestion("Made-up Reel", TuneType.REEL)));
         when(names.search("made-up jgi", 5)).thenReturn(List.of());
-        when(names.near("made-up jgi", 3)).thenReturn(List.of(new TuneNames.Suggestion("Made-up Jig", TuneType.JIG)));
+        when(names.near("made-up jgi", 3)).thenReturn(List.of(new TuneNames.Suggestion("Made-up Jig", TuneType.JIG_6_8)));
         when(names.search("nothing like it", 5)).thenReturn(List.of());
         when(names.near("nothing like it", 3)).thenReturn(List.of());
         AssistantTool find = tools.findInCatalogue(names);
@@ -32,7 +32,7 @@ class ReadToolsTest {
         assertThat(find.run(Map.of("names", List.of("made-up reel", "made-up jgi", "nothing like it")))).isEqualTo(List.of(
                 Map.of("name", "made-up reel", "matches", List.of(Map.of("name", "Made-up Reel", "type", "REEL"))),
                 Map.of("name", "made-up jgi", "matches", List.of(),
-                        "nearMatches", List.of(Map.of("name", "Made-up Jig", "type", "JIG"))),
+                        "nearMatches", List.of(Map.of("name", "Made-up Jig", "type", "JIG_6_8"))),
                 Map.of("name", "nothing like it", "matches", List.of(), "nearMatches", List.of())));
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> find.run(Map.of("names", Collections.nCopies(101, "a name"))))

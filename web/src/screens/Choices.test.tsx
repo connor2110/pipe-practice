@@ -19,8 +19,8 @@ const piobaireachd: Item = {
   tunes: [{ id: 40, name: 'Piobaireachd A', type: 'PIOBAIREACHD', lengthSeconds: 420 }],
 }
 const jigs: Item = {
-  kind: 'TYPE', format: null, type: 'JIG', fixedSetId: null, name: 'Jigs', lengthSeconds: 130,
-  tunes: [{ id: 50, name: 'Jig A', type: 'JIG', lengthSeconds: 65 }, { id: 51, name: 'Jig B', type: 'JIG', lengthSeconds: 65 }],
+  kind: 'TYPE', format: null, type: 'JIG_6_8', fixedSetId: null, name: 'Jigs', lengthSeconds: 130,
+  tunes: [{ id: 50, name: 'Jig A', type: 'JIG_6_8', lengthSeconds: 65 }, { id: 51, name: 'Jig B', type: 'JIG_6_8', lengthSeconds: 65 }],
 }
 
 /** A made-up recommendation; the date's report for the plan as planned is the same unless given. */

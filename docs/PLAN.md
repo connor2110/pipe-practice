@@ -30,14 +30,14 @@ two weeks are ordinary sessions.
 ## 2. Piping terms (confirm with Connor)
 
 - **Tune types:**
-  - 2/4 march, 3/4 march, 6/8 march, 9/8 march, strathspey, reel, hornpipe, jig,
-    slow air
+  - 2/4 march, 3/4 march, 6/8 march, 9/8 march, strathspey, reel, hornpipe, 6/8 jig,
+    9/8 jig, 12/8 jig, slow air (jigs by time signature since 8 Dec 2026: §9)
   - A retreat march is not a type of its own: it's entered under its time signature
     (usually 3/4 or 9/8).
   - piobaireachd (ceòl mòr: one long tune, often 10 to 20 minutes)
 - **A format** is a fixed shape of tune types played together, for example:
   - **MSR:** one march, one strathspey, one reel, in that order.
-  - **Hornpipe & Jig:** one hornpipe, one jig.
+  - **Hornpipe & Jig:** one hornpipe, one 6/8 jig (Connor, 8 Dec 2026: "6/8 jig only").
   - **A set of 3/4 marches** (the time signature): a few 3/4 marches played together.
 - **Fixed sets:** a fixed list of the piper's own tunes, always played in a fixed order.
   A band's sets are band material, which version 1 leaves out (see §9, "Solo and band
@@ -102,7 +102,9 @@ two weeks are ordinary sessions.
     | Strathspey | 4 | 114-120 bpm (found) | 1:05 |
     | Reel | 4 | 76-86 bpm (found) | 0:50 |
     | Hornpipe | 4 | about 80 bpm (weak source) | 1:35 |
-    | Jig | 4 | about 120 bpm (assumed) | 1:05 |
+    | 6/8 jig | 4 | about 120 bpm (assumed) | 1:05 |
+    | 9/8 jig | 4 | Connor's: "1:05 is fine for all three" | 1:05 |
+    | 12/8 jig | 4 | Connor's, as the 9/8 jig | 1:05 |
     | Slow air | 2 | none found | 1:45 (a guess) |
 - **Session plans:** the piper's own ordered blocks. The usual session length is one
   value in Settings; session plans don't carry a length.
@@ -438,11 +440,25 @@ Document it with OpenAPI.
   suggested in that key. Changing a tune's key, renaming it or deleting it takes its old
   vote back, so a correction leaves one vote. Only counts are kept, never who.
 - **Tune lengths default by type,** and the piper can change any tune's length.
-- **Parts per type:** 4 for a 2/4 march, 6/8 march, strathspey, reel, hornpipe and jig;
+- **Parts per type:** 4 for a 2/4 march, 6/8 march, strathspey, reel, hornpipe and each jig
+  (6/8, 9/8 and 12/8: Connor, 8 Dec 2026, "often 4 parts");
   2 for a 3/4 march, 4/4 march, 9/8 march, 12/8 march and slow air.
 - **4/4 and 12/8 marches are types** (Connor, 5 Dec 2026), 2 parts at 1:35. Nothing else
-  from the tune shops' lists gets a type of its own: 9/8 and 12/8 jigs are jigs, 9/8
-  hornpipes are hornpipes, and hymns, songs, waltzes and smallpipe tunes stay out.
+  from the tune shops' lists gets a type of its own: 9/8 hornpipes are hornpipes, and
+  hymns, songs, waltzes and smallpipe tunes stay out.
+- **Jigs are split by time signature** (Connor, 8 Dec 2026, replacing "9/8 and 12/8 jigs
+  are jigs" above: "I think we should have a different category for jigs for 6/8 9/8 and
+  12/8, you generally wouldn't mix these"). So 6/8 jig, 9/8 jig and 12/8 jig are types,
+  as the marches are, and a block of one never draws on another. His answers:
+  - every tune or catalogue name typed "jig" before became a 6/8 jig; a piper retypes the
+    9/8s and 12/8s (the assistant can), and the catalogue is corrected as it goes;
+  - the built-in Hornpipe & Jig is a hornpipe and a 6/8 jig ("6/8 jig only"), so a piper
+    with only 9/8 or 12/8 jigs can't fill it, and builds their own format;
+  - the names are "6/8 jig", "9/8 jig" and "12/8 jig" ("keep it 9/8 jig for now"), each
+    4 parts at 1:05;
+  - in an imported list, a jig with no time signature is a 6/8 jig, but if the catalogue
+    has the tune as a 9/8 or 12/8 jig the piper is asked which (the path for a list and
+    the catalogue disagreeing).
 - **Retreat march is not a type.** Retreats go under their time signature.
 - **The default lengths in §4 are good enough to start with.** Adjust them once the
   app is in use.

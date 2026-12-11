@@ -41,9 +41,9 @@ class AssistantReadToolsDatabaseTest {
     void aPiperWithASetAndAFormat() {
         Tables.empty(jdbc);
         reel = id(post("/tunes", "{\"name\": \"Made-up Reel\", \"type\": \"REEL\"}"));
-        jig = id(post("/tunes", "{\"name\": \"Made-up Jig\", \"type\": \"JIG\"}"));
+        jig = id(post("/tunes", "{\"name\": \"Made-up Jig\", \"type\": \"JIG_6_8\"}"));
         post("/fixed-sets", "{\"name\": \"Made-up Set\", \"tuneIds\": [" + reel + ", " + jig + "], \"inRotation\": true}");
-        post("/formats", "{\"name\": \"Reel and Jig\", \"slots\": [\"REEL\", \"JIG\"]}");
+        post("/formats", "{\"name\": \"Reel and Jig\", \"slots\": [\"REEL\", \"JIG_6_8\"]}");
     }
 
     private String post(String path, String body) {
@@ -68,6 +68,6 @@ class AssistantReadToolsDatabaseTest {
 
     @Test
     void listFormatsGivesTheBuiltInOnesAndThePipersOwnWithTheirSlots() {
-        assertThat(run("list_formats")).contains("\"id\":\"msr\"", "\"name\":\"Reel and Jig\"", "\"slots\":[\"REEL\",\"JIG\"]");
+        assertThat(run("list_formats")).contains("\"id\":\"msr\"", "\"name\":\"Reel and Jig\"", "\"slots\":[\"REEL\",\"JIG_6_8\"]");
     }
 }

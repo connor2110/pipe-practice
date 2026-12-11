@@ -73,7 +73,7 @@ class TuneRequestTest {
 
     @Test
     void notesAndRotationHaveDefaults() {
-        TuneRequest request = new TuneRequest("Jig", TuneType.JIG, null, null, null, null, null, null, null);
+        TuneRequest request = new TuneRequest("Jig", TuneType.JIG_6_8, null, null, null, null, null, null, null);
 
         assertThat(request.resolvedNotes()).isEmpty();
         assertThat(request.resolvedInRotation()).isTrue();

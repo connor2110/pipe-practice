@@ -3,7 +3,7 @@
 
 export type TuneType =
   | 'MARCH_2_4' | 'MARCH_3_4' | 'MARCH_4_4' | 'MARCH_6_8' | 'MARCH_9_8' | 'MARCH_12_8' | 'STRATHSPEY' | 'REEL'
-  | 'HORNPIPE' | 'JIG' | 'SLOW_AIR' | 'PIOBAIREACHD'
+  | 'HORNPIPE' | 'JIG_6_8' | 'JIG_9_8' | 'JIG_12_8' | 'SLOW_AIR' | 'PIOBAIREACHD'
 
 export interface ItemTune {
   id: number

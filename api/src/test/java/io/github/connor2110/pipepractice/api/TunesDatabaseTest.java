@@ -76,14 +76,14 @@ class TunesDatabaseTest {
                 INSERT INTO tune_name (name, type) VALUES
                     ('Example Glen Reel', 'REEL'),
                     ('The Glen Example', 'MARCH_2_4'),
-                    ('Glenside Made-up Jig', 'JIG'),
+                    ('Glenside Made-up Jig', 'JIG_6_8'),
                     ('100% Invented', 'REEL')
                 """);
 
         var result = mvc.get().uri("/tune-names").param("search", "GLEN").exchange();
 
         assertThat(result).bodyJson().isStrictlyEqualTo("""
-                [{"name": "Glenside Made-up Jig", "type": "JIG"},
+                [{"name": "Glenside Made-up Jig", "type": "JIG_6_8"},
                  {"name": "Example Glen Reel", "type": "REEL"},
                  {"name": "The Glen Example", "type": "MARCH_2_4"}]
                 """);
@@ -100,7 +100,7 @@ class TunesDatabaseTest {
                         {"usualMinutes": 30, "targetDate": null, "targetName": null,
                          "usualLengths": {"MARCH_2_4": 110, "MARCH_3_4": 70, "MARCH_4_4": 95, "MARCH_6_8": 95,
                                           "MARCH_9_8": 70, "MARCH_12_8": 95,
-                                          "STRATHSPEY": 65, "REEL": 50, "HORNPIPE": 95, "JIG": 65, "SLOW_AIR": 105},
+                                          "STRATHSPEY": 65, "REEL": 50, "HORNPIPE": 95, "JIG_6_8": 65, "JIG_9_8": 65, "JIG_12_8": 65, "SLOW_AIR": 105},
                          "piobaireachdLengths": {"SHORT": 420, "MEDIUM": 720, "LONG": 1200}, "advanced": false, "tuneKeys": false, "restSeconds": 120}
                         """);
 
@@ -116,7 +116,7 @@ class TunesDatabaseTest {
                         {"usualMinutes": 45, "targetDate": "2027-03-14", "targetName": "Winter competition",
                          "usualLengths": {"MARCH_2_4": 110, "MARCH_3_4": 70, "MARCH_4_4": 95, "MARCH_6_8": 95,
                                           "MARCH_9_8": 70, "MARCH_12_8": 95,
-                                          "STRATHSPEY": 65, "REEL": 50, "HORNPIPE": 95, "JIG": 65, "SLOW_AIR": 105},
+                                          "STRATHSPEY": 65, "REEL": 50, "HORNPIPE": 95, "JIG_6_8": 65, "JIG_9_8": 65, "JIG_12_8": 65, "SLOW_AIR": 105},
                          "piobaireachdLengths": {"SHORT": 420, "MEDIUM": 720, "LONG": 1200}, "advanced": false, "tuneKeys": false, "restSeconds": 120}
                         """);
         assertThat(mvc.put().uri("/settings").contentType(MediaType.APPLICATION_JSON)

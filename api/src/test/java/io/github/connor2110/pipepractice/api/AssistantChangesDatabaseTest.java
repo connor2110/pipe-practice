@@ -253,16 +253,16 @@ class AssistantChangesDatabaseTest {
 
     @Test
     void formatsAreMadeAndChangedOnAYesAndUndoPutsThemBack() {
-        long own = id(send("POST", "/formats", "{\"name\": \"Air and jig\", \"slots\": [\"SLOW_AIR\", \"JIG\"]}"));
+        long own = id(send("POST", "/formats", "{\"name\": \"Air and jig\", \"slots\": [\"SLOW_AIR\", \"JIG_6_8\"]}"));
         var proposal = setsAndFormats.proposeFormats(List.of(
                 new io.github.connor2110.pipepractice.api.assistant.SetFormatChanges.FormatEdit(own,
                         new io.github.connor2110.pipepractice.api.format.FormatService.FormatRequest("Air and jigs",
-                                List.of(TuneType.SLOW_AIR, TuneType.JIG, TuneType.JIG)), null),
+                                List.of(TuneType.SLOW_AIR, TuneType.JIG_6_8, TuneType.JIG_6_8)), null),
                 new io.github.connor2110.pipepractice.api.assistant.SetFormatChanges.FormatEdit(null,
                         new io.github.connor2110.pipepractice.api.format.FormatService.FormatRequest("Two reels",
                                 List.of(TuneType.REEL, TuneType.REEL)), null)));
         assertThat(proposal.change().lines()).containsExactly(
-                new PiperChanges.Line("Air and jigs", "Air and jig: slow air, jig", "slow air, jig, jig"),
+                new PiperChanges.Line("Air and jigs", "Air and jig: slow air, 6/8 jig", "slow air, 6/8 jig, 6/8 jig"),
                 new PiperChanges.Line("Two reels", "New", "reel, reel"));
 
         assertThat(yes(proposal.id())).hasStatusOk().bodyJson().extractingPath("$.text").isEqualTo("Saved 2 formats.");

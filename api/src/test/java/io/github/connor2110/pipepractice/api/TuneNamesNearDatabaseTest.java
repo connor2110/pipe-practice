@@ -32,7 +32,7 @@ class TuneNamesNearDatabaseTest {
     void aCatalogue() {
         Tables.empty(jdbc);
         jdbc.update("INSERT INTO tune_name (name, type) VALUES ('The Glenvarrow Ferryman', 'REEL'), "
-                + "('Lady Isobel Crannach of Dunmore', 'STRATHSPEY'), ('The Ferry Inn', 'JIG'), ('Glenvarrow Castle', 'MARCH_2_4')");
+                + "('Lady Isobel Crannach of Dunmore', 'STRATHSPEY'), ('The Ferry Inn', 'JIG_6_8'), ('Glenvarrow Castle', 'MARCH_2_4')");
     }
 
     @Test

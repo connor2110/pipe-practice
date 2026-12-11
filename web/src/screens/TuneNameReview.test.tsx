@@ -15,7 +15,7 @@ beforeEach(() => {
   admin = true
   unlisted = [
     { name: 'Made-up Farewel', type: 'MARCH_2_4', times: 3, lastAdded: '2026-12-04', alsoTyped: ['Made-up Farewel, The'] },
-    { name: 'Not A Tune', type: 'JIG', times: 1, lastAdded: '2026-12-05' },
+    { name: 'Not A Tune', type: 'JIG_6_8', times: 1, lastAdded: '2026-12-05' },
   ]
   writes = []
   vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
@@ -37,7 +37,7 @@ beforeEach(() => {
         proposals: '[{"kind": "ADD_TUNES", "tunes": {"tunes": [{"name": "Made-up Reel", "type": "REEL"}, {"name": "Made-up Jig", "type": null}]}}]' }])
     }
     if (path === '/api/tune-types') {
-      return Response.json([{ type: 'MARCH_2_4', name: '2/4 march' }, { type: 'MARCH_6_8', name: '6/8 march' }, { type: 'JIG', name: 'jig' }])
+      return Response.json([{ type: 'MARCH_2_4', name: '2/4 march' }, { type: 'MARCH_6_8', name: '6/8 march' }, { type: 'JIG_6_8', name: 'jig' }])
     }
     if (path === '/api/settings') {
       return Response.json({ usualMinutes: 30, targetDate: null, targetName: null, usualLengths: {}, piobaireachdLengths: { SHORT: 420, MEDIUM: 720, LONG: 1200 } })
@@ -81,7 +81,7 @@ test('a name can be dismissed; with none left, nothing to review', async () => {
 
   await userEvent.click(within(await screen.findByRole('listitem')).getByRole('button', { name: 'Dismiss' }))
 
-  expect(writes).toEqual(['DELETE /api/tune-names/unlisted {"name":"Not A Tune","type":"JIG"}'])
+  expect(writes).toEqual(['DELETE /api/tune-names/unlisted {"name":"Not A Tune","type":"JIG_6_8"}'])
   expect(await screen.findByText('Nothing to review.')).toBeInTheDocument()
 })
 

@@ -46,14 +46,14 @@ class UnlistedTuneNamesDatabaseTest {
         add("Unlisted Made-up March", "MARCH_2_4");
         add("unlisted  made-up march", "MARCH_2_4");
         add("Unlisted Made-up March", "MARCH_6_8");
-        add("Other Made-up Jig", "JIG");
+        add("Other Made-up Jig", "JIG_6_8");
         // In the catalogue already, with a plain apostrophe and other case: not counted.
         add("catalogued made-up's reel", "REEL");
 
         String today = LocalDate.now().toString();
         assertThat(mvc.get().uri("/tune-names/unlisted").exchange()).bodyJson().isStrictlyEqualTo("""
                 [{"name": "Unlisted Made-up March", "type": "MARCH_2_4", "times": 2, "lastAdded": "%1$s", "alsoTyped": []},
-                 {"name": "Other Made-up Jig", "type": "JIG", "times": 1, "lastAdded": "%1$s", "alsoTyped": []},
+                 {"name": "Other Made-up Jig", "type": "JIG_6_8", "times": 1, "lastAdded": "%1$s", "alsoTyped": []},
                  {"name": "Unlisted Made-up March", "type": "MARCH_6_8", "times": 1, "lastAdded": "%1$s", "alsoTyped": []}]
                 """.formatted(today));
     }
@@ -88,14 +88,14 @@ class UnlistedTuneNamesDatabaseTest {
     @Test
     void anAdminAddsANameUnderABetterSpellingOrDismissesOne() {
         add("Made-up Tune, Spelt Badly", "REEL");
-        add("Not Really A Tune", "JIG");
+        add("Not Really A Tune", "JIG_6_8");
 
         // Added to the catalogue as it should be spelt, and the review's spelling taken off.
         assertThat(send("POST", "/tune-names", "Made-up Tune, Spelt Well", "REEL")).hasStatus(HttpStatus.CREATED);
         assertThat(send("POST", "/tune-names", "Made-up Tune, Spelt Well", "REEL")).hasStatusOk();
         assertThat(send("DELETE", "/tune-names/unlisted", "made-up tune, spelt badly", "REEL"))
                 .hasStatus(HttpStatus.NO_CONTENT);
-        assertThat(send("DELETE", "/tune-names/unlisted", "Not Really A Tune", "JIG")).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(send("DELETE", "/tune-names/unlisted", "Not Really A Tune", "JIG_6_8")).hasStatus(HttpStatus.NO_CONTENT);
 
         assertThat(mvc.get().uri("/tune-names/unlisted").exchange()).bodyJson().isStrictlyEqualTo("[]");
         assertThat(mvc.get().uri("/tune-names").param("search", "spelt").exchange()).bodyJson()

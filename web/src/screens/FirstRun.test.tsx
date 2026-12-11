@@ -11,7 +11,7 @@ const types: TuneTypeInfo[] = [
   { type: 'STRATHSPEY', name: 'strathspey', defaultLengthSeconds: 65 },
   { type: 'REEL', name: 'reel', defaultLengthSeconds: 50 },
   { type: 'HORNPIPE', name: 'hornpipe', defaultLengthSeconds: 95 },
-  { type: 'JIG', name: 'jig', defaultLengthSeconds: 65 },
+  { type: 'JIG_6_8', name: 'jig', defaultLengthSeconds: 65 },
   {
     type: 'PIOBAIREACHD', name: 'piobaireachd', defaultLengthSeconds: null,
     lengthChoices: [{ size: 'SHORT', lengthSeconds: 420 }, { size: 'MEDIUM', lengthSeconds: 720 }, { size: 'LONG', lengthSeconds: 1200 }],

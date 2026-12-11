@@ -24,7 +24,7 @@ const types: TuneTypeInfo[] = [
 ]
 const formats: Format[] = [
   { id: 'msr', name: 'MSR', slots: ['MARCH_2_4', 'STRATHSPEY', 'REEL'], builtIn: true },
-  { id: 'hornpipe-and-jig', name: 'Hornpipe & Jig', slots: ['HORNPIPE', 'JIG'], builtIn: true },
+  { id: 'hornpipe-and-jig', name: 'Hornpipe & Jig', slots: ['HORNPIPE', 'JIG_6_8'], builtIn: true },
 ]
 const fixedSets: FixedSet[] = []
 
