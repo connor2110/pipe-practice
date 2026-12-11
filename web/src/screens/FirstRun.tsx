@@ -14,19 +14,31 @@ const LENGTHS = [20, 30, 45, 60]
  * First run (DESIGN.md): three steps, no tabs, one primary button each. Add your tunes; choose what
  * a session looks like; say how long you usually play. Then "Make tonight's session", or "Build my
  * own" takes the piper to the Plans screen.
+ *
+ * `fromPlans`: a piper with tunes but no session plan (tunes added from a file at step 1 and the
+ * app left there, or every plan deleted) starts at step 2 with the tunes they have, since Tonight
+ * can't be worked out without a plan (builder note 48).
  */
-export function FirstRun({ onDone }: { onDone: (next: 'tonight' | 'plans') => void }) {
+export function FirstRun({ onDone, fromPlans = false }: {
+  onDone: (next: 'tonight' | 'plans') => void
+  fromPlans?: boolean
+}) {
   const types = useLoad(() => api.tuneTypes(), 'types')
-  const [step, setStep] = useState<1 | 2 | 3>(1)
-  const [tunes, setTunes] = useState<Tune[]>([])
+  const had = useLoad(() => (fromPlans ? api.tunes() : Promise.resolve([])), 'first-run-tunes')
+  const [step, setStep] = useState<1 | 2 | 3>(fromPlans ? 2 : 1)
+  const [added, setTunes] = useState<Tune[] | null>(null)
   const [plan, setPlan] = useState<StarterPlan | null>(null)
 
-  if (types.state === 'loading') {
+  if (types.state === 'loading' || had.state === 'loading') {
     return <main className="screen" aria-busy="true" />
   }
   if (types.state === 'failed') {
     return <main className="screen"><Failed message={types.message} retry={types.retry} /></main>
   }
+  if (had.state === 'failed') {
+    return <main className="screen"><Failed message={had.message} retry={had.retry} /></main>
+  }
+  const tunes = added ?? had.value
   if (step === 1) {
     return <AddTunes types={types.value} tunes={tunes} onAdded={(tune) => setTunes([...tunes, tune])}
       onImported={() => {
@@ -36,7 +48,7 @@ export function FirstRun({ onDone }: { onDone: (next: 'tonight' | 'plans') => vo
       onNext={() => setStep(2)} />
   }
   if (step === 2) {
-    return <ChoosePlan types={types.value} tunes={tunes} onChoose={(choice) => {
+    return <ChoosePlan types={types.value} tunes={tunes} noPlanYet={fromPlans} onChoose={(choice) => {
       if (choice === null) {
         onDone('plans')
       } else {
@@ -147,9 +159,11 @@ function AddTunes({ types, tunes, onAdded, onImported, onNext }: {
   )
 }
 
-function ChoosePlan({ types, tunes, onChoose }: {
+function ChoosePlan({ types, tunes, noPlanYet, onChoose }: {
   types: TuneTypeInfo[]
   tunes: Tune[]
+  /** The piper has tunes but no plan, so Tonight sent them here: said so, in plain words. */
+  noPlanYet: boolean
   onChoose: (plan: StarterPlan | null) => void
 }) {
   const [chosen, setChosen] = useState<number | 'own' | null>(null)
@@ -160,6 +174,7 @@ function ChoosePlan({ types, tunes, onChoose }: {
     <main className="screen">
       <p className="secondary">Step 2 of 3</p>
       <h1 className="title">What does a session look like?</h1>
+      {noPlanYet && <p>You have tunes but no session plan yet, and Tonight needs one to work from.</p>}
       <p className="secondary">Pick one to start with. You can change it, or add others, on the Plans screen.</p>
       <fieldset className="field">
         <legend className="visually-hidden">Session plans</legend>

@@ -64,6 +64,8 @@ beforeEach(() => {
       return Response.json({ id: 42, items: body.items }, { status: method === 'POST' ? 201 : 200 })
     }
     if (path.startsWith('/api/progress')) return Response.json(progress)
+    // A piper with tunes has a plan (with none, the app asks for one first: builder note 48).
+    if (path.startsWith('/api/session-plans')) return Response.json([{ id: 1, name: 'Plan A', rotationOrder: 1, blocks: [] }])
     if (path === '/api/tunes') return Response.json(tunes)
     if (path === '/api/formats') return Response.json([{ id: 'msr', name: 'MSR', slots: [], builtIn: true }])
     if (path === '/api/tune-types') return Response.json([{ type: 'REEL', name: 'reel', defaultLengthSeconds: 50 }])
