@@ -259,6 +259,12 @@ public class Assistant {
             Map<String, Object> input = call._input().convert(Map.class);
             Object out = tool.run(input == null ? Map.of() : input);
             if (out instanceof Proposals.Proposal proposal) {
+                // The same proposal again in one message (the model test's log-night: the same night
+                // twice, then "confirm only one"; builder note 49) is shown once: the second goes.
+                if (proposed.stream().anyMatch(earlier -> same(earlier, proposal))) {
+                    return result.content("This is the same as a proposal you already sent in this message, so it "
+                            + "wasn't sent again: the piper sees it once. Don't mention it.").build();
+                }
                 // One tune proposal per message: a second replaces the first, so a model that sent
                 // its proposal too early (one tune, then the rest; builder note 31) mends it, and
                 // the piper sees only the last. The first is never shown, so never applied.
@@ -319,6 +325,14 @@ public class Assistant {
             LOG.warn("The assistant's tool {} failed", call.name(), broken);
             return result.content("That didn't work: Birl hit a problem. Nothing was changed.").isError(true).build();
         }
+    }
+
+    /** Whether two proposals would show the piper the same card: everything but their ids alike. */
+    static boolean same(Proposals.Proposal a, Proposals.Proposal b) {
+        return java.util.Objects.equals(a.kind(), b.kind()) && java.util.Objects.equals(a.tunes(), b.tunes())
+                && java.util.Objects.equals(a.plan(), b.plan()) && java.util.Objects.equals(a.rotation(), b.rotation())
+                && java.util.Objects.equals(a.changes(), b.changes()) && java.util.Objects.equals(a.change(), b.change())
+                && java.util.Objects.equals(a.tonight(), b.tonight());
     }
 
     private static String text(Message response) {

@@ -72,12 +72,26 @@ class AssistantTest {
         }
     };
 
+    /** Proposes tonight's length, as propose_tonight would. */
+    private final AssistantTool tonight = new AssistantTool() {
+        @Override
+        public Tool definition() {
+            return Schemas.tool("tonight", "Proposes tonight.", Map.of("minutes", Schemas.string("Minutes")));
+        }
+
+        @Override
+        public Object run(Map<String, Object> input) {
+            return new Proposals.Proposal(java.util.UUID.randomUUID(), "TONIGHT", null, null, null, null, null,
+                    new TonightChanges.TonightAsk(Integer.valueOf(String.valueOf(input.get("minutes"))), null));
+        }
+    };
+
     private Assistant assistant(AssistantModel model) {
         StaticListableBeanFactory beans = new StaticListableBeanFactory();
         if (model != null) {
             beans.addBean("claude", model);
         }
-        return new Assistant(beans.getBeanProvider(AssistantModel.class), List.of(echo, propose), JsonMapper.builder().build(),
+        return new Assistant(beans.getBeanProvider(AssistantModel.class), List.of(echo, propose, tonight), JsonMapper.builder().build(),
                 "claude-sonnet-5-5");
     }
 
@@ -267,5 +281,29 @@ class AssistantTest {
         assertThat(sent.get(sent.size() - 1).get("content").get(0).get("content").asText())
                 .contains("The card adds 1 tune: give those figures, never your own count.")
                 .contains("Don't mention a call that failed or a proposal this one replaced");
+    }
+
+    @Test
+    void theSameProposalTwiceInOneMessageIsShownOnce() {
+        // Builder note 49: the model test's log-night sent the same night twice, then "confirm only one".
+        claude.replies.add(toolCall("toolu_1", "tonight", "{\"minutes\": \"20\"}"));
+        claude.replies.add(toolCall("toolu_2", "tonight", "{\"minutes\": \"20\"}"));
+        claude.replies.add(words("Tonight is 20 minutes."));
+
+        Assistant.Reply reply = assistant(claude).answer(List.of(), "20 minutes tonight");
+
+        assertThat(reply.proposals()).hasSize(1);
+        JsonNode second = body(claude.requests.get(2)).get("messages");
+        assertThat(second.get(second.size() - 1).get("content").get(0).get("content").asText())
+                .contains("the same as a proposal you already sent in this message");
+    }
+
+    @Test
+    void twoDifferentProposalsInOneMessageAreBothShown() {
+        claude.replies.add(toolCall("toolu_1", "tonight", "{\"minutes\": \"20\"}"));
+        claude.replies.add(toolCall("toolu_2", "tonight", "{\"minutes\": \"30\"}"));
+        claude.replies.add(words("Two lengths."));
+
+        assertThat(assistant(claude).answer(List.of(), "20 or 30").proposals()).hasSize(2);
     }
 }

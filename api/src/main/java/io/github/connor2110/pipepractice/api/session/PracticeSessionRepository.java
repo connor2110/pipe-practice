@@ -15,10 +15,42 @@ public interface PracticeSessionRepository extends JpaRepository<PracticeSession
      */
     Optional<PracticeSessionEntity> findOneById(Long id);
 
-    /** The log up to and including a date, oldest first; sessions on one date in the order logged. */
-    List<PracticeSessionEntity> findAllByDateLessThanEqualOrderByDateAscIdAsc(LocalDate date);
+    /**
+     * The log up to and including a date, oldest first; sessions on one date in the order logged.
+     * In two queries whatever its length: the sessions with their items, then those items with their
+     * tunes. Loaded a session and an item at a time, Tonight took about 9 statements a night logged,
+     * 9,008 for 1,000 nights (builder note 50; HistoryTimingDatabaseTest). Not one query: fetching
+     * both lists together repeats each item once per tune.
+     */
+    default List<PracticeSessionEntity> findAllByDateLessThanEqualOrderByDateAscIdAsc(LocalDate date) {
+        return withTunes(sessionsUpTo(date));
+    }
 
-    List<PracticeSessionEntity> findAllByDateBetweenOrderByDateAscIdAsc(LocalDate from, LocalDate to);
+    /** The sessions between two dates, inclusive, as above. */
+    default List<PracticeSessionEntity> findAllByDateBetweenOrderByDateAscIdAsc(LocalDate from, LocalDate to) {
+        return withTunes(sessionsBetween(from, to));
+    }
+
+    @Query("""
+            SELECT s FROM PracticeSessionEntity s LEFT JOIN FETCH s.items i
+            WHERE s.date <= :date ORDER BY s.date, s.id, i.position""")
+    List<PracticeSessionEntity> sessionsUpTo(@Param("date") LocalDate date);
+
+    @Query("""
+            SELECT s FROM PracticeSessionEntity s LEFT JOIN FETCH s.items i
+            WHERE s.date BETWEEN :from AND :to ORDER BY s.date, s.id, i.position""")
+    List<PracticeSessionEntity> sessionsBetween(@Param("from") LocalDate from, @Param("to") LocalDate to);
+
+    /** These sessions' items, with their tunes: loads the tunes onto the items already in hand. */
+    @Query("SELECT DISTINCT i FROM PlayedItemEntity i LEFT JOIN FETCH i.tunes WHERE i.session IN :sessions")
+    List<PlayedItemEntity> itemsWithTunes(@Param("sessions") List<PracticeSessionEntity> sessions);
+
+    private List<PracticeSessionEntity> withTunes(List<PracticeSessionEntity> sessions) {
+        if (!sessions.isEmpty()) {
+            itemsWithTunes(sessions);
+        }
+        return sessions;
+    }
 
     /** The session started with this key, if there is one. */
     Optional<PracticeSessionEntity> findByStartKey(String startKey);
