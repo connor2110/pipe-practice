@@ -217,6 +217,23 @@ class AssistantImportDatabaseTest {
     }
 
     @Test
+    void aPipersOwnTheStandsWithTheCataloguesTypeAndIsNeverAddedTwice() {
+        // Builder note 44 (Connor, 10 Dec 2026): when only a leading "The" differs, the piper's
+        // spelling stands; with or without it, it's the same tune (PLAN.md section 9).
+        jdbc.update("INSERT INTO tune_name (name, type) VALUES ('Made-up Sheepwife', 'REEL'), ('Made-up Curlew', 'SLOW_AIR')");
+        post("/tunes", "{\"name\": \"Made-up Curlew\", \"type\": \"SLOW_AIR\"}");
+
+        var proposal = proposals.proposeTunes(List.of(
+                new Proposals.Read("The Made-up Sheepwife", "UNKNOWN", false),
+                new Proposals.Read("Made-up Sheepwife", "UNKNOWN", false),
+                new Proposals.Read("The Made-up Curlew", "UNKNOWN", false)));
+
+        assertThat(proposal.tunes().tunes()).containsExactly(
+                new TuneImport.Tune("The Made-up Sheepwife", TuneType.REEL, TuneImport.Source.CATALOGUE));
+        assertThat(proposal.tunes().alreadyHave()).containsExactly("The Made-up Curlew");
+    }
+
+    @Test
     void aNameTheCatalogueHasUnderTwoTypesTakesTheListsTypeOrIsLeftToThePiper() {
         jdbc.update("INSERT INTO tune_name (name, type) VALUES ('Made-up Twice', 'REEL'), ('Made-up Twice', 'JIG')");
 

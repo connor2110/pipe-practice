@@ -678,7 +678,9 @@ Decided by Connor on 5 Dec 2026, going through the builder's questions:
 - **Tune-name catalogue** (Connor, 5 Dec 2026): a search starting with "the" also
   searches without it, and a name with or without a leading "The" is the same tune, so
   "The Duchess of Edinburgh" matches "Duchess of Edinburgh" and is never put up for
-  review. Nothing is added to the catalogue automatically: only what an admin approves
+  review. When an imported name differs from the catalogue's only by a leading "The", the
+  piper's own spelling is kept, with the catalogue's type (Connor, 10 Dec 2026: "Yes, keep
+  theirs"); the catalogue still corrects capitals, a misspelling or a shortened name. Nothing is added to the catalogue automatically: only what an admin approves
   on the review panel. Loading the file at start makes the catalogue match it (#61): a
   name taken out of the file leaves the catalogue, while names approved on the review
   panel stay; a missing or empty file changes nothing.
