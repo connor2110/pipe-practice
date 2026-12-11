@@ -1283,8 +1283,9 @@
    #1F1F1F text), or the dark one with the phone's dark setting (#131314, #8E918F, #E3E3E3); Google
    Sans Medium 14/20; 12px before the G, 10px after it, 12px after the words; the pill shape. Its
    colours are Google's, so they aren't Birl's tokens. Taller than Google's 40px, for a thumb:
-   the guidelines let the button scale. */
-.sign-in-buttons a.google-button {
+   the guidelines let the button scale. The same on the landing page. */
+.sign-in-buttons a.google-button,
+.landing a.google-button {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1307,7 +1308,8 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  .sign-in-buttons a.google-button {
+  .sign-in-buttons a.google-button,
+  .landing a.google-button {
     border-color: #8e918f;
     background: #131314;
     color: #e3e3e3;
@@ -1349,4 +1351,106 @@
 
 .privacy-list li {
   margin: 6px 0;
+}
+
+/* The public landing page (DESIGN.md, "The public landing page"): one column on a phone, the
+   opening two columns on a wide screen, in the app's own colours and type. */
+.landing {
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+.landing-top,
+.landing-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.landing-foot {
+  flex-wrap: wrap;
+  justify-content: center;
+  margin: 40px 0 16px;
+}
+
+.landing-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 22px;
+}
+
+.landing-opening {
+  display: grid;
+  gap: 24px;
+  margin-top: 24px;
+}
+
+.landing-headline {
+  font-size: 40px;
+  line-height: 1.1;
+  margin: 0 0 12px;
+}
+
+.landing-lead {
+  font-size: 18px;
+  margin: 0 0 20px;
+}
+
+.landing-start {
+  max-width: 22rem;
+}
+
+.landing-video {
+  margin: 0;
+  text-align: center;
+}
+
+.landing-phone {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(100%, 260px);
+  aspect-ratio: 9 / 19;
+  margin: 0 auto 8px;
+  border: 2px solid var(--border-strong);
+  border-radius: 32px;
+  background: var(--quiet);
+}
+
+.landing-heading {
+  font-size: 24px;
+  margin: 40px 0 8px;
+}
+
+.landing-blocks article h3 {
+  font-size: 18px;
+  margin: 20px 0 4px;
+}
+
+.landing-blocks article p {
+  margin: 0;
+}
+
+.landing-again {
+  margin-top: 32px;
+}
+
+@media (min-width: 768px) {
+  .landing-opening {
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+  }
+}
+
+
+/* "Open Birl" and "Sign in" there are links styled as the main button. */
+.landing a.primary-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
 }

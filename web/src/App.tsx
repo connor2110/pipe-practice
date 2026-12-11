@@ -4,6 +4,7 @@ import { api, ApiError, type Account, SIGNED_OUT_EVENT, type TonightAsk } from '
 import { ownedBy } from './phonesCopy'
 import { today } from './format'
 import { FirstRun } from './screens/FirstRun'
+import { Landing } from './screens/Landing'
 import { SignIn } from './screens/SignIn'
 import { Plans } from './screens/Plans'
 import { Progress } from './screens/Progress'
@@ -90,7 +91,11 @@ export function App({ date }: { date?: string }) {
   if (signInRequired === true && signedIn && typeof id === 'number') ownedBy(String(id))
   keep(signInRequired === true ? (needed ? 'signed-out' : 'signed-in') : null)
   if (needed) {
-    return <SignIn providers={providers} />
+    // Signed out, "/" is the landing page with sign-in on it (DESIGN.md, Connor, 10 Dec 2026). The
+    // sign-in screen comes back when there's something to say: sign-in failed, or the email
+    // already has an account through the other service.
+    return new URLSearchParams(window.location.search).has('sign-in')
+      ? <SignIn providers={providers} /> : <Landing providers={providers} />
   }
   return <Practice date={date} />
 }
