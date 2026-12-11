@@ -17,6 +17,8 @@ dependencies {
     implementation(libs.spring.boot.starter.flyway)
     implementation(libs.spring.boot.starter.validation)
     implementation(libs.spring.boot.starter.security)
+    // Timings inside the app (builder note 51, C): on a port of its own, never public.
+    implementation(libs.spring.boot.starter.actuator)
     implementation(libs.spring.boot.starter.oauth2.client)
     implementation(libs.spring.boot.starter.session.jdbc)
     implementation(libs.springdoc.webmvc.ui)

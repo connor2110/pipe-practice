@@ -205,8 +205,12 @@ public class Assistant {
         long cacheRead = 0;
         for (int step = 1; step <= MAX_STEPS; step++) {
             Message response;
+            // Each call to Claude timed, by how it went (builder note 51, C).
+            io.micrometer.core.instrument.Timer.Sample timed = io.micrometer.core.instrument.Timer.start();
+            String outcome = "refused";
             try {
                 response = claude.send(request.build());
+                outcome = "ok";
             } catch (BadRequestException | UnprocessableEntityException refused) {
                 // Claude won't take this request as it is (too long, a file too large): the same
                 // again would fail the same way. Anything proposed is only a proposal.
@@ -216,7 +220,10 @@ public class Assistant {
                 // Down, overloaded, rate-limited, or refusing Birl's key: the piper can only try
                 // again. Anything proposed so far is only a proposal, so nothing was changed.
                 LOG.warn("Claude couldn't be reached", unreachable);
+                outcome = "unreachable";
                 throw new Stopped(HttpStatus.SERVICE_UNAVAILABLE, UNREACHABLE, new Usage(input, output, step - 1, cacheWrite, cacheRead), unreachable);
+            } finally {
+                timed.stop(io.micrometer.core.instrument.Metrics.timer("birl.assistant.claude", "outcome", outcome));
             }
             input += response.usage().inputTokens();
             output += response.usage().outputTokens();
@@ -225,12 +232,12 @@ public class Assistant {
             Usage usage = new Usage(input, output, step, cacheWrite, cacheRead);
             Optional<StopReason> stop = response.stopReason();
             if (stop.isPresent() && stop.get().equals(StopReason.REFUSAL)) {
-                return new Reply("I can't help with that. I can only help with Birl: your tunes, sets, plans and settings.",
-                        usage, true, List.copyOf(proposed));
+                return steps(new Reply("I can't help with that. I can only help with Birl: your tunes, sets, plans and settings.",
+                        usage, true, List.copyOf(proposed)));
             }
             List<ToolUseBlock> calls = response.content().stream().flatMap(block -> block.toolUse().stream()).toList();
             if (calls.isEmpty()) {
-                return new Reply(text(response), usage, false, List.copyOf(proposed));
+                return steps(new Reply(text(response), usage, false, List.copyOf(proposed)));
             }
             // Claude's turn as it came (its thinking included), then every result in one message.
             request.addMessage(response);
@@ -240,8 +247,9 @@ public class Assistant {
             }
             request.addUserMessageOfContentBlockParams(results);
         }
-        return new Reply("That needed more steps than I can take for one message. Nothing was changed. "
-                + "Try asking for less at once.", new Usage(input, output, MAX_STEPS, cacheWrite, cacheRead), true, List.copyOf(proposed));
+        return steps(new Reply("That needed more steps than I can take for one message. Nothing was changed. "
+                + "Try asking for less at once.", new Usage(input, output, MAX_STEPS, cacheWrite, cacheRead), true,
+                List.copyOf(proposed)));
     }
 
     /**
@@ -333,6 +341,12 @@ public class Assistant {
                 && java.util.Objects.equals(a.plan(), b.plan()) && java.util.Objects.equals(a.rotation(), b.rotation())
                 && java.util.Objects.equals(a.changes(), b.changes()) && java.util.Objects.equals(a.change(), b.change())
                 && java.util.Objects.equals(a.tonight(), b.tonight());
+    }
+
+    /** Notes how many calls to Claude one message took (builder note 51, C), and passes the reply on. */
+    private static Reply steps(Reply reply) {
+        io.micrometer.core.instrument.Metrics.summary("birl.assistant.steps").record(reply.usage().steps());
+        return reply;
     }
 
     private static String text(Message response) {

@@ -1,7 +1,9 @@
 # Birl on its server (release 3; docs/PLAN.md section 9, "Hosting shape"): the same database, API and
 # web app as compose.yaml, from the images CI publishes, behind Caddy for HTTPS. Only Caddy has
 # ports: 80 (which only redirects to HTTPS and answers Let's Encrypt) and 443. The database and
-# the API are reachable only inside the stack.
+# the API are reachable only inside the stack, but for the API's timings (port 8081, builder note
+# 51, C), published to the server itself alone for metrics.sh: never through Caddy or nginx, and
+# the server's firewall opens only 80 and 443.
 #
 # On the server, from /opt/birl (deploy/README.md):
 #   docker compose -f compose.prod.yaml --env-file .env up -d
@@ -78,6 +80,9 @@ services:
       retries: 30
       start_period: 30s
     mem_limit: 768m
+    # The API's timings, for metrics.sh on the server only: 127.0.0.1, so never from outside.
+    ports:
+      - "127.0.0.1:8081:8081"
 
   web:
     image: ${BIRL_IMAGES:-ghcr.io/connor2110/pipe-practice}/web:${BIRL_VERSION:-latest}

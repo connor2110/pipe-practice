@@ -16,7 +16,7 @@ it could read and change everything. So on the server the API refuses to start w
 | `deploy.sh` | Pulls the newest images and recreates what changed. Every 5 minutes, by `birl-deploy.timer`. |
 | `backup.sh` | A dump of the database, checked, then copied to `BACKUP_TARGET`. Nightly, by `birl-backup.timer`. |
 | `restore-test.sh` | Restores the newest backup into a throwaway database and checks it. Weekly, by `birl-restore-test.timer`. |
-| `metrics.sh` | The server's memory, disk and CPU, sent to CloudWatch for the alarms in `infra/alerts.tf`. Every minute, by `birl-metrics.timer`. |
+| `metrics.sh` | The server's memory, disk and CPU, sent to CloudWatch for the alarms in `infra/alerts.tf`; and the app's own: the slowest `/sessions/recommend`, the 5xx answers and the slowest call to Claude, read from the API's Actuator on `127.0.0.1:8081` (published to the server alone, never through Caddy; no alarms on these yet). Every minute, by `birl-metrics.timer`. |
 | `systemd/` | The timers and the services they run. |
 | `journald/`, `logrotate/` | Keeping the technical log 14 days (docs/PRIVACY.md). |
 

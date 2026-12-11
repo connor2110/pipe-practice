@@ -138,12 +138,29 @@ jobs:
           curl --fail --silent --insecure --head https://localhost/ | grep -qi '^strict-transport-security: max-age=31536000'
           # The API's own docs stay off on the server.
           test "$(curl --silent --insecure --output /dev/null --write-out '%{http_code}' https://localhost/api/v3/api-docs)" != 200
+          # Its timings (Actuator) are never public: not under /api, and not at the site's root,
+          # where nginx gives the app's page instead (builder note 51, C).
+          test "$(curl --silent --insecure --output /dev/null --write-out '%{http_code}' https://localhost/api/actuator/metrics)" = 404
+          test "$(curl --silent --insecure --output /dev/null --write-out '%{http_code}' https://localhost/api/actuator/health)" = 404
+          ! curl --silent --insecure https://localhost/actuator/metrics | grep -q '"names"'
 
       - name: The metrics' sums run with the server's awk (mawk)
         run: |
           figures=$(docker run --rm -v "$PWD/deploy:/deploy:ro" ubuntu:24.04 bash /deploy/metrics.sh --print)
           echo "$figures"
           echo "$figures" | grep -Eq '^memory=[0-9]+\.[0-9] disk=[0-9]+ cpu=[0-9]+\.[0-9]$'
+
+      # On the server itself, metrics.sh reads the API's timings on 127.0.0.1:8081 (builder note 51,
+      # C): after one Tonight they're figures, and the database pool's are there too.
+      - name: The app's timings reach the server itself
+        run: |
+          curl --silent --insecure -H 'Content-Type: application/json' -d '{"date": "2026-12-05"}' \
+            https://localhost/api/sessions/recommend > /dev/null || true
+          curl --fail --silent http://127.0.0.1:8081/actuator/metrics | grep -q 'hikaricp.connections'
+          curl --fail --silent http://127.0.0.1:8081/actuator/metrics | grep -q 'http.server.requests'
+          figures=$(bash deploy/metrics.sh --print)
+          echo "$figures"
+          echo "$figures" | grep -Eq '^recommend=[0-9]+\.[0-9]{3} errors=[0-9]+ claude=[0-9]+\.[0-9]{3}$'
 
       - name: A backup restores
         working-directory: deploy
