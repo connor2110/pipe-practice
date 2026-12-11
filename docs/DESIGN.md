@@ -778,8 +778,10 @@ artboard "Landing page", as a first sketch he has not yet commented on.
   it (below it on a phone) the demo video inside a phone outline. Proposed headline:
   "Practise everything, evenly." Proposed sentence: "Birl is a practice planner for
   solo pipers. Tell it your tunes and how long you've got, and it picks what's due."
-- **The video.** Silent, about 60 to 90 seconds, recorded in a browser at phone size
-  on the demo account. It does not play by itself: a still frame with a play button,
+- **The video.** Silent, about 60 to 90 seconds, at phone size. Decided by Connor
+  (10 Dec 2026): it must be rebuildable as the app changes, so it is made by a script
+  in the repo from a fixed set of demo tunes, not captured by hand (`npm run demo`,
+  web/demo/README.md). It does not play by itself: a still frame with a play button,
   then the browser's own controls. Under it, one line saying what it shows, for
   anyone who can't watch it.
 - **What it does.** Four short blocks, each a heading, two sentences and a still from

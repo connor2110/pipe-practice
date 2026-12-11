@@ -89,7 +89,10 @@ self.addEventListener('message', (event) => {
 self.addEventListener('fetch', (event) => {
   const request = event.request
   const url = new URL(request.url)
-  if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) {
+  // The landing page's demo is left to the network: a video is fetched in ranges, which can't be
+  // kept, and a kept copy would go on showing an old demo after a new one is out.
+  if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')
+      || url.pathname.startsWith('/demo/')) {
     return
   }
   if (request.mode === 'navigate') {

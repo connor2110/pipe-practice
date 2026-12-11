@@ -106,8 +106,10 @@ test('at /privacy the notice shows, with nothing asked of the server; anywhere e
   expect(screen.getByRole('region', { name: "Who it's for" })).toHaveTextContent('Made by pipers, for pipers.')
   // The demo: not played or fetched until asked for, with the browser's controls (DESIGN.md).
   const video = document.querySelector('video')
-  expect(video).toHaveAttribute('src', '/demo.webm')
-  expect(video).toHaveAttribute('poster', '/demo-poster.jpg')
+  // WebM first, then the MP4 for browsers without WebM (older iPhones); both from npm run demo.
+  expect([...document.querySelectorAll('video source')].map((s) => [s.getAttribute('src'), s.getAttribute('type')]))
+    .toEqual([['/demo/birl-demo.webm', 'video/webm'], ['/demo/birl-demo.mp4', 'video/mp4']])
+  expect(video).toHaveAttribute('poster', '/demo/poster.jpg')
   expect(video).toHaveAttribute('preload', 'none')
   expect(video).toHaveAttribute('controls')
   expect(video).not.toHaveAttribute('autoplay')
