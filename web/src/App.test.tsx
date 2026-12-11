@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 import { App } from './App'
@@ -74,7 +74,13 @@ test('Tonight asks for today in the piper\'s own date', async () => {
   render(<App date="2026-12-05" />)
   await screen.findByRole('heading', { name: 'Tonight' })
 
-  const init = vi.mocked(fetch).mock.calls.find(([path]) => path === '/api/sessions/recommend')?.[1]
+  // Waited for: the heading shows while Tonight loads, so under load it can come before the
+  // request is sent (it failed about one run in fifteen, 11 Dec 2026).
+  const init = await waitFor(() => {
+    const call = vi.mocked(fetch).mock.calls.find(([path]) => path === '/api/sessions/recommend')
+    expect(call).toBeDefined()
+    return call?.[1]
+  })
   expect(JSON.parse(String(init?.body))).toEqual({ date: '2026-12-05' })
 })
 
