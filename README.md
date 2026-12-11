@@ -62,6 +62,35 @@ android/  Birl for Google Play: the website in an app (a Trusted Web Activity), 
 samples/  A made-up repertoire and log for the command line.
 ```
 
+## How it's hosted
+
+```mermaid
+flowchart TB
+    piper["Piper's phone or laptop<br/>(the installed web app, or the Android app)"]
+    subgraph server["One Lightsail server (2 GB, London)"]
+        caddy["Caddy<br/>HTTPS, the only open ports"]
+        web["Web (nginx)<br/>serves the React app, passes /api on"]
+        api["API (Spring Boot, Java 25)<br/>the features and the assistant,<br/>with the engine as a library inside it"]
+        db[("PostgreSQL 18<br/>practice data, sign-in sessions, proposals")]
+        caddy --> web --> api --> db
+    end
+    piper -->|HTTPS| caddy
+    api --> google["Google sign-in"]
+    api --> claude["Claude Haiku 5.5<br/>(the assistant)"]
+    db --> s3["S3 backups<br/>every 6 hours, kept 35 days"]
+    server --> cloudwatch["CloudWatch<br/>alarms by email"]
+    actions["GitHub Actions<br/>tests, builds the images"] -.->|"the server pulls them"| server
+```
+
+- Only Caddy can be reached from outside: ports 80 and 443. The web app, the API and the database
+  are reachable only inside the server.
+- The server pulls new images from GitHub's registry every 5 minutes; GitHub never pushes to it.
+- The engine is a library inside the API, not a program of its own.
+- The assistant only proposes. Birl's own code makes each change, after the piper confirms it.
+
+From `deploy/compose.prod.yaml` and `infra/`. When the hosting, the backups or the model change,
+this changes in the same pull request.
+
 ## Run it
 
 ```

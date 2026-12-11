@@ -6,7 +6,7 @@ What release 3 runs on (docs/PLAN.md section 9, "Hosting shape"), for Connor to 
 | --- | --- |
 | `server.tf` | The Lightsail server: Ubuntu 24.04, 2 GB, in London, with a fixed address. Ports 80 and 443 are open to all, and 22 only to `admin_cidr`. |
 | `first-boot.sh` | The server's first boot: Docker and Compose, the AWS CLI, and automatic security updates. |
-| `backups.tf` | A private, encrypted bucket for the nightly dumps that deletes each after `backup_days`. Also a `birl-server` user that can only put, list and read in it, and send the server's figures. |
+| `backups.tf` | A private, encrypted bucket for the dumps (every 6 hours; the prefix is still `nightly/`) that deletes each after `backup_days`. Also a `birl-server` user that can only put, list and read in it, and send the server's figures. |
 | `alerts.tf` | A monthly budget that emails at 80% and when the month is forecast to go over. Alarms on the server's memory and disk (80%), CPU (90%), and silence (it may be down). An outside HTTPS check of `/api/health` that emails when the site is down or slow, off until the domain points at the server. |
 | `outputs.tf` | The server's address, `BACKUP_TARGET`, and the server user's name. |
 

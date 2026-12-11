@@ -667,7 +667,8 @@ Decided by Connor on 5 Dec 2026, going through the builder's questions:
   2 GB (1 GB is too tight for Java, PostgreSQL and the web server), running the Compose
   stack, not Fargate, a load balancer and RDS (about $13 a month against $68, from AWS's
   London prices of 25 Nov 2026). HTTPS on the server (Caddy or similar with Let's
-  Encrypt); only ports 80 and 443 open, never the database or API ports. A nightly
+  Encrypt); only ports 80 and 443 open, never the database or API ports. A nightly (every 6
+  hours since 11 Dec 2026; deploy/README.md, "The hosting decision")
   database dump copied to S3, with a restore actually tested: not optional. GitHub
   Actions builds and pushes the images and the server pulls them, with AWS access by a
   role (OIDC), no long-lived keys. A billing alert, and alarms from day one emailed to
@@ -783,6 +784,13 @@ Decided by Connor on 5 Dec 2026, going through the builder's questions:
   they were: ticking on two devices should both count. An assistant's proposal confirmed after
   a record it changes has changed is refused whole, with the same words, and nothing of it is
   done.
+- **Rate limits** (builder note 51, A; Connor, 11 Dec 2026: "go with your suggestion"): 120
+  requests a minute for each signed-in piper; 60 a minute for each address without sign-in (the
+  account check and the sign-in start: a person opening the page uses one or two); over either,
+  "Too many requests, try again in a minute." (a 429). The health check is never limited. One
+  assistant message at a time for each piper: another sent while one is being answered is
+  refused, and takes nothing from the month's allowance. Kept in the API's memory, which is right
+  while there's one API container. Only with sign-in on, as on the server.
 
 ## 10. Open questions
 

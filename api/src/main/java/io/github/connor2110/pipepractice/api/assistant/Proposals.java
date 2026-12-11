@@ -635,7 +635,11 @@ public class Proposals {
 
     /** Locked until this transaction ends: applying and undoing happen once each, whoever asks twice. */
     private ProposalEntity find(UUID id) {
-        return proposals.findLocked(id).orElseThrow(() -> new NotFoundException("proposal", id.toString()));
+        // Proposals are kept 90 days (OldProposals): an older one is gone, and saying so is all
+        // there is to do.
+        return proposals.findLocked(id).orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.NOT_FOUND, "That proposal isn't here any more: Birl keeps the assistant's "
+                        + "proposals for " + OldProposals.DAYS + " days."));
     }
 
     /**

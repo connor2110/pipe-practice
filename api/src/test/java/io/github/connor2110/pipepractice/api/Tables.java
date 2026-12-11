@@ -3,12 +3,12 @@ package io.github.connor2110.pipepractice.api;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /** Puts the database back to how the migrations leave it, for each database test. */
-final class Tables {
+public final class Tables {
 
     private Tables() {
     }
 
-    static void empty(JdbcTemplate jdbc) {
+    public static void empty(JdbcTemplate jdbc) {
         jdbc.execute("""
                 TRUNCATE played_tune, played_item, practice_session, plan_block, session_plan, fixed_set_tune,
                     fixed_set, format_slot, format, tune, tune_name, unlisted_tune_name, tune_name_key, usual_length, piobaireachd_length,
