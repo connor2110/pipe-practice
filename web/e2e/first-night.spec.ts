@@ -49,6 +49,14 @@ test('first run, then tonight\'s session played through, then the streak', async
   await expect(page.getByRole('heading', { name: 'Done for tonight' })).toBeVisible()
   await expect(page.getByText('7 of 7')).toBeVisible()
   await expect(page.locator('.streak-figures .big-figure').first()).toHaveText('1')
+  // The three figures sit side by side across the phone, and none breaks over two lines.
+  const figures = await page.locator('.done-figures .big-figure').evaluateAll((spans) => spans.map((span) => {
+    const box = span.getBoundingClientRect()
+    return { top: Math.round(box.top), lines: Math.round(box.height / parseFloat(getComputedStyle(span).lineHeight)) }
+  }))
+  expect(figures).toHaveLength(3)
+  expect(new Set(figures.map((f) => f.top)).size).toBe(1)
+  expect(figures.every((f) => f.lines === 1)).toBe(true)
   await page.getByRole('button', { name: 'Done', exact: true }).click()
 
   // Progress shows the night, and Repertoire the plays.
