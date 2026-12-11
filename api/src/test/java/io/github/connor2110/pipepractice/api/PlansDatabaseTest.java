@@ -49,21 +49,21 @@ class PlansDatabaseTest {
     @Test
     void formatsListTheBuiltInOnesThenTheOwn() {
         var added = post("/formats", """
-                {"name": "Slow air and jig", "slots": ["SLOW_AIR", "JIG"]}
+                {"name": "Slow air and jig", "slots": ["SLOW_AIR", "JIG_6_8"]}
                 """);
         assertThat(added).hasStatus(HttpStatus.CREATED);
 
         assertThat(mvc.get().uri("/formats").exchange()).bodyJson().isLenientlyEqualTo("""
                 [{"id": "msr", "name": "MSR", "slots": ["MARCH_2_4", "STRATHSPEY", "REEL"], "builtIn": true},
                  {"id": "hornpipe-and-jig", "builtIn": true},
-                 {"id": "%d", "name": "Slow air and jig", "slots": ["SLOW_AIR", "JIG"], "builtIn": false}]
+                 {"id": "%d", "name": "Slow air and jig", "slots": ["SLOW_AIR", "JIG_6_8"], "builtIn": false}]
                 """.formatted(id(added)));
     }
 
     @Test
     void aFixedSetKeepsItsTunesInOrderAndKnowsItsLength() {
         long air = tune("Slow Air A", "SLOW_AIR");
-        long jig = tune("Jig A", "JIG");
+        long jig = tune("Jig A", "JIG_6_8");
 
         var added = post("/fixed-sets", "{\"name\": \"Practice Medley\", \"tuneIds\": [" + jig + ", " + air + "]}");
 
@@ -178,7 +178,7 @@ class PlansDatabaseTest {
 
     @Test
     void anOwnFormatIsNamedByItsIdExactly() {
-        long format = id(post("/formats", "{\"name\": \"Air and jig\", \"slots\": [\"SLOW_AIR\", \"JIG\"]}"));
+        long format = id(post("/formats", "{\"name\": \"Air and jig\", \"slots\": [\"SLOW_AIR\", \"JIG_6_8\"]}"));
 
         // "07" for format 7 would be stored as typed and never match the engine's "7".
         for (String spelling : new String[] {"0" + format, "+" + format, " " + format}) {
@@ -204,7 +204,7 @@ class PlansDatabaseTest {
 
     @Test
     void whatAPlanUsesCantBeArchivedAndAPlanCantUseWhatIsArchived() {
-        long format = id(post("/formats", "{\"name\": \"Air and jig\", \"slots\": [\"SLOW_AIR\", \"JIG\"]}"));
+        long format = id(post("/formats", "{\"name\": \"Air and jig\", \"slots\": [\"SLOW_AIR\", \"JIG_6_8\"]}"));
         long reel = tune("Reel A", "REEL");
         long set = id(post("/fixed-sets", "{\"name\": \"Practice Medley\", \"tuneIds\": [" + reel + "]}"));
         post("/session-plans", """

@@ -34,11 +34,11 @@ class TuneNameImportTest {
                 + "A Hymn,HYMN\r\n"
                 + ",REEL\r\n"
                 + "No Type\r\n"
-                + "x".repeat(201) + ",JIG\r\n"
-                + "Fine Jig,JIG\r\n"
+                + "x".repeat(201) + ",JIG_6_8\r\n"
+                + "Fine Jig,JIG_6_8\r\n"
                 + "\r\n");
 
-        assertThat(read.names()).containsExactly(new TuneNames.Suggestion("Fine Jig", TuneType.JIG));
+        assertThat(read.names()).containsExactly(new TuneNames.Suggestion("Fine Jig", TuneType.JIG_6_8));
         assertThat(read.skipped()).isEqualTo(4);
     }
 
@@ -51,5 +51,19 @@ class TuneNameImportTest {
     @Test
     void aQuotedFieldMayHoldALineBreak() {
         assertThat(TuneNameImport.rows("a,\"b\nc\"\nd,e")).isEqualTo(List.of(List.of("a", "b\nc"), List.of("d", "e")));
+    }
+
+    @Test
+    void aJigFromBeforeTheSplitIsA68Jig() {
+        // Builder note 37: the private file says JIG. Skipped, the import would then remove every
+        // catalogue jig as no longer in the file.
+        TuneNameImport.Read read = TuneNameImport.read("""
+                name,type
+                Made-up Jig,JIG
+                Made-up Slip,JIG_9_8
+                """);
+        assertThat(read.names()).containsExactly(new TuneNames.Suggestion("Made-up Jig", TuneType.JIG_6_8),
+                new TuneNames.Suggestion("Made-up Slip", TuneType.JIG_9_8));
+        assertThat(read.skipped()).isZero();
     }
 }

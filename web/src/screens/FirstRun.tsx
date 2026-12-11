@@ -260,7 +260,7 @@ function roughPlanLength(plan: StarterPlan, tunes: Tune[], types: TuneTypeInfo[]
       return tunes.some((tune) => tune.type === b.type) ? sum + average(b.type) * (b.size ?? 1) * b.count : sum
     }
     if (b.kind === 'FORMAT') {
-      const slots: TuneType[] = b.format === 'msr' ? ['MARCH_2_4', 'STRATHSPEY', 'REEL'] : ['HORNPIPE', 'JIG']
+      const slots: TuneType[] = b.format === 'msr' ? ['MARCH_2_4', 'STRATHSPEY', 'REEL'] : ['HORNPIPE', 'JIG_6_8']
       return slots.every((type) => tunes.some((tune) => tune.type === type))
         ? sum + slots.reduce((s, type) => s + average(type), 0) * b.count
         : sum

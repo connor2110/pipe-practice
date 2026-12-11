@@ -36,7 +36,7 @@ export function typesNeeded(plan: StarterPlan): TuneType[] {
   for (const b of plan.blocks) {
     if (b.kind === 'TYPE' && b.type) needed.add(b.type)
     if (b.kind === 'FORMAT' && b.format === 'msr') ['MARCH_2_4', 'STRATHSPEY', 'REEL'].forEach((t) => needed.add(t as TuneType))
-    if (b.kind === 'FORMAT' && b.format === 'hornpipe-and-jig') ['HORNPIPE', 'JIG'].forEach((t) => needed.add(t as TuneType))
+    if (b.kind === 'FORMAT' && b.format === 'hornpipe-and-jig') ['HORNPIPE', 'JIG_6_8'].forEach((t) => needed.add(t as TuneType))
   }
   return [...needed]
 }

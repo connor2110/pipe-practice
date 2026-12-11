@@ -26,7 +26,11 @@ public enum TuneType {
     STRATHSPEY("strathspey", "strathspeys", Duration.ofSeconds(65), 4),
     REEL("reel", "reels", Duration.ofSeconds(50), 4),
     HORNPIPE("hornpipe", "hornpipes", Duration.ofSeconds(95), 4),
-    JIG("jig", "jigs", Duration.ofSeconds(65), 4),
+    // Jigs by time signature, as the marches are (Connor, 8 Dec 2026: "you generally wouldn't mix
+    // these"): 4 parts and 1:05 each, and "9/8 jig", not "slip jig", for now.
+    JIG_6_8("6/8 jig", "6/8 jigs", Duration.ofSeconds(65), 4),
+    JIG_9_8("9/8 jig", "9/8 jigs", Duration.ofSeconds(65), 4),
+    JIG_12_8("12/8 jig", "12/8 jigs", Duration.ofSeconds(65), 4),
     SLOW_AIR("slow air", "slow airs", Duration.ofSeconds(105), 2),
     // Pipers say "piobaireachd" for one or many (Connor, 5 Dec 2026).
     PIOBAIREACHD("piobaireachd", "piobaireachd", null, 0);

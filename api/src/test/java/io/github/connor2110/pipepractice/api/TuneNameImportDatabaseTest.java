@@ -73,7 +73,7 @@ class TuneNameImportDatabaseTest {
     @Test
     void namesImportedBeforeThatTheFileNoLongerHasGoButReviewedOnesStay() throws Exception {
         jdbc.update("INSERT INTO tune_name (name, type) VALUES ('Importfile_Old_Spelling', 'REEL')");
-        jdbc.update("INSERT INTO tune_name (name, type, from_review) VALUES ('Importfile Approved', 'JIG', TRUE)");
+        jdbc.update("INSERT INTO tune_name (name, type, from_review) VALUES ('Importfile Approved', 'JIG_6_8', TRUE)");
 
         tuneNameImport.run(new DefaultApplicationArguments());
 
