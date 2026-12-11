@@ -38,8 +38,8 @@
     --border: #33425a;
     --border-strong: #6c7a8f;
     --scrim: rgba(0, 0, 0, 0.6);
-    /* Not drawn on the canvas: one step lighter than the screen, under the light text. */
-    --quiet: #1f2b40;
+    /* As drawn on the canvas's dark screens (DESIGN.md, 10 Dec 2026), under the light text. */
+    --quiet: #2a3a52;
     color-scheme: dark;
   }
 }
