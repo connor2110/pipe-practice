@@ -189,6 +189,49 @@ jobs:
             | grep -q 'local/api:ci'
           curl --fail --silent --insecure https://localhost/api/health
 
+      # deploy.sh itself, as the server runs it (builder note 53, A): an API image with a migration the
+      # database hasn't had (this one, plus an empty V999) gets a backup first and is then deployed;
+      # one whose migrations can't be read is refused, and the running API is left as it was. Then
+      # back to this release's images, which start on the database with V999 in it.
+      - name: deploy.sh backs up before new migrations, and refuses what it can't read
+        working-directory: deploy
+        env:
+          AWS_EC2_METADATA_DISABLED: "true"
+        run: |
+          work=$(mktemp -d)
+          cid=$(docker create local/api:ci)
+          docker cp "$cid:/app/app.jar" "$work/app.jar"
+          docker rm "$cid" > /dev/null
+          python3 - "$work/app.jar" <<'PY'
+          import sys, zipfile
+          with zipfile.ZipFile(sys.argv[1], "a") as jar:
+              jar.writestr("BOOT-INF/classes/db/migration/V999__ci_only_nothing.sql", "SELECT 1;\n")
+          PY
+          printf 'FROM local/api:ci\nCOPY app.jar /app/app.jar\n' > "$work/Dockerfile"
+          docker build --quiet -t local/api:ci-next "$work"
+          printf 'FROM local/api:ci\nUSER root\nRUN rm /app/app.jar\n' | docker build --quiet -t local/api:ci-broken -
+          api() {
+            docker inspect --format '{{.Config.Image}}' "$(docker compose -f compose.prod.yaml --env-file .env ps -q api)"
+          }
+
+          backups=$(ls "$RUNNER_TEMP/backups" | wc -l)
+          sed -i 's/^BIRL_VERSION=.*/BIRL_VERSION=ci-next/' .env
+          BIRL_DEPLOY_PULL=0 ./deploy.sh
+          test "$(ls "$RUNNER_TEMP/backups" | wc -l)" -gt "$backups"
+          api | grep -qx 'local/api:ci-next'
+          docker compose -f compose.prod.yaml --env-file .env exec -T db \
+            psql -U pipe_practice -d pipe_practice -tAc "SELECT max(version::int) FROM flyway_schema_history" | grep -qx 999
+
+          sed -i 's/^BIRL_VERSION=.*/BIRL_VERSION=ci-broken/' .env
+          if BIRL_DEPLOY_PULL=0 ./deploy.sh; then echo "deploy.sh deployed an image it couldn't read"; exit 1; fi
+          api | grep -qx 'local/api:ci-next'
+          curl --fail --silent --insecure https://localhost/api/health
+
+          sed -i 's/^BIRL_VERSION=.*/BIRL_VERSION=ci/' .env
+          BIRL_DEPLOY_PULL=0 ./deploy.sh
+          api | grep -qx 'local/api:ci'
+          curl --fail --silent --insecure https://localhost/api/health
+
       - name: www goes to the bare address, and Google gets the return address under /api
         working-directory: deploy
         run: |
