@@ -1,6 +1,6 @@
 ## Privacy notice
 
-Last updated: 9 December 2026
+Last updated: 11 December 2026
 
 Birl is a practice planner for pipers. This notice says what Birl keeps about you, why, where,
 for how long, and what you can do about it. It's written for the UK GDPR and the Data Protection
@@ -35,6 +35,11 @@ worked) to keep Birl running and secure, for 14 days.
   Birl counts that name and its type so common ones can be added. Only the name, the type and a
   count are kept, never who typed it. The lawful basis is legitimate interests. This holds no
   personal data, but it's listed here so you know.
+- **To see how Birl is used:** Connor can see, for each piper, when they signed up and with which
+  service, the last night they practised, how many nights they practised in the last four weeks,
+  how many tunes they have, and how many assistant messages they've used this month. He uses this
+  to see whether Birl is working for pipers and to plan its running costs. It never shows which
+  tunes you have, your notes, or what you played. The lawful basis is legitimate interests.
 
 ### Where it's kept, and who else is involved
 
@@ -102,6 +107,7 @@ log (which other nights you practised, and what you played on each).
   delete your account.
 - When you delete your account, everything is removed from the server straight away. Copies in
   backups go when those backups expire, within 35 days, and aren't used in the meantime.
+- The assistant's proposals (what it suggested and whether you said yes): 90 days.
 - The technical log: 14 days.
 
 ### Your rights
