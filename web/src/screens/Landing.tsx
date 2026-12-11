@@ -18,15 +18,24 @@ export function Landing({ providers = ['google'], signedIn = false }: {
   signedIn?: boolean
 }) {
   const google = providers.includes('google')
+  const apple = providers.includes('apple')
+  // Where "Sign in" goes: Google's sign-in, or with no Google, the sign-in screen (?sign-in), which
+  // offers whatever the server has; never "/" again, which would be this page.
+  const signIn = google ? '/api/oauth2/authorization/google' : '/?sign-in'
+  // A button per service, Apple first as on the sign-in screen (DESIGN.md).
   const start = signedIn ? (
     <a className="primary-button landing-start" href="/">Open Birl</a>
-  ) : google ? (
-    <a className="google-button landing-start" href="/api/oauth2/authorization/google">
-      <img src={googleG} alt="" width={20} height={20} />
-      <span>Continue with Google</span>
-    </a>
   ) : (
-    <a className="primary-button landing-start" href="/">Sign in</a>
+    <div className="landing-start">
+      {apple && <a className="primary-button" href="/api/oauth2/authorization/apple">Continue with Apple</a>}
+      {google && (
+        <a className="google-button" href="/api/oauth2/authorization/google">
+          <img src={googleG} alt="" width={20} height={20} />
+          <span>Continue with Google</span>
+        </a>
+      )}
+      {!apple && !google && <a className="primary-button" href={signIn}>Sign in</a>}
+    </div>
   )
   return (
     <div className="landing">
@@ -35,7 +44,7 @@ export function Landing({ providers = ['google'], signedIn = false }: {
           <img src="/icon.svg" alt="" width={32} height={32} />
           Birl
         </span>
-        <a className="link-button" href={signedIn ? '/' : google ? '/api/oauth2/authorization/google' : '/'}>
+        <a className="link-button" href={signedIn ? '/' : signIn}>
           {signedIn ? 'Open Birl' : 'Sign in'}
         </a>
       </header>
@@ -104,7 +113,7 @@ export function Landing({ providers = ['google'], signedIn = false }: {
       <footer className="landing-foot">
         <a className="link-button" href="/privacy">Privacy notice</a>
         <a className="link-button" href="mailto:connorjardine97@gmail.com">Contact</a>
-        {!signedIn && <a className="link-button" href={google ? '/api/oauth2/authorization/google' : '/'}>Sign in</a>}
+        {!signedIn && <a className="link-button" href={signIn}>Sign in</a>}
       </footer>
     </div>
   )

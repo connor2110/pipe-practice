@@ -111,6 +111,26 @@ test('at /privacy the notice shows, with nothing asked of the server; anywhere e
   expect(requests).toEqual([])
 })
 
+test('a sign-in that failed brings the sign-in screen back, saying so', async () => {
+  account = signedOut
+  window.history.replaceState(null, '', '/?sign-in=failed')
+  render(<App date="2026-12-05" />)
+  expect(await screen.findByText("That didn't finish. Please try again.")).toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'Practise everything, evenly.' })).not.toBeInTheDocument()
+})
+
+test('the landing page offers each service the server has; with no Google, sign-in goes to the sign-in screen', async () => {
+  account = { ...signedOut, providers: ['apple'] }
+  render(<App date="2026-12-05" />)
+  expect((await screen.findAllByRole('link', { name: 'Continue with Apple' }))[0])
+    .toHaveAttribute('href', '/api/oauth2/authorization/apple')
+  expect(screen.queryByRole('link', { name: 'Continue with Google' })).not.toBeInTheDocument()
+  // Never "/" again, which would be this page.
+  for (const link of screen.getAllByRole('link', { name: 'Sign in' })) {
+    expect(link).toHaveAttribute('href', '/?sign-in')
+  }
+})
+
 test('the sign-in screen comes back when there is something to say: an email with the other service', async () => {
   account = { ...signedOut, providers: ['google', 'apple'] }
   window.history.replaceState(null, '', '/?sign-in=apple')
@@ -335,7 +355,6 @@ test('Settings offers the piper their data, and deleting the account asks first,
   const row = await screen.findByRole('region', { name: 'Account' })
   expect(within(row).getByRole('link', { name: 'Download my data' })).toHaveAttribute('href', '/api/account/data')
   expect(within(row).getByRole('link', { name: 'Privacy notice' })).toHaveAttribute('href', '/privacy')
-  expect(within(row).getByRole('link', { name: 'About Birl' })).toHaveAttribute('href', '/about?from=app')
   expect(within(row).getByRole('link', { name: 'About Birl' })).toHaveAttribute('href', '/about?from=app')
   await userEvent.click(within(row).getByRole('button', { name: 'Delete my account' }))
 

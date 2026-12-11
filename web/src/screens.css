@@ -1401,6 +1401,8 @@
 }
 
 .landing-start {
+  display: grid;
+  gap: 8px;
   max-width: 22rem;
 }
 
