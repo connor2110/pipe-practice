@@ -287,5 +287,11 @@
    "tunes": {"add": [{"name": "The Ploughman of Drumlethie", "type": "JIG_6_8"}]}},
   {"id": "chat-bare-68", "about": "A bare 6/8, with no type word, is a 6/8 march (builder note 49)",
    "message": "Add Annie Kerr of Balmacaan, it's a 6/8.",
-   "tunes": {"add": [{"name": "Annie Kerr of Balmacaan", "type": "MARCH_6_8"}]}}
+   "tunes": {"add": [{"name": "Annie Kerr of Balmacaan", "type": "MARCH_6_8"}]}},
+  {"id": "chat-bare-98", "about": "A bare 9/8, with no type word, is a 9/8 march (Connor, 11 Dec 2026: \"Yes on their own means marches\")",
+   "message": "Add The Lantern of Glenmorrach, it's a 9/8.",
+   "tunes": {"add": [{"name": "The Lantern of Glenmorrach", "type": "MARCH_9_8"}]}},
+  {"id": "chat-bare-128", "about": "A bare 12/8, with no type word, is a 12/8 march",
+   "message": "Add Corrie Dhubh Farewell as a 12/8.",
+   "tunes": {"add": [{"name": "Corrie Dhubh Farewell", "type": "MARCH_12_8"}]}}
 ]
