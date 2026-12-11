@@ -499,14 +499,14 @@ Google's own pages; store rules change often, so check each link again before st
   which needs macOS 26.6 or later, so check Connor's Mac can run that. A Mac is
   required for the iPhone build.
   [Capacitor set-up](https://capacitorjs.com/docs/getting-started/environment-setup)
-- **Android: two routes, not yet chosen.**
+- **Android: a Trusted Web Activity (chosen by Connor, 11 Dec 2026; android/, PLAN.md
+  section 9).** The two routes that were weighed:
   - *Trusted Web Activity* (built with Bubblewrap or PWABuilder): the store app is the
     hosted web app running full-screen in Chrome. Least work, and web sign-in should
     work as it is. Needs a `/.well-known/assetlinks.json` file on the site.
   - *Capacitor*, as on iPhone: one wrapper for both stores, but sign-in and payments
     need native plugins. Builds on Windows with Android Studio.
-  - Proposed, not agreed: Trusted Web Activity for Android, since it is the smallest
-    step from the web app.
+  - Chosen: the Trusted Web Activity, the smallest step from the web app.
   [TWA quick start](https://developer.chrome.com/docs/android/trusted-web-activity/quick-start)
 
 ### What Connor does himself
