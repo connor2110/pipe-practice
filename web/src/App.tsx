@@ -114,9 +114,12 @@ function Practice({ date: given }: { date?: string }) {
     // Opening the app: the loader, large, until the first screen is ready (DESIGN.md).
     return <main className="screen opening"><Loader size={96} /></main>
   }
-  const fresh = setup.state === 'ready' && setup.value[0].length === 0 && setup.value[1].tunes.length === 0
-  if (fresh && firstRun === null) {
-    return <FirstRun onDone={setFirstRun} />
+  const noPlans = setup.state === 'ready' && setup.value[0].length === 0
+  const fresh = noPlans && setup.value[1].tunes.length === 0
+  if (noPlans && firstRun === null) {
+    // No tunes: the first run from the start. Tunes but no plan: from choosing a plan, as Tonight
+    // can't be worked out without one (builder note 48).
+    return <FirstRun onDone={setFirstRun} fromPlans={!fresh} />
   }
   return <Tabs date={date} first={firstRun === 'plans' ? 'Plans' : 'Tonight'} buildOwn={firstRun === 'plans'} />
 }
