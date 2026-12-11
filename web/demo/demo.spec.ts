@@ -109,7 +109,10 @@ test('the landing page demo', async ({ page, request }) => {
   await read(page, 1500)
   await tap(page, 'Next', 1200)
   await tap(page, '30 min', 1000)
-  await tap(page, "Make tonight's session", 500)
+  await tap(page, "Make tonight's session", 0)
+  // The poster: Tonight once it's drawn, not its loader.
+  await expect(page.getByRole('button', { name: 'Start playing', exact: true })).toBeVisible()
+  await read(page, 400)
   poster = await page.screenshot({ type: 'jpeg', quality: 80 })
   await read(page, 3000)
   await look(page)
@@ -133,6 +136,14 @@ test('the landing page demo', async ({ page, request }) => {
   await look(page)
   await tap(page, 'Played', 2500)
   await look(page)
+  // Done for tonight's three figures side by side at 390px, none over two lines (#140, #141).
+  const figures = await page.locator('.done-figures .big-figure').evaluateAll((spans) => spans.map((span) => {
+    const box = span.getBoundingClientRect()
+    return { top: Math.round(box.top), lines: Math.round(box.height / parseFloat(getComputedStyle(span).lineHeight)) }
+  }))
+  expect(figures).toHaveLength(3)
+  expect(new Set(figures.map((f) => f.top)).size).toBe(1)
+  expect(figures.every((f) => f.lines === 1)).toBe(true)
   await tap(page, 'Done', 2500)
 
   // Repertoire, scrolled through slowly; then Progress.
