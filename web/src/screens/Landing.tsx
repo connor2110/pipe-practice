@@ -68,13 +68,13 @@ export function Landing({ providers = ['google'], signedIn = false }: {
             */}
             <video className="landing-phone landing-player" poster="/demo/poster.jpg" preload="none"
               controls muted playsInline width={390} height={844}
-              aria-label="Demo of Birl: the first run, tonight's session shortened, a tune swapped, two items played, then Repertoire and Progress">
+              aria-label="Demo of Birl: a tune list read by the assistant, tonight's session shortened, a tune swapped, two items played, a plan asked for in a sentence, then Progress">
               <source src="/demo/birl-demo.webm" type="video/webm" />
               <source src="/demo/birl-demo.mp4" type="video/mp4" />
             </video>
             <figcaption className="secondary">
-              A short demo: tunes added and a plan chosen, tonight&apos;s session shortened to 20 minutes, a tune
-              swapped, two items played, then the repertoire and progress.
+              A short demo: a tune list uploaded and read by the assistant, tonight&apos;s session shortened to 20
+              minutes, a tune swapped, two items played, a new plan asked for in a sentence, then progress.
             </figcaption>
           </figure>
         </section>

@@ -738,7 +738,12 @@ Decided by Connor on 5 Dec 2026, going through the builder's questions:
   a tune swapped, two items played, the session-done screen, Repertoire and Progress. It
   writes WebM and MP4 (for older iPhones) and a poster. CI runs it on every pull request so
   it can't fall behind the app; new video files are committed only when asked for. The
-  assistant is left out: it needs a key and isn't the same every time.
+  assistant's shots (Connor, 11 Dec 2026: "can you also show some of the ai features, like
+  uploading a sheet of tunes on sign up"): with `BIRL_DEMO_ASSISTANT=1`, the first run's
+  tunes come from a list file read by the real assistant, and a plan is asked for in a
+  sentence; its waits are shown sped up. He chose the real assistant over a replay; it needs
+  the key, costs a little each run, and isn't word for word the same twice, so CI runs the
+  demo without it, and each recording is looked at before it's committed.
 - **The demo's tunes are public** (Connor, 10 Dec 2026). He approved a list of 29
   well-known tunes for the demo, not his own repertoire, and asked "Can the list of 29 demo
   tunes go in the public repo?", answered "Yes, that's fine": it is web/demo/demo-tunes.txt.

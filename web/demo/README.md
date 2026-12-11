@@ -11,9 +11,23 @@ size, at a person's pace, on a fresh local stack:
 3. Two items played, the rest between them skipped; the session-done screen.
 4. Repertoire, scrolled; Progress.
 
-It's the same every run: the browser's clock is fixed on Friday 11 December 2026, 19:30 in
-London, the engine has no chance in it, and there's no assistant shot (that needs an Anthropic
-key and doesn't answer the same way twice).
+The browser's clock is fixed on Friday 11 December 2026, 19:30 in London, and the engine has
+no chance in it, so without the assistant it's the same every run.
+
+## The assistant's shots
+
+With `BIRL_DEMO_ASSISTANT=1` (what the landing page's video is made with), the AI is shown too:
+
+- In step 1, the piper's list ("My tunes.txt", the demo tunes under plain headings) goes in
+  through "Add tunes from a file": the assistant reads it, the preview is scrolled through,
+  and all of it is added. The run checks every tune arrived with its type, so what follows is
+  as it would be without the assistant.
+- After Repertoire, a plan asked for in a sentence ("a 10 minute plan called Short night: an
+  MSR and a hornpipe and jig"), shown and saved.
+
+It needs the real assistant: the API started with `ANTHROPIC_API_KEY`. Each run costs a little
+and the assistant's words differ a little each time, so look at a recording before committing
+it. The waits for it are sped up in the video to about two seconds each. CI runs without it.
 
 ## Make it
 
