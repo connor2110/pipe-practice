@@ -79,6 +79,16 @@ jobs:
           npx playwright install --with-deps chromium
           npx playwright test
 
+      # The landing page's demo is made by a script (PLAN.md section 9), so it runs on every pull
+      # request and can't fall behind the app. It needs an empty account: a fresh database first.
+      # The video it writes isn't kept; new ones are committed only when asked for.
+      - name: The landing page demo still runs
+        working-directory: web
+        run: |
+          docker compose -f ../compose.yaml down -v
+          docker compose -f ../compose.yaml up -d --wait
+          npm run demo
+
       - name: Show the API's log if it failed
         if: failure()
         run: docker compose logs api web

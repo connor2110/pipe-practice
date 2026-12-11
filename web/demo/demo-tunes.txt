@@ -1,0 +1,52 @@
+# The demo's tunes (Connor, 10 Dec 2026): 29 well-known tunes, not anyone's practice log.
+# He agreed they can be public. Under each heading, the tunes of that type, one a line.
+# Headings are the app's type names. npm run demo loads them through the API.
+
+## 2/4 march
+Highland Wedding
+Argyllshire Gathering
+Bonnie Ann
+Clan MacColl
+
+## 3/4 march
+Green Hills of Tyrol
+When the Battle's O'er
+Lochanside
+
+## 4/4 march
+Scotland the Brave
+Rowan Tree
+
+## 6/8 march
+Bonnie Dundee
+Atholl Highlanders
+
+## strathspey
+Susan MacLeod
+Maggie Cameron
+Blair Drummond
+Shepherd’s Crook
+
+## reel
+The Sheepwife
+Mrs. MacPherson of Inveran
+The Little Cascade
+Pretty Marion
+
+## hornpipe
+The Jolly Beggarman
+Crossing the Minch
+
+## 6/8 jig
+Jig of Slurs
+Geese In the Bog
+Curlew
+
+## slow air
+Dark Island
+Highland Cathedral
+
+## piobaireachd
+Lament for the Children
+Desperate Battle
+MacCrimmon’s Sweetheart

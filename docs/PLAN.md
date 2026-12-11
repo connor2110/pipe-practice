@@ -730,6 +730,27 @@ Decided by Connor on 5 Dec 2026, going through the builder's questions:
   its row (DESIGN.md), before or during a session, as Swap works from the playing
   screen: a ticked tune can't be swapped (untick it first), an MSR's slot keeps its
   type, a fixed set's tunes can't be swapped, and the block's time and the total update.
+- **The demo is rebuildable** (Connor, 10 Dec 2026: "we should keep it rebuildable as we
+  keep updating the app"): the landing page's video is made by `npm run demo` (web/demo),
+  not captured by hand. It starts from an empty account on a fresh local stack, on a fixed
+  date, with a few made-up nights logged first, and walks the shots at a person's pace: the
+  first run in brief, Tonight shortened from 30 to 20 minutes with the suggested drop taken,
+  a tune swapped, two items played, the session-done screen, Repertoire and Progress. It
+  writes WebM and MP4 (for older iPhones) and a poster. CI runs it on every pull request so
+  it can't fall behind the app; new video files are committed only when asked for. The
+  assistant's shots (Connor, 11 Dec 2026: "can you also show some of the ai features, like
+  uploading a sheet of tunes on sign up"): with `BIRL_DEMO_ASSISTANT=1`, the first run's
+  tunes come from a list file read by the real assistant, and a plan is asked for in a
+  sentence; its waits are shown sped up. He chose the real assistant over a replay; it needs
+  the key, costs a little each run, and isn't word for word the same twice, so CI runs the
+  demo without it, and each recording is looked at before it's committed. Connor watched the
+  first one with the assistant (72 seconds) and approved it for the landing page: "demo looks
+  good" (11 Dec 2026).
+- **The demo's tunes are public** (Connor, 10 Dec 2026). He approved a list of 29
+  well-known tunes for the demo, not his own repertoire, and asked "Can the list of 29 demo
+  tunes go in the public repo?", answered "Yes, that's fine": it is web/demo/demo-tunes.txt.
+  They are tune titles, not anyone's practice log; the rule that test and seed data are made
+  up still holds for everything else, and the nights the demo logs are made up.
 - **Android is a Trusted Web Activity** (Connor, 11 Dec 2026): the Google Play app is the
   website full screen in the phone's Chrome, built with Bubblewrap in android/ (its
   README). Package `uk.co.usebirl.app`. Asked three things, he chose:

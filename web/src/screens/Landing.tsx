@@ -61,16 +61,20 @@ export function Landing({ providers = ['google'], signedIn = false }: {
           </div>
           <figure className="landing-video">
             {/*
-              The demo video goes here once it's recorded (DESIGN.md: silent, 60 to 90 seconds, at phone
-              size on the demo account): a <video> with a poster frame, preload="none", no autoplay and
-              the browser's controls. Until then, this marked placeholder.
+              The demo (DESIGN.md): silent, made at phone size by `npm run demo` (web/demo) on the
+              demo tunes Connor approved. It doesn't play by itself: a still, then the browser's own
+              controls; and it isn't fetched until asked for. WebM first; the MP4 for browsers
+              without it (older iPhones).
             */}
-            <div className="landing-phone" role="img" aria-label="The demo video will be here">
-              <span className="secondary">Demo video coming soon</span>
-            </div>
+            <video className="landing-phone landing-player" poster="/demo/poster.jpg" preload="none"
+              controls muted playsInline width={390} height={844}
+              aria-label="Demo of Birl: a tune list read by the assistant, tonight's session shortened, a tune swapped, two items played, a plan asked for in a sentence, then Progress">
+              <source src="/demo/birl-demo.webm" type="video/webm" />
+              <source src="/demo/birl-demo.mp4" type="video/mp4" />
+            </video>
             <figcaption className="secondary">
-              A short demo: tonight&apos;s session, a tune swapped, two tunes ticked off, and a plan built with the
-              assistant.
+              A short demo: a tune list uploaded and read by the assistant, tonight&apos;s session shortened to 20
+              minutes, a tune swapped, two items played, a new plan asked for in a sentence, then progress.
             </figcaption>
           </figure>
         </section>

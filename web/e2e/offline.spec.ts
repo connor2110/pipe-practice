@@ -15,6 +15,16 @@ test('the app opens offline once it has been opened once', async ({ page, contex
     return kept.map((request) => new URL(request.url).pathname)
   })).toEqual(expect.arrayContaining(['/', '/manifest.webmanifest', expect.stringMatching(/^\/assets\/geist-latin-400-normal-.+\.woff2$/)]))
 
+  // The landing page's demo isn't kept: fetched through the worker, it's still not in its cache.
+  expect(await page.evaluate(async () => (await fetch('/demo/poster.jpg')).status)).toBe(200)
+  // The worker keeps a file after answering with it; give it the time it would take.
+  await page.waitForTimeout(1000)
+  expect(await page.evaluate(async () => {
+    const names = await caches.keys()
+    const kept = (await Promise.all(names.map(async (name) => (await caches.open(name)).keys()))).flat()
+    return kept.filter((request) => new URL(request.url).pathname.startsWith('/demo/')).length
+  })).toBe(0)
+
   await context.setOffline(true)
   await page.reload()
   await expect(page.locator('#root')).not.toBeEmpty()
