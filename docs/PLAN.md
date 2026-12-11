@@ -791,6 +791,14 @@ Decided by Connor on 5 Dec 2026, going through the builder's questions:
   assistant message at a time for each piper: another sent while one is being answered is
   refused, and takes nothing from the month's allowance. Kept in the API's memory, which is right
   while there's one API container. Only with sign-in on, as on the server.
+- **Several dates to be ready for** (Connor, 11 Dec 2026: pipers "should be able to upload a
+  calendar to the agent where it's all of the events they're building towards and it'll make
+  sure they play everything in the two weeks leading up to each of these. rather than building
+  towards one single event"). A piper has a list of dates; the one in charge on a night is the
+  nearest still to come, and the 14-day rule for it is unchanged. Close together, the next
+  date's fortnight has already begun, so plays since then count and nothing is asked for
+  twice. Not decided, so not built: a date with its own tunes, practices counting, photos of a
+  calendar (DESIGN.md, "Several dates to be ready for"; builder note 54).
 
 ## 10. Open questions
 
