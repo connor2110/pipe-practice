@@ -761,6 +761,50 @@ Drawn by the planning session on the design canvas (6 Dec 2026), six boards unde
 - **Not drawn:** the wide-screen side panel, the dark version, and the full list
   behind "See all".
 
+## The public landing page
+
+Decided by Connor (10 Dec 2026): Birl has a public landing page with a video demo of
+the app and information on what it does. It lives at usebirl.co.uk itself, and
+signed-in pipers can see it too. The layout below is the planning session's proposal;
+Connor has agreed the idea, not yet the wording. Drawn on the canvas (10 Dec 2026),
+artboard "Landing page", as a first sketch he has not yet commented on.
+
+- **Where.** Signed out, `/` shows the landing page, with sign-in on it. Signed in, `/`
+  is Tonight as now. The same page is always at `/about`, signed in or not; signed-in
+  pipers reach it from "About Birl" in Settings, and there its button reads "Open
+  Birl" instead of "Continue with Google".
+- **Top.** The Birl mark and name on the left; "Sign in" on the right.
+- **Opening.** A headline, one sentence under it, and "Continue with Google". Beside
+  it (below it on a phone) the demo video inside a phone outline. Proposed headline:
+  "Practise everything, evenly." Proposed sentence: "Birl is a practice planner for
+  solo pipers. Tell it your tunes and how long you've got, and it picks what's due."
+- **The video.** Silent, about 60 to 90 seconds, recorded in a browser at phone size
+  on the demo account. It does not play by itself: a still frame with a play button,
+  then the browser's own controls. Under it, one line saying what it shows, for
+  anyone who can't watch it.
+- **What it does.** Four short blocks, each a heading, two sentences and a still from
+  the app:
+  1. Your tunes. Type them in, or hand Birl a list as a Word, Excel, PDF or text file.
+  2. Tonight. Pick 30, 45 or 60 minutes, or any length. Birl fills it with what you
+     haven't played lately, in varied combinations: an MSR, a fixed set, single tunes.
+  3. Play and log. Change anything, play, and tick off what you actually played.
+  4. Over time. Every tune gets even practice. Set a date, a competition say, and
+     everything is played at least once in the fortnight before it.
+- **The assistant.** One block: ask in plain words to add tunes, build a plan or pause
+  a tune; it shows every change before it is saved.
+- **On your phone.** One block: add it to your home screen; it works offline and
+  catches up when you're back online.
+- **Who it's for.** Decided by Connor (11 Dec 2026): no name on it, "made by pipers for
+  pipers". Built: "Birl is for solo pipers who want every tune they play to get its share
+  of practice, from the tunes they're learning to the ones they're keeping up for the next
+  competition. Made by pipers, for pipers."
+- **Foot.** The privacy notice, the contact email, "Sign in".
+- **Not on it, until Connor says:** a price or the word "free", figures or user counts,
+  quotes from pipers, the names of real pipers.
+- **Look.** The app's own colours and type (Geist, the navy and gold). Light and dark
+  follow the device. One column on a phone; the opening is two columns on a wide
+  screen. No sign-in is needed to read any of it.
+
 ## Buttons, not links
 
 Decided by Connor (10 Dec 2026): Birl is mostly used on a phone, so nothing a piper taps

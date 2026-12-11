@@ -102,6 +102,8 @@ test('at /privacy the notice shows, with nothing asked of the server; anywhere e
   const about = render(<Root />)
   expect(screen.getByRole('heading', { level: 1, name: 'Practise everything, evenly.' })).toBeInTheDocument()
   expect(screen.getAllByRole('link', { name: 'Continue with Google' })).toHaveLength(2)
+  // Who it's for, with no name on it (Connor, 11 Dec 2026).
+  expect(screen.getByRole('region', { name: "Who it's for" })).toHaveTextContent('Made by pipers, for pipers.')
   expect(requests).toEqual([])
   about.unmount()
   window.history.replaceState(null, '', '/about?from=app')
