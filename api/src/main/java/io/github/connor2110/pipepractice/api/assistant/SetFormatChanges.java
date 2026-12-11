@@ -130,7 +130,8 @@ public class SetFormatChanges {
                 made.add(new SetMade(added.id(), added, null));
             } else {
                 if (!same(setService.get(edit.setId()), edit.before()) || sets.findOneById(edit.setId()).orElseThrow().isArchived()) {
-                    throw new ConflictException(edit.before().name() + " has changed since: ask again for the change you want");
+                    // Changed since it was proposed (on another device, say): nothing done (builder note 50).
+                    throw new ConflictException(io.github.connor2110.pipepractice.api.Versions.CHANGED);
                 }
                 made.add(new SetMade(edit.setId(), setService.change(edit.setId(), edit.request()), edit.before()));
             }
@@ -199,7 +200,7 @@ public class SetFormatChanges {
             } else {
                 FormatResponse now = formatService.get(edit.formatId());
                 if (!now.equals(edit.before()) || formats.findOneById(edit.formatId()).orElseThrow().isArchived()) {
-                    throw new ConflictException(edit.before().name() + " has changed since: ask again for the change you want");
+                    throw new ConflictException(io.github.connor2110.pipepractice.api.Versions.CHANGED);
                 }
                 made.add(new FormatMade(edit.formatId(), formatService.change(edit.formatId(), edit.request()), edit.before()));
             }

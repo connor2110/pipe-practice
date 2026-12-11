@@ -33,10 +33,12 @@ public class SettingsService {
      * @param restSeconds the rest between every two items of a session, 0 to 600 seconds in half
      *     minutes (0 for none); it counts towards the session's time. Optional in a PUT, like
      *     {@code advanced}.
+     * @param version the settings' version (Versions), in an answer; a PUT's is ignored (the
+     *     If-Match header carries the one the change was made from)
      */
     public record SettingsBody(@Min(1) @Max(600) int usualMinutes, LocalDate targetDate, String targetName,
             Map<TuneType, Integer> usualLengths, Map<PiobaireachdLength, Integer> piobaireachdLengths,
-            Boolean advanced, Boolean tuneKeys, @Min(0) @Max(600) Integer restSeconds) {
+            Boolean advanced, Boolean tuneKeys, @Min(0) @Max(600) Integer restSeconds, Long version) {
     }
 
     /** The target_name column's size. */
@@ -44,10 +46,12 @@ public class SettingsService {
 
     private final SettingsRepository settings;
     private final UsualLengths usualLengths;
+    private final jakarta.persistence.EntityManager entities;
 
-    SettingsService(SettingsRepository settings, UsualLengths usualLengths) {
+    SettingsService(SettingsRepository settings, UsualLengths usualLengths, jakarta.persistence.EntityManager entities) {
         this.settings = settings;
         this.usualLengths = usualLengths;
+        this.entities = entities;
     }
 
     @Transactional // A new account's settings are made on first use.
@@ -57,7 +61,14 @@ public class SettingsService {
 
     @Transactional
     public SettingsBody replace(SettingsBody body) {
+        return replace(body, null);
+    }
+
+    /** @param expected the version the change was made from (Versions); null checks nothing */
+    @Transactional
+    public SettingsBody replace(SettingsBody body, Long expected) {
         SettingsEntity row = only();
+        io.github.connor2110.pipepractice.api.Versions.check(expected, row.getVersion());
         String name = body.targetName() == null || body.targetName().isBlank() ? null : body.targetName().strip();
         // Checked once stripped, so spaces round a name that fits don't count against it.
         if (name != null && name.length() > MAX_NAME_LENGTH) {
@@ -79,12 +90,21 @@ public class SettingsService {
         if (body.piobaireachdLengths() != null) {
             usualLengths.replacePiobaireachd(body.piobaireachdLengths());
         }
+        // Every save is one new version, saved now, so the answer carries it for the app's next save.
+        // A change to the row itself makes it; one only to the usual lengths' own tables doesn't,
+        // so then the version is moved on by hand.
+        long before = row.getVersion();
+        entities.flush();
+        if (row.getVersion() == before) {
+            entities.lock(row, jakarta.persistence.LockModeType.PESSIMISTIC_FORCE_INCREMENT);
+            entities.flush();
+        }
         return body(row);
     }
 
     private SettingsBody body(SettingsEntity row) {
         return new SettingsBody(row.getUsualMinutes(), row.getTargetDate(), row.getTargetName(), usualLengths.all(),
-                usualLengths.piobaireachd(), row.isAdvanced(), row.isTuneKeys(), row.getRestSeconds());
+                usualLengths.piobaireachd(), row.isAdvanced(), row.isTuneKeys(), row.getRestSeconds(), row.getVersion());
     }
 
     /** The current account's, made with the defaults the first time. */

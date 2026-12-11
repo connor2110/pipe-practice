@@ -25,7 +25,7 @@ class SettingsController {
     }
 
     @PutMapping
-    SettingsBody replace(@Valid @RequestBody SettingsBody body) {
-        return settings.replace(body);
+    SettingsBody replace(@Valid @RequestBody SettingsBody body, @org.springframework.web.bind.annotation.RequestHeader(name = "If-Match", required = false) String ifMatch) {
+        return settings.replace(body, io.github.connor2110.pipepractice.api.Versions.fromIfMatch(ifMatch));
     }
 }

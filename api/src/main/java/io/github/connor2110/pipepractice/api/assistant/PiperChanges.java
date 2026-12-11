@@ -264,7 +264,7 @@ public class PiperChanges {
         boolean advanced = Boolean.TRUE.equals(either(asked.advanced(), before.advanced()));
         boolean keys = Boolean.TRUE.equals(either(asked.tuneKeys(), before.tuneKeys()));
         SettingsBody after = new SettingsBody(minutes, date, name == null ? null : name.strip(), lengths,
-                before.piobaireachdLengths(), advanced, keys && advanced, rest);
+                before.piobaireachdLengths(), advanced, keys && advanced, rest, null);
         List<Line> lines = settingsLines(before, after);
         if (lines.isEmpty()) {
             throw new IllegalArgumentException("The settings are like that already");
@@ -347,7 +347,8 @@ public class PiperChanges {
             default -> {
                 SettingsProposal change = json.readValue(proposal.getPayload(), SettingsProposal.class);
                 if (!settings.get().equals(change.before())) {
-                    throw new ConflictException("Your settings have changed since: ask again for the change you want");
+                    // Changed since it was proposed (on another device, say): nothing done (builder note 50).
+                    throw new ConflictException(io.github.connor2110.pipepractice.api.Versions.CHANGED);
                 }
                 settings.replace(change.after());
                 yield new Proposals.Done("Changed your settings.", 1, List.of());
@@ -380,7 +381,8 @@ public class PiperChanges {
             }
             default -> {
                 SettingsProposal change = json.readValue(proposal.getPayload(), SettingsProposal.class);
-                if (!settings.get().equals(change.after())) {
+                // The settings as the yes left them, whatever their version (a save is a new one).
+                if (!unversioned(settings.get()).equals(unversioned(change.after()))) {
                     yield new Proposals.Done("You've changed your settings since, so I've left them as they are.", 0,
                             List.of());
                 }
@@ -412,5 +414,11 @@ public class PiperChanges {
         } catch (ResponseStatusException refused) {
             return Optional.of(Objects.requireNonNullElse(refused.getReason(), "Birl refused that"));
         }
+    }
+
+    /** The settings without their version, to compare what they hold. */
+    private static SettingsBody unversioned(SettingsBody body) {
+        return new SettingsBody(body.usualMinutes(), body.targetDate(), body.targetName(), body.usualLengths(),
+                body.piobaireachdLengths(), body.advanced(), body.tuneKeys(), body.restSeconds(), null);
     }
 }

@@ -90,6 +90,9 @@ function SettingsForm({ settings, types, date, backTo, onClose, admin, onReview,
   const [advanced, setAdvanced] = useState(settings.advanced ?? false)
   const [tuneKeys, setTuneKeys] = useState(settings.tuneKeys ?? false)
   const [restSeconds, setRestSeconds] = useState(settings.restSeconds ?? 120)
+  // The version saves are made from: each save's answer gives the next (builder note 50), so saving
+  // twice from this screen works, and a save after another device's is refused.
+  const [version, setVersion] = useState(settings.version)
   // Length fields whose text isn't m:ss yet: Save waits for them.
   const [unreadable, setUnreadable] = useState<ReadonlySet<string>>(new Set())
 
@@ -124,7 +127,8 @@ function SettingsForm({ settings, types, date, backTo, onClose, admin, onReview,
     if (saving) return
     setSaving(true)
     try {
-      await api.saveSettings(asSaved)
+      const answer = await api.saveSettings(asSaved, version)
+      setVersion(answer.version)
       setProblem(null)
       setSavedAs(JSON.stringify(asSaved))
     } catch (error) {

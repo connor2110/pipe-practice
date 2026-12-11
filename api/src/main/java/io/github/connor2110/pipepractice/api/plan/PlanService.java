@@ -57,11 +57,11 @@ public class PlanService {
     }
 
     /** @param rotationOrder its place in the rotation, 1 first */
-    public record SessionPlanResponse(long id, String name, int rotationOrder, List<BlockBody> blocks) {
+    public record SessionPlanResponse(long id, String name, int rotationOrder, List<BlockBody> blocks, long version) {
 
         public static SessionPlanResponse of(SessionPlanEntity plan) {
             return new SessionPlanResponse(plan.getId(), plan.getName(), plan.getRotationOrder(),
-                    plan.getBlocks().stream().map(BlockBody::of).toList());
+                    plan.getBlocks().stream().map(BlockBody::of).toList(), plan.getVersion());
         }
     }
 
@@ -106,8 +106,16 @@ public class PlanService {
     /** A plan's name and blocks replaced, checked; its place in the rotation kept. */
     @Transactional
     public SessionPlanResponse change(long id, SessionPlanRequest request) {
+        return change(id, request, null);
+    }
+
+    /** @param expected the version the change was made from (Versions); null checks nothing */
+    @Transactional
+    public SessionPlanResponse change(long id, SessionPlanRequest request, Long expected) {
         SessionPlanEntity plan = find(id);
+        io.github.connor2110.pipepractice.api.Versions.check(expected, plan.getVersion());
         plan.update(request.name().strip(), blocks(request));
+        plans.flush();
         return SessionPlanResponse.of(plan);
     }
 

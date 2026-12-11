@@ -139,7 +139,7 @@ function TuneForm({ tune, types, recent, inSets, date, advanced, tuneKeys, onClo
     }
     setSaving(true)
     try {
-      await (tune ? api.changeTune(tune.id, change) : api.addTune(change))
+      await (tune ? api.changeTune(tune.id, change, tune.version) : api.addTune(change))
       onClose(true)
     } catch (error) {
       setSaving(false)
@@ -165,7 +165,7 @@ function TuneForm({ tune, types, recent, inSets, date, advanced, tuneKeys, onClo
       await api.changeTune(tune.id, {
         name: tune.name, type: tune.type, lengthSeconds: tune.lengthSeconds, notes: tune.notes, inRotation: false,
         ...(tune.parts === null ? {} : { parts: tune.parts }),
-      })
+      }, tune.version)
       onClose(true)
     } catch (error) {
       setConfirming(false)

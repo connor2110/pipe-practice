@@ -38,7 +38,8 @@ class FormatController {
     }
 
     @PutMapping("/{id}")
-    FormatResponse change(@PathVariable long id, @Valid @RequestBody FormatRequest request) {
-        return formats.change(id, request);
+    FormatResponse change(@PathVariable long id, @Valid @RequestBody FormatRequest request,
+            @org.springframework.web.bind.annotation.RequestHeader(name = "If-Match", required = false) String ifMatch) {
+        return formats.change(id, request, io.github.connor2110.pipepractice.api.Versions.fromIfMatch(ifMatch));
     }
 }

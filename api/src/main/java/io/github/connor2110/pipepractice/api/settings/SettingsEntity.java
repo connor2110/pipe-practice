@@ -26,6 +26,10 @@ public class SettingsEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** Changed with every save: a change from an older one is refused (Versions, migration V26). */
+    @jakarta.persistence.Version
+    private long version;
+
     @Column(name = "usual_minutes", nullable = false)
     private int usualMinutes;
 
@@ -65,6 +69,10 @@ public class SettingsEntity {
 
     void setAdvanced(boolean advanced) {
         this.advanced = advanced;
+    }
+
+    public long getVersion() {
+        return version;
     }
 
     public boolean isAdvanced() {

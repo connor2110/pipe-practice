@@ -250,3 +250,30 @@ test('with Tune keys off, there are no key chips and no key is sent', async () =
   await waitFor(() => expect(saves()).toHaveLength(1))
   expect(saves()[0]?.body).not.toHaveProperty('key')
 })
+
+// Builder note 50: a change is made from the tune's version, so one saved first on another device
+// isn't overwritten; the piper is told, in Connor's words, and nothing is saved.
+test('a change sends the version it was made from, and one after another device\'s is refused', async () => {
+  const matches: (string | null)[] = []
+  vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
+    if (path === '/api/tunes/12' && init?.method === 'PUT') {
+      matches.push(new Headers(init.headers).get('If-Match'))
+      return Response.json({ detail: 'This was changed on another device. Reload to see the latest.' }, { status: 409 })
+    }
+    if (path === '/api/tunes/12') {
+      return Response.json({ id: 12, name: 'Reel F', type: 'REEL', lengthSeconds: 50, parts: 4, notes: '', inRotation: true,
+        version: 5 })
+    }
+    return Response.json([])
+  }))
+  const onClose = vi.fn()
+  render(<EditTune tuneId={12} types={types} date="2026-12-05" onClose={onClose} />)
+
+  const name = await screen.findByRole('combobox', { name: 'Name' })
+  await userEvent.type(name, ' Two')
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+  expect(await screen.findByText('This was changed on another device. Reload to see the latest.')).toBeInTheDocument()
+  expect(matches).toEqual(['"5"'])
+  expect(onClose).not.toHaveBeenCalled()
+})

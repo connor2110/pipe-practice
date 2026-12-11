@@ -29,10 +29,17 @@ public class SessionPlanEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** Changed with every save: a change from an older one is refused (Versions, migration V26). */
+    @jakarta.persistence.Version
+    private long version;
+
     @Column(nullable = false)
     private String name;
 
     @Column(name = "rotation_order", nullable = false)
+    // Its place in the rotation isn't the plan itself: moving it doesn't change its version, so a
+    // plan opened before a reorder still saves.
+    @org.hibernate.annotations.OptimisticLock(excluded = true)
     private int rotationOrder;
 
     @ElementCollection
@@ -66,6 +73,10 @@ public class SessionPlanEntity {
     /** The engine's plan. Its id is this row's id as text; its position is the rotation order. */
     public SessionPlan toEngine() {
         return new SessionPlan(String.valueOf(id), name, rotationOrder, blocks.stream().map(PlanBlock::toEngine).toList());
+    }
+
+    public long getVersion() {
+        return version;
     }
 
     public Long getId() {

@@ -42,7 +42,8 @@ class FixedSetController {
     }
 
     @PutMapping("/{id}")
-    FixedSetResponse change(@PathVariable long id, @Valid @RequestBody FixedSetRequest request) {
-        return sets.change(id, request);
+    FixedSetResponse change(@PathVariable long id, @Valid @RequestBody FixedSetRequest request,
+            @org.springframework.web.bind.annotation.RequestHeader(name = "If-Match", required = false) String ifMatch) {
+        return sets.change(id, request, io.github.connor2110.pipepractice.api.Versions.fromIfMatch(ifMatch));
     }
 }

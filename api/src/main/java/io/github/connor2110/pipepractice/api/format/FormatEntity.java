@@ -32,6 +32,10 @@ public class FormatEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** Changed with every save: a change from an older one is refused (Versions, migration V26). */
+    @jakarta.persistence.Version
+    private long version;
+
     @Column(nullable = false)
     private String name;
 
@@ -63,6 +67,10 @@ public class FormatEntity {
     /** The engine's format. Its id is this row's id as text; built-in ids are words, so they never clash. */
     public Format toEngine() {
         return new Format(String.valueOf(id), name, slots);
+    }
+
+    public long getVersion() {
+        return version;
     }
 
     public Long getId() {

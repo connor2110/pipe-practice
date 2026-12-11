@@ -41,7 +41,8 @@ class TuneController {
     }
 
     @PutMapping("/{id}")
-    TuneResponse change(@PathVariable long id, @Valid @RequestBody TuneRequest request) {
-        return tunes.change(id, request);
+    TuneResponse change(@PathVariable long id, @Valid @RequestBody TuneRequest request,
+            @org.springframework.web.bind.annotation.RequestHeader(name = "If-Match", required = false) String ifMatch) {
+        return tunes.change(id, request, io.github.connor2110.pipepractice.api.Versions.fromIfMatch(ifMatch));
     }
 }

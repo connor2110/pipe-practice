@@ -277,12 +277,12 @@ class AssistantImportDatabaseTest {
         long skye = jdbc.queryForObject("SELECT id FROM tune WHERE name = 'Made-up Skye'", Long.class);
 
         var proposal = proposals.proposeTuneChanges(List.of(
-                new Proposals.TuneChange(skye, null, null, "", TuneType.JIG_6_8),
-                new Proposals.TuneChange(reel, null, null, "Reel B", TuneType.REEL)));
+                new Proposals.TuneChange(skye, null, null, "", TuneType.JIG_6_8, null),
+                new Proposals.TuneChange(reel, null, null, "Reel B", TuneType.REEL, null)));
         assertThat(proposal.kind()).isEqualTo("CHANGE_TUNES");
         assertThat(proposal.changes().tunes()).containsExactly(
-                new Proposals.TuneChange(skye, "Made-up Skye", TuneType.REEL, "Made-up Skye", TuneType.JIG_6_8),
-                new Proposals.TuneChange(reel, "Reel A", TuneType.REEL, "Reel B", TuneType.REEL));
+                new Proposals.TuneChange(skye, "Made-up Skye", TuneType.REEL, "Made-up Skye", TuneType.JIG_6_8, 0L),
+                new Proposals.TuneChange(reel, "Reel A", TuneType.REEL, "Reel B", TuneType.REEL, 0L));
         // Nothing changes until the yes.
         assertThat(jdbc.queryForList("SELECT name || ' ' || type FROM tune ORDER BY id", String.class))
                 .containsExactly("Reel A REEL", "Made-up Skye REEL");
@@ -305,9 +305,9 @@ class AssistantImportDatabaseTest {
     void aChangeToATuneThatIsNotThereOrThatChangesNothingIsRefused() {
         long reel = jdbc.queryForObject("SELECT id FROM tune WHERE name = 'Reel A'", Long.class);
         org.assertj.core.api.Assertions.assertThatIllegalArgumentException().isThrownBy(() -> proposals.proposeTuneChanges(
-                List.of(new Proposals.TuneChange(reel + 99, null, null, "", TuneType.JIG_6_8)))).withMessageContaining("list_tunes");
+                List.of(new Proposals.TuneChange(reel + 99, null, null, "", TuneType.JIG_6_8, null)))).withMessageContaining("list_tunes");
         org.assertj.core.api.Assertions.assertThatIllegalArgumentException().isThrownBy(() -> proposals.proposeTuneChanges(
-                List.of(new Proposals.TuneChange(reel, null, null, "Reel A", TuneType.REEL)))).withMessageContaining("nothing to change");
+                List.of(new Proposals.TuneChange(reel, null, null, "Reel A", TuneType.REEL, null)))).withMessageContaining("nothing to change");
     }
 
     @Test
