@@ -98,7 +98,11 @@ test('Advanced: tune keys kept, a warm-up in the plan, played but not logged', a
   await timed.getByRole('textbox', { name: 'Name' }).fill('Doublings')
   await timed.getByRole('button', { name: 'Add Doublings, 5 min' }).click()
   await expect(plan.getByText('5 min, not logged')).toBeVisible()
+  // Saved before Tonight is asked for it: clicking on at once raced the save (main's CI, 11 Dec).
+  const saved = page.waitForResponse((response) => response.request().method() === 'PUT'
+    && new URL(response.url()).pathname.startsWith('/api/session-plans/'))
   await page.getByRole('button', { name: 'Save' }).click()
+  expect((await saved).status()).toBe(200)
 
   // Another session tonight: the warm-up is in it, skipped, and the rest played.
   await page.getByRole('button', { name: 'Tonight' }).click()
