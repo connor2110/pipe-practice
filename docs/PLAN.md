@@ -667,7 +667,8 @@ Decided by Connor on 5 Dec 2026, going through the builder's questions:
   2 GB (1 GB is too tight for Java, PostgreSQL and the web server), running the Compose
   stack, not Fargate, a load balancer and RDS (about $13 a month against $68, from AWS's
   London prices of 25 Nov 2026). HTTPS on the server (Caddy or similar with Let's
-  Encrypt); only ports 80 and 443 open, never the database or API ports. A nightly
+  Encrypt); only ports 80 and 443 open, never the database or API ports. A nightly (every 6
+  hours since 11 Dec 2026; deploy/README.md, "The hosting decision")
   database dump copied to S3, with a restore actually tested: not optional. GitHub
   Actions builds and pushes the images and the server pulls them, with AWS access by a
   role (OIDC), no long-lived keys. A billing alert, and alarms from day one emailed to

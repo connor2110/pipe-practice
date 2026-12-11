@@ -1,4 +1,4 @@
-# The nightly backups (deploy/backup.sh): a private, encrypted bucket that deletes each dump after
+# The backups, every 6 hours (deploy/backup.sh): a private, encrypted bucket that deletes each dump after
 # backup_days. The server's user can only put, list and read in it, and send the server's figures
 # (deploy/metrics.sh). A Lightsail server can't take an IAM role, so the server signs in as this
 # user; its access key is made by hand (infra/README.md), so the secret never sits in Terraform's
