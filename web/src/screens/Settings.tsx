@@ -147,12 +147,23 @@ function SettingsForm({ settings, types, date, backTo, onClose, admin, onReview,
     }
   }
 
+  // What holds Save back on each tab. One Save covers both tabs' settings, so when it waits for
+  // something on the tab that isn't showing, the Save row says what and where (drone, #157).
+  const datesWait = hasDate === (targetName.trim() !== '') ? null
+    : hasDate ? 'Save waits for the Dates tab: the date needs a name.' : 'Save waits for the Dates tab: the date needs a day.'
+  const practiceWait = usualMinutes < 5 ? 'Save waits for the Practice tab: the usual session is at least 5 minutes.'
+    : !sizesInOrder ? 'Save waits for the Practice tab: the piobaireachd lengths are out of order.'
+      : unreadable.size > 0 ? "Save waits for the Practice tab: a length isn't minutes and seconds yet." : null
+  const elsewhere = tab === 'practice' ? datesWait : tab === 'dates' ? practiceWait : null
+
   // Save, and what it says, under the settings it saves: on Practice, and on Dates while the one date
-  // is still saved with the rest (until the dates of builder note 54 save themselves).
+  // is still saved with the rest (until the dates of builder note 54 save themselves). Saving from
+  // either saves both.
   const saveRow = (
     <>
       {problem && <p role="alert">{problem}</p>}
       {saved && <p role="status">Saved.</p>}
+      {elsewhere && <p className="secondary">{elsewhere}</p>}
       <button type="button" className="primary-button" disabled={saving || !ready} onClick={save}>
         {saving ? 'Saving…' : 'Save'}
       </button>

@@ -218,3 +218,28 @@ test('Settings has three tabs, and a change not yet saved is kept while another 
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(saved).toEqual([expect.objectContaining({ usualMinutes: 45 })]))
 })
+
+// drone's review of #157: one Save covers both tabs, so a half-filled date on Dates holds Save back
+// on Practice too, and Practice says why and where; once the date is whole, saving from Dates
+// saves the Practice change made earlier as well.
+test('Save says when it waits for the other tab, and saving from either saves both', async () => {
+  render(<Settings date="2026-12-05" onClose={vi.fn()} initialTab="dates" />)
+
+  await userEvent.type(await screen.findByRole('textbox', { name: 'Name' }), 'Winter competition')
+  await userEvent.click(screen.getByRole('tab', { name: 'Practice' }))
+  const minutes = screen.getByRole('spinbutton', { name: 'Usual session length, in minutes' })
+  await userEvent.clear(minutes)
+  await userEvent.type(minutes, '40')
+
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+  expect(screen.getByText('Save waits for the Dates tab: the date needs a day.')).toBeVisible()
+
+  await userEvent.click(screen.getByRole('tab', { name: 'Dates' }))
+  expect(screen.queryByText(/Save waits for/)).not.toBeInTheDocument()
+  await userEvent.type(screen.getByLabelText('Date'), '2027-03-14')
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+  await waitFor(() => expect(saved).toEqual([expect.objectContaining({
+    usualMinutes: 40, targetName: 'Winter competition', targetDate: '2027-03-14' })]))
+  expect(await screen.findByRole('status')).toHaveTextContent('Saved.')
+})
