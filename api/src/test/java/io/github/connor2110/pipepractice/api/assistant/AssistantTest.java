@@ -253,4 +253,19 @@ class AssistantTest {
         assertThat(first.get(first.size() - 1).get("content").get(0).get("content").asText())
                 .doesNotContain("It replaces").contains("call propose_tunes again with the whole list");
     }
+
+    @Test
+    void aTuneProposalTellsTheModelTheCardsCountSoItsWordsMatchIt() {
+        // The demo (11 Dec 2026): "I found 27 tunes" over a card adding 29, and a word about a call
+        // that had failed. The result gives the card's figure and says not to mention failures.
+        claude.replies.add(toolCall("toolu_1", "propose", "{\"word\": \"Made-up Reel\"}"));
+        claude.replies.add(words("I found 1 tune."));
+
+        assistant(claude).answer(List.of(), "Add this");
+
+        JsonNode sent = body(claude.requests.get(1)).get("messages");
+        assertThat(sent.get(sent.size() - 1).get("content").get(0).get("content").asText())
+                .contains("The card adds 1 tune: give those figures, never your own count.")
+                .contains("Don't mention a call that failed or a proposal this one replaced");
+    }
 }
