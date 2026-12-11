@@ -94,12 +94,16 @@
 
 /* Done for tonight's three figures: each as wide as its figure, the label wrapping under it
    ("nights in / a row"), so all three fit across a phone. */
+.done-figures {
+  column-gap: 20px;
+}
+
 .done-figures > div {
   width: min-content;
 }
 
 .done-figures > div > .secondary {
-  min-width: 4.5em;
+  min-width: 4em;
 }
 
 .big-figure {
@@ -1435,15 +1439,6 @@
   border: 2px solid var(--border-strong);
   border-radius: 32px;
   background: var(--quiet);
-}
-
-/* The video itself, inside the phone outline: no grey behind it, its own frame shows. */
-.landing-player {
-  display: block;
-  height: auto;
-  object-fit: cover;
-  overflow: hidden;
-  background: var(--background);
 }
 
 .landing-heading {
