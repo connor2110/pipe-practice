@@ -58,6 +58,7 @@ engine/   The recommender: plain Java, no dependencies, no clock (the date is al
 cli/      A command line over the engine, on JSON files: recommend, edit and log a session.
 api/      Spring Boot REST API over the engine, with PostgreSQL (JPA, Flyway). OpenAPI at /docs.
 web/      The app: React and TypeScript on Vite, following DESIGN.md, light or dark with the phone.
+android/  Birl for Google Play: the website in an app (a Trusted Web Activity), built with Bubblewrap.
 samples/  A made-up repertoire and log for the command line.
 ```
 

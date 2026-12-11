@@ -60,6 +60,10 @@ jobs:
           curl --fail --retry 20 --retry-delay 3 --retry-all-errors http://localhost:8080/tune-types
           curl --fail --silent http://localhost:3000/ | grep -q '<title>Birl'
           curl --fail --silent http://localhost:3000/api/tune-types | grep -q PIOBAIREACHD
+          # The Android app's asset links, as JSON; anything else under .well-known is a 404, not the app.
+          curl --fail --silent --include http://localhost:3000/.well-known/assetlinks.json | grep -qi '^content-type: application/json'
+          curl --fail --silent http://localhost:3000/.well-known/assetlinks.json | grep -q '"uk.co.usebirl.app"'
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://localhost:3000/.well-known/nothing)" = 404
 
       # A new piper's first night through the real stack, on a phone-sized browser.
       - uses: actions/setup-node@v7
