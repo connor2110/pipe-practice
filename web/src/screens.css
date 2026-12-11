@@ -80,7 +80,10 @@
 
 .streak-figures {
   display: flex;
-  gap: 32px;
+  /* A figure never breaks ("4 of" above "4"); where three don't fit on a narrow phone, a
+     whole one goes to the next line. */
+  flex-wrap: wrap;
+  gap: 16px 24px;
   margin: 20px 0;
 }
 
@@ -89,7 +92,18 @@
   flex-direction: column;
 }
 
+/* Done for tonight's three figures: each as wide as its figure, the label wrapping under it
+   ("nights in / a row"), so all three fit across a phone. */
+.done-figures > div {
+  width: min-content;
+}
+
+.done-figures > div > .secondary {
+  min-width: 4.5em;
+}
+
 .big-figure {
+  white-space: nowrap;
   font-family: var(--font-tune);
   font-weight: 700;
   font-size: 44px;

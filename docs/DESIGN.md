@@ -499,14 +499,14 @@ Google's own pages; store rules change often, so check each link again before st
   which needs macOS 26.6 or later, so check Connor's Mac can run that. A Mac is
   required for the iPhone build.
   [Capacitor set-up](https://capacitorjs.com/docs/getting-started/environment-setup)
-- **Android: two routes, not yet chosen.**
+- **Android: a Trusted Web Activity (chosen by Connor, 11 Dec 2026; android/, PLAN.md
+  section 9).** The two routes that were weighed:
   - *Trusted Web Activity* (built with Bubblewrap or PWABuilder): the store app is the
     hosted web app running full-screen in Chrome. Least work, and web sign-in should
     work as it is. Needs a `/.well-known/assetlinks.json` file on the site.
   - *Capacitor*, as on iPhone: one wrapper for both stores, but sign-in and payments
     need native plugins. Builds on Windows with Android Studio.
-  - Proposed, not agreed: Trusted Web Activity for Android, since it is the smallest
-    step from the web app.
+  - Chosen: the Trusted Web Activity, the smallest step from the web app.
   [TWA quick start](https://developer.chrome.com/docs/android/trusted-web-activity/quick-start)
 
 ### What Connor does himself
@@ -820,8 +820,8 @@ session's design:
 - **Second.** Outlined, 48px high. A real alternative beside or under the main one
   ("Drop something else", "Keep it all", "Archive", "Cancel" in a sheet).
 - **Quiet (new).** No outline, a pale tint behind dark text, 44px high, 12px corners,
-  medium weight, never underlined. Light: `#E3EAF2` behind `#0E1626`. Dark: a tint one
-  step lighter than the screen, with the light text. Used for everything that was a
+  medium weight, never underlined. Light: `#E3EAF2` behind `#0E1626`. Dark: `#2A3A52` behind
+  `#EEF2F7` (the screen is `#0E1626`, cards `#1E2A3D`). Used for everything that was a
   text link: "Cancel" and "Back" at the top of a screen, "Close", "Undo", "See all",
   "Remove", "Add tunes from a file", "Archive this tune", "Archived (4)", "Swap a
   tune", "Settings" on Progress, and the landing page's "Sign in", "Privacy notice"
@@ -831,9 +831,8 @@ session's design:
   links and do not change.
 - The one exception: a link inside a sentence of running text, such as inside the
   privacy notice itself, stays a link.
-- Drawn on the canvas (10 Dec 2026) across 46 screens. The dark screens there have no
-  quiet buttons on them, so the dark tint is not drawn. The builder chose `#1F2B40`
-  (10 Dec 2026), one step lighter than the dark screen `#0E1626`, under the light text.
+- Drawn on the canvas (10 Dec 2026) across 46 light screens, and on the dark Progress
+  and one-at-a-time screens.
 
 ## Still to design
 

@@ -744,6 +744,17 @@ Decided by Connor on 5 Dec 2026, going through the builder's questions:
   tunes go in the public repo?", answered "Yes, that's fine": it is web/demo/demo-tunes.txt.
   They are tune titles, not anyone's practice log; the rule that test and seed data are made
   up still holds for everything else, and the nights the demo logs are made up.
+- **Android is a Trusted Web Activity** (Connor, 11 Dec 2026): the Google Play app is the
+  website full screen in the phone's Chrome, built with Bubblewrap in android/ (its
+  README). Package `uk.co.usebirl.app`. Asked three things, he chose:
+  - the route: "Yes, a TWA";
+  - Google's Maven allowed for android/ only, limited to Google's and Android's own
+    packages (`com.android.*`, `com.google.*`, `androidx.*`), as the Android Gradle plugin
+    and the browser helper are only there; everything else still from Maven Central, and
+    never jcenter;
+  - the licence: keep the generated files and say so. They and the Gradle wrapper are
+    Google's and Gradle's, under Apache 2.0 as their headers say; the README names only
+    those, and his own code stays all rights reserved.
 
 ## 10. Open questions
 
