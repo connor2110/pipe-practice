@@ -743,7 +743,9 @@ Decided by Connor on 5 Dec 2026, going through the builder's questions:
   tunes come from a list file read by the real assistant, and a plan is asked for in a
   sentence; its waits are shown sped up. He chose the real assistant over a replay; it needs
   the key, costs a little each run, and isn't word for word the same twice, so CI runs the
-  demo without it, and each recording is looked at before it's committed.
+  demo without it, and each recording is looked at before it's committed. Connor watched the
+  first one with the assistant (72 seconds) and approved it for the landing page: "demo looks
+  good" (11 Dec 2026).
 - **The demo's tunes are public** (Connor, 10 Dec 2026). He approved a list of 29
   well-known tunes for the demo, not his own repertoire, and asked "Can the list of 29 demo
   tunes go in the public repo?", answered "Yes, that's fine": it is web/demo/demo-tunes.txt.
