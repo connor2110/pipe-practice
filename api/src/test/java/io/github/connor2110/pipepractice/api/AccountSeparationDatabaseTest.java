@@ -88,7 +88,7 @@ class AccountSeparationDatabaseTest {
             "GET /archive", "POST /archive/{kind}/{id}", "POST /archive/{kind}/{id}/restore",
             "GET /assistant", "POST /assistant/messages", "POST /assistant/proposals/{id}/apply",
             "POST /assistant/proposals/{id}/undo", "DELETE /assistant/shared-lists",
-            "GET /admin/shared-lists", "GET /admin/shared-lists/{id}/file",
+            "GET /admin/shared-lists", "GET /admin/shared-lists/{id}/file", "GET /admin/pipers",
             "GET /fixed-sets", "GET /fixed-sets/{id}", "POST /fixed-sets", "PUT /fixed-sets/{id}",
             "GET /formats", "POST /formats", "PUT /formats/{id}",
             "GET /tune-names", "POST /tune-names", "GET /tune-names/unlisted", "DELETE /tune-names/unlisted",
@@ -205,6 +205,7 @@ class AccountSeparationDatabaseTest {
         open("DELETE", "/assistant/shared-lists", "");
         refused("GET", "/admin/shared-lists", "");
         refused("GET", "/admin/shared-lists/" + aShared + "/file", "");
+        refused("GET", "/admin/pipers", "");
 
         open("GET", "/fixed-sets", "");
         notFound("GET", "/fixed-sets/" + aSet, "");
