@@ -59,6 +59,12 @@ change once Connor has tried it.
     it's looked at again. Don't move them or add a secret store until asked.
     `deploy/README.md`, "The server's secrets", names what it holds.
   - Turn on GitHub secret scanning and push protection.
+- **Migrations only add** (builder note 53, A): each one must leave the previous release able to
+  run, so a deploy can be undone. Add a column or table before the code uses it. Drop one only in
+  a release after the code stopped using it. A column the old release writes stays nullable or
+  keeps a default. API changes stay additive for at least one release too: a piper who pressed
+  "Later" on the new-version prompt runs the old app against the new API. CI's production-stack
+  job checks the release before starts on the new schema.
   - Test and seed data are made up. Never commit a real person's practice log.
   - Security comes from checks on who is signed in and who owns each record, never from
     the code being hidden.
