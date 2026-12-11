@@ -766,9 +766,8 @@ Decided by Connor on 5 Dec 2026, going through the builder's questions:
 - **Type words in a message** (Connor, 11 Dec 2026): "jig on its own is a 6/8 jig", in a
   message as in a list, so the assistant doesn't ask which kind; it asks only when the
   catalogue has that tune as a 9/8 or 12/8 jig. "6/8" on its own, with no type word, is a
-  6/8 march (he confirmed). Not yet put to him: "9/8" or "12/8" on their own. In a list the
-  import guide reads them as marches (9/8 march, 12/8 march); in a message the instructions
-  say nothing, so the assistant decides, and may ask.
+  6/8 march (he confirmed), and so are "9/8" and "12/8" on their own: marches (Connor, 11 Dec
+  2026: "Yes on their own means marches"), in a message as in a list.
 - **A plan short of its length is filled with tunes** (Connor, 11 Dec 2026, asked "When a
   plan's tunes fall short of the time asked for, should the assistant pad it with a
   warm-up?": "No, add more tunes"). The assistant adds more blocks of tunes, of what was
