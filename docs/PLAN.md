@@ -773,6 +773,16 @@ Decided by Connor on 5 Dec 2026, going through the builder's questions:
   warm-up?": "No, add more tunes"). The assistant adds more blocks of tunes, of what was
   asked for or other types the piper has, and says what it added; a warm-up (a timed block)
   only when the piper asks for one. If it still falls short, it says so.
+- **A change from another device isn't silently lost** (builder note 50; Connor, 11 Dec 2026,
+  on the wording: "those words are fine"). Tunes, fixed sets, formats, plans and the settings
+  each have a version, sent to the app and sent back with a change (If-Match). A change made
+  from an older version is refused, nothing saved, and the piper sees "This was changed on
+  another device. Reload to see the latest." where that screen shows any other problem: under
+  Save on the tune, set and plan editors and on Settings. A plan's place in the rotation isn't
+  part of it, so a reorder doesn't refuse a plan opened before it. Tonight's ticks are left as
+  they were: ticking on two devices should both count. An assistant's proposal confirmed after
+  a record it changes has changed is refused whole, with the same words, and nothing of it is
+  done.
 
 ## 10. Open questions
 

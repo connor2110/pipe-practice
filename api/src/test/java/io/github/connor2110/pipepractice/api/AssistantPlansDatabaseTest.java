@@ -188,7 +188,7 @@ class AssistantPlansDatabaseTest {
     }
 
     @Test
-    void undoPutsBackThePlanAsItWasAtTheYesKeepingAnEditMadeWhileTheProposalWaited() throws Exception {
+    void aPlanChangedWhileTheProposalWaitedIsLeftAsThePiperMadeIt() throws Exception {
         var added = post("/session-plans", "{\"name\": \"Plan A\", \"blocks\": [{\"kind\": \"FORMAT\", \"format\": \"msr\"}]}");
         long plan = Long.parseLong(added.getResponse().getHeader("Location").replaceAll(".*/", ""));
         SCRIPT.add(call("toolu_1", "propose_plan_change", """
@@ -200,12 +200,11 @@ class AssistantPlansDatabaseTest {
         mvc.put().uri("/session-plans/" + plan).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\": \"Plan A\", \"blocks\": [{\"kind\": \"FORMAT\", \"format\": \"msr\", \"count\": 2}]}")
                 .exchange();
-        post("/assistant/proposals/" + id + "/apply", "{}");
-        assertThat(jdbc.queryForList("SELECT kind || ' ' || count FROM plan_block", String.class)).containsExactly("TYPE 1");
-
-        assertThat(post("/assistant/proposals/" + id + "/undo", "{}")).hasStatusOk().bodyJson().extractingPath("$.text")
-                .isEqualTo("Put Plan A back as it was.");
+        // The yes is refused: the plan changed since (builder note 50), so the piper's edit stands.
+        assertThat(post("/assistant/proposals/" + id + "/apply", "{}")).hasStatus(HttpStatus.CONFLICT).bodyJson()
+                .extractingPath("$.detail").isEqualTo(Versions.CHANGED);
         assertThat(jdbc.queryForList("SELECT kind || ' ' || count FROM plan_block", String.class)).containsExactly("FORMAT 2");
+        assertThat(jdbc.queryForObject("SELECT applied_at IS NULL FROM assistant_proposal", Boolean.class)).isTrue();
     }
 
     @Test

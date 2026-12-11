@@ -48,8 +48,9 @@ class SessionPlanController {
     }
 
     @PutMapping("/{id}")
-    SessionPlanResponse change(@PathVariable long id, @Valid @RequestBody SessionPlanRequest request) {
-        return plans.change(id, request);
+    SessionPlanResponse change(@PathVariable long id, @Valid @RequestBody SessionPlanRequest request,
+            @org.springframework.web.bind.annotation.RequestHeader(name = "If-Match", required = false) String ifMatch) {
+        return plans.change(id, request, io.github.connor2110.pipepractice.api.Versions.fromIfMatch(ifMatch));
     }
 
     /** Reorders the rotation: the list must hold every plan's id, once. */

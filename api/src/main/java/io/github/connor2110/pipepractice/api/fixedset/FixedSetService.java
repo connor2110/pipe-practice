@@ -32,7 +32,7 @@ public class FixedSetService {
      * @param archivedTunes its tunes that are archived (builder note 33): it's played without them
      */
     public record FixedSetResponse(long id, String name, List<Long> tuneIds, boolean inRotation, int lengthSeconds,
-            List<ArchivedTune> archivedTunes) {
+            List<ArchivedTune> archivedTunes, long version) {
     }
 
     public record ArchivedTune(long id, String name) {
@@ -69,7 +69,14 @@ public class FixedSetService {
 
     @Transactional
     public FixedSetResponse change(long id, FixedSetRequest request) {
+        return change(id, request, null);
+    }
+
+    /** @param expected the version the change was made from (Versions); null checks nothing */
+    @Transactional
+    public FixedSetResponse change(long id, FixedSetRequest request, Long expected) {
         FixedSetEntity set = find(id);
+        io.github.connor2110.pipepractice.api.Versions.check(expected, set.getVersion());
         Map<Long, TuneEntity> byId = tunesOf(request.tuneIds());
         if (!set.isArchived()) {
             requireInUse(request.tuneIds(), set.getTuneIds(), byId);
@@ -77,6 +84,7 @@ public class FixedSetService {
         // Left out, inRotation keeps the set's own: a rename never puts a paused set back in rotation.
         set.update(request.name().strip(), request.tuneIds(),
                 Objects.requireNonNullElse(request.inRotation(), set.isInRotation()));
+        sets.flush();
         return response(set, byId);
     }
 
@@ -118,6 +126,7 @@ public class FixedSetService {
                 .mapToInt(TuneEntity::getLengthSeconds).sum();
         List<ArchivedTune> archived = set.getTuneIds().stream().map(tunesById::get).filter(TuneEntity::isArchived)
                 .map(tune -> new ArchivedTune(tune.getId(), tune.getName())).toList();
-        return new FixedSetResponse(set.getId(), set.getName(), set.getTuneIds(), set.isInRotation(), length, archived);
+        return new FixedSetResponse(set.getId(), set.getName(), set.getTuneIds(), set.isInRotation(), length, archived,
+                set.getVersion());
     }
 }

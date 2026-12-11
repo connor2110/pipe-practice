@@ -62,7 +62,14 @@ public class TuneService {
 
     @Transactional
     public TuneResponse change(long id, TuneRequest request) {
+        return change(id, request, null);
+    }
+
+    /** @param expected the version the change was made from (Versions); null checks nothing */
+    @Transactional
+    public TuneResponse change(long id, TuneRequest request, Long expected) {
         TuneEntity tune = find(id);
+        io.github.connor2110.pipepractice.api.Versions.check(expected, tune.getVersion());
         // A new name or type counts as adding it; a change of length, notes or rotation doesn't.
         boolean renamed = !tune.getName().equals(request.name().strip()) || tune.getType() != request.type();
         if (renamed) {
@@ -91,6 +98,8 @@ public class TuneService {
             }
         }
         tune.setKey(key);
+        // Saved now, so the answer carries the new version for the app's next change.
+        tunes.flush();
         return TuneResponse.of(tune);
     }
 

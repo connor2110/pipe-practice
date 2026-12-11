@@ -149,7 +149,7 @@ function PlanEditor({ plan, catalogue, suggestedName, onSaved, startAdding = fal
     setSaving(true)
     try {
       const body = { name: name.trim(), blocks }
-      const result = plan ? await api.changePlan(plan.id, body) : await api.addPlan(body)
+      const result = plan ? await api.changePlan(plan.id, body, plan.version) : await api.addPlan(body)
       onSaved(result.id)
     } catch (error) {
       setProblem(friendlyError(error))

@@ -148,3 +148,42 @@ test('the rest between items steps by half a minute, from off to ten minutes, 2:
   await waitFor(() => expect(saved).toHaveLength(1))
   expect(saved[0]).toMatchObject({ restSeconds: 30 })
 })
+
+// Builder note 50: each save is made from the settings' version, and the next from the version the
+// save gave back, so saving twice works; a save after another device's is refused, in Connor's words.
+test('saves send the version they were made from, and a save after another device\'s is refused', async () => {
+  const sent: (string | null)[] = []
+  let stored = 3
+  vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
+    if (path === '/api/settings' && init?.method === 'PUT') {
+      const match = new Headers(init.headers).get('If-Match')
+      sent.push(match)
+      if (match !== `"${stored}"`) {
+        return Response.json({ detail: 'This was changed on another device. Reload to see the latest.' }, { status: 409 })
+      }
+      stored++
+      return Response.json({ ...JSON.parse(String(init.body)), version: stored })
+    }
+    if (path === '/api/settings') {
+      return Response.json({ usualMinutes: 30, targetDate: null, targetName: null, usualLengths: { REEL: 50 },
+        piobaireachdLengths: { SHORT: 420, MEDIUM: 720, LONG: 1200 }, version: 3 })
+    }
+    if (path === '/api/tune-types') return Response.json(types)
+    throw new Error(`Unexpected call to ${path}`)
+  }))
+  render(<Settings date="2026-12-05" onClose={vi.fn()} />)
+
+  const minutes = await screen.findByLabelText('Usual session length, in minutes')
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(await screen.findByRole('status')).toHaveTextContent('Saved.')
+  await userEvent.type(minutes, '5')
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(sent).toEqual(['"3"', '"4"']))
+  expect(await screen.findByRole('status')).toHaveTextContent('Saved.')
+
+  // Another device saves meanwhile: this one's next save is refused, and says so.
+  stored = 9
+  await userEvent.type(minutes, '0')
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(await screen.findByText('This was changed on another device. Reload to see the latest.')).toBeInTheDocument()
+})

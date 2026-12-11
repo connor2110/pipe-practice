@@ -109,6 +109,8 @@ export interface PlanBlock {
 }
 
 export interface SessionPlan {
+  /** Its version (builder note 50): sent back with a change, so one made on another device first isn't overwritten. */
+  version?: number
   id: number
   name: string
   rotationOrder: number
@@ -116,6 +118,8 @@ export interface SessionPlan {
 }
 
 export interface Format {
+  /** Its version (builder note 50): sent back with a change, so one made on another device first isn't overwritten. */
+  version?: number | null
   id: string
   name: string
   slots: TuneType[]
@@ -123,6 +127,8 @@ export interface Format {
 }
 
 export interface Tune {
+  /** Its version (builder note 50): sent back with a change, so one made on another device first isn't overwritten. */
+  version?: number
   id: number
   name: string
   type: TuneType
@@ -180,6 +186,8 @@ export interface UnlistedName {
 }
 
 export interface FixedSet {
+  /** Its version (builder note 50): sent back with a change, so one made on another device first isn't overwritten. */
+  version?: number
   id: number
   name: string
   tuneIds: number[]
@@ -220,6 +228,8 @@ export interface PlanChange {
 }
 
 export interface Settings {
+  /** Its version (builder note 50): sent back with a change, so one made on another device first isn't overwritten. */
+  version?: number
   usualMinutes: number
   targetDate: string | null
   targetName: string | null
@@ -440,6 +450,15 @@ function csrfHeader(method: string | undefined): Record<string, string> {
   return token === undefined ? {} : { 'X-XSRF-TOKEN': decodeURIComponent(token) }
 }
 
+/**
+ * The If-Match header for a change made from this version (builder note 50): the server refuses it
+ * if another device saved first ("This was changed on another device. Reload to see the latest.").
+ * Without a version, nothing is checked.
+ */
+function ifMatch(version: number | null | undefined): Record<string, string> {
+  return version === undefined || version === null ? {} : { 'If-Match': `"${version}"` }
+}
+
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`/api${path}`, {
     ...init,
@@ -470,8 +489,8 @@ export const api = {
   formats: () => call<Format[]>('/formats'),
   fixedSets: () => call<FixedSet[]>('/fixed-sets'),
   addFixedSet: (set: FixedSetChange) => call<FixedSet>('/fixed-sets', { method: 'POST', body: JSON.stringify(set) }),
-  changeFixedSet: (id: number, set: FixedSetChange) =>
-    call<FixedSet>(`/fixed-sets/${id}`, { method: 'PUT', body: JSON.stringify(set) }),
+  changeFixedSet: (id: number, set: FixedSetChange, version?: number) =>
+    call<FixedSet>(`/fixed-sets/${id}`, { method: 'PUT', body: JSON.stringify(set), headers: ifMatch(version) }),
   settings: () => call<Settings>('/settings'),
   account: () => call<Account>('/account'),
   sharedLists: () => call<SharedList[]>('/admin/shared-lists'),
@@ -484,17 +503,18 @@ export const api = {
     call<ProposalDone>(`/assistant/proposals/${id}/apply`, { method: 'POST', body: JSON.stringify({ chosen }) }),
   deleteSharedLists: () => call<{ deleted: number }>('/assistant/shared-lists', { method: 'DELETE' }),
   undoProposal: (id: string) => call<ProposalDone>(`/assistant/proposals/${id}/undo`, { method: 'POST', body: '{}' }),
-  saveSettings: (settings: Settings) => call<Settings>('/settings', { method: 'PUT', body: JSON.stringify(settings) }),
+  saveSettings: (settings: Settings, version = settings.version) =>
+    call<Settings>('/settings', { method: 'PUT', body: JSON.stringify(settings), headers: ifMatch(version) }),
   addPlan: (plan: PlanChange) => call<SessionPlan>('/session-plans', { method: 'POST', body: JSON.stringify(plan) }),
-  changePlan: (id: number, plan: PlanChange) =>
-    call<SessionPlan>(`/session-plans/${id}`, { method: 'PUT', body: JSON.stringify(plan) }),
+  changePlan: (id: number, plan: PlanChange, version?: number) =>
+    call<SessionPlan>(`/session-plans/${id}`, { method: 'PUT', body: JSON.stringify(plan), headers: ifMatch(version) }),
   reorderPlans: (planIds: number[]) =>
     call<SessionPlan[]>('/session-plans/order', { method: 'PUT', body: JSON.stringify({ planIds }) }),
   tunes: () => call<Tune[]>('/tunes'),
   tune: (id: number) => call<Tune>(`/tunes/${id}`),
   addTune: (tune: TuneChange) => call<Tune>('/tunes', { method: 'POST', body: JSON.stringify(tune) }),
-  changeTune: (id: number, tune: TuneChange) =>
-    call<Tune>(`/tunes/${id}`, { method: 'PUT', body: JSON.stringify(tune) }),
+  changeTune: (id: number, tune: TuneChange, version?: number) =>
+    call<Tune>(`/tunes/${id}`, { method: 'PUT', body: JSON.stringify(tune), headers: ifMatch(version) }),
   /** Archives it (builder note 33): out of the lists and recommendations, kept whole to restore. */
   archive: (kind: ArchiveKind, id: number) => call<null>(`/archive/${kind}/${id}`, { method: 'POST' }),
   restore: (kind: ArchiveKind, id: number) => call<null>(`/archive/${kind}/${id}/restore`, { method: 'POST' }),

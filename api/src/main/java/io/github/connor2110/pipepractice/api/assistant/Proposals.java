@@ -87,8 +87,12 @@ public class Proposals {
         }
     }
 
-    /** A change to one of the piper's tunes: its name and type before, and after. */
-    public record TuneChange(long id, String nameBefore, TuneType typeBefore, String name, TuneType type) {
+    /**
+     * A change to one of the piper's tunes: its name and type before, and after.
+     *
+     * @param version the tune's when proposed (Versions); null in a proposal from before versions
+     */
+    public record TuneChange(long id, String nameBefore, TuneType typeBefore, String name, TuneType type, Long version) {
     }
 
     /** Changes to tunes the piper has (builder note 32): their names and types, before and after. */
@@ -96,7 +100,7 @@ public class Proposals {
     }
 
     /** A tune to pause or unpause, by id, with its name for the piper to read. */
-    public record RotationTune(long id, String name) {
+    public record RotationTune(long id, String name, Long version) {
     }
 
     /**
@@ -252,7 +256,7 @@ public class Proposals {
             if (tune.isInRotation() == inRotation) {
                 already.add(tune.getName());
             } else {
-                change.add(new RotationTune(tuneId, tune.getName()));
+                change.add(new RotationTune(tuneId, tune.getName(), tune.getVersion()));
             }
         }
         if (change.isEmpty()) {
@@ -286,7 +290,7 @@ public class Proposals {
                 throw new IllegalArgumentException("\"" + name + "\" isn't a tune name");
             }
             if (!name.equals(tune.getName()) || type != tune.getType()) {
-                changes.add(new TuneChange(tune.getId(), tune.getName(), tune.getType(), name, type));
+                changes.add(new TuneChange(tune.getId(), tune.getName(), tune.getType(), name, type, tune.getVersion()));
             }
         }
         if (changes.isEmpty()) {
@@ -410,6 +414,9 @@ public class Proposals {
      */
     private Done applyRotation(ProposalEntity proposal) {
         RotationProposal preview = json.readValue(proposal.getPayload(), RotationProposal.class);
+        for (RotationTune tune : preview.tunes()) {
+            unchangedSince(tune.id(), tune.version());
+        }
         List<Long> changed = new ArrayList<>();
         for (RotationTune tune : preview.tunes()) {
             Optional<TuneEntity> now = stored.findOneById(tune.id());
@@ -459,6 +466,9 @@ public class Proposals {
      */
     private Done applyTuneChanges(ProposalEntity proposal) {
         TuneChanges preview = json.readValue(proposal.getPayload(), TuneChanges.class);
+        for (TuneChange change : preview.tunes()) {
+            unchangedSince(change.id(), change.version());
+        }
         List<ChangedTune> done = new ArrayList<>();
         for (TuneChange change : preview.tunes()) {
             Optional<TuneEntity> now = stored.findOneById(change.id());
@@ -494,6 +504,17 @@ public class Proposals {
         return new Done(text, back, List.of());
     }
 
+    /**
+     * Refuses the whole proposal if this tune has changed since it was proposed (on another device,
+     * say), before anything is done: a proposal is applied whole or not at all (builder note 50).
+     * One deleted since is passed over, as before; a proposal from before versions isn't checked.
+     */
+    private void unchangedSince(long tuneId, Long version) {
+        if (version != null) {
+            stored.findOneById(tuneId).ifPresent(now -> io.github.connor2110.pipepractice.api.Versions.check(version, now.getVersion()));
+        }
+    }
+
     /** Adds or changes the plan, through PlanService as the Plans screen does, checked again now. */
     private Done applyPlan(ProposalEntity proposal) {
         PlanProposal preview = json.readValue(proposal.getPayload(), PlanProposal.class);
@@ -502,9 +523,10 @@ public class Proposals {
             proposal.applied(json.writeValueAsString(new PlanMade(added, null)));
             return new Done("Saved " + added.name() + ".", 1, List.of());
         }
-        // As it is now: the piper may have changed it since Claude proposed this.
+        // As it is now, for Undo; and refused if it's changed since Claude proposed this (builder note 50).
         SessionPlanResponse before = plans.get(preview.planId());
-        SessionPlanResponse changed = plans.change(preview.planId(), preview.plan());
+        SessionPlanResponse changed = plans.change(preview.planId(), preview.plan(),
+                preview.before() == null ? null : preview.before().version());
         proposal.applied(json.writeValueAsString(new PlanMade(changed, before)));
         return new Done("Changed " + changed.name() + ".", 1, List.of());
     }

@@ -33,6 +33,10 @@ public class TuneEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** Changed with every save: a change from an older one is refused (Versions, migration V26). */
+    @jakarta.persistence.Version
+    private long version;
+
     @Column(nullable = false)
     private String name;
 
@@ -124,6 +128,10 @@ public class TuneEntity {
     public Tune toEngine(boolean advanced, boolean tuneKeys) {
         return new Tune(String.valueOf(id), name, type, Duration.ofSeconds(lengthSeconds), notes, inRotation,
                 advanced && focus, advanced && tuneKeys ? key : null);
+    }
+
+    public long getVersion() {
+        return version;
     }
 
     public Long getId() {

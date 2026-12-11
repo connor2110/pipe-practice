@@ -95,14 +95,17 @@ class TunesDatabaseTest {
 
     @Test
     void settingsAreReadAndReplaced() {
+        // Earlier tests may have saved the settings: each save is a new version (Versions).
+        mvc.get().uri("/settings").exchange();
+        long version = jdbc.queryForObject("SELECT version FROM settings WHERE account_id = 1", Long.class);
         assertThat(mvc.get().uri("/settings").exchange()).bodyJson()
                 .isStrictlyEqualTo("""
                         {"usualMinutes": 30, "targetDate": null, "targetName": null,
                          "usualLengths": {"MARCH_2_4": 110, "MARCH_3_4": 70, "MARCH_4_4": 95, "MARCH_6_8": 95,
                                           "MARCH_9_8": 70, "MARCH_12_8": 95,
                                           "STRATHSPEY": 65, "REEL": 50, "HORNPIPE": 95, "JIG_6_8": 65, "JIG_9_8": 65, "JIG_12_8": 65, "SLOW_AIR": 105},
-                         "piobaireachdLengths": {"SHORT": 420, "MEDIUM": 720, "LONG": 1200}, "advanced": false, "tuneKeys": false, "restSeconds": 120}
-                        """);
+                         "piobaireachdLengths": {"SHORT": 420, "MEDIUM": 720, "LONG": 1200}, "advanced": false, "tuneKeys": false, "restSeconds": 120, "version": %d}
+                        """.formatted(version));
 
         var replaced = mvc.put().uri("/settings").contentType(MediaType.APPLICATION_JSON)
                 .content("""
@@ -117,8 +120,8 @@ class TunesDatabaseTest {
                          "usualLengths": {"MARCH_2_4": 110, "MARCH_3_4": 70, "MARCH_4_4": 95, "MARCH_6_8": 95,
                                           "MARCH_9_8": 70, "MARCH_12_8": 95,
                                           "STRATHSPEY": 65, "REEL": 50, "HORNPIPE": 95, "JIG_6_8": 65, "JIG_9_8": 65, "JIG_12_8": 65, "SLOW_AIR": 105},
-                         "piobaireachdLengths": {"SHORT": 420, "MEDIUM": 720, "LONG": 1200}, "advanced": false, "tuneKeys": false, "restSeconds": 120}
-                        """);
+                         "piobaireachdLengths": {"SHORT": 420, "MEDIUM": 720, "LONG": 1200}, "advanced": false, "tuneKeys": false, "restSeconds": 120, "version": %d}
+                        """.formatted(version + 1));
         assertThat(mvc.put().uri("/settings").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"usualMinutes\": 0}").exchange()).hasStatus(HttpStatus.BAD_REQUEST);
         // A length over an hour is a typo.

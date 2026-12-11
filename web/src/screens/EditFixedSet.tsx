@@ -47,7 +47,7 @@ export function EditFixedSet({ set, tunes, types, lengths, date, onClose }: {
     setSaving(true)
     try {
       const body = { name: name.trim(), tuneIds, inRotation }
-      await (set ? api.changeFixedSet(set.id, body) : api.addFixedSet(body))
+      await (set ? api.changeFixedSet(set.id, body, set.version) : api.addFixedSet(body))
       onClose(true)
     } catch (error) {
       setSaving(false)
@@ -70,7 +70,7 @@ export function EditFixedSet({ set, tunes, types, lengths, date, onClose }: {
   async function pause() {
     if (!set) return
     try {
-      await api.changeFixedSet(set.id, { name: set.name, tuneIds: set.tuneIds, inRotation: false })
+      await api.changeFixedSet(set.id, { name: set.name, tuneIds: set.tuneIds, inRotation: false }, set.version)
       onClose(true)
     } catch (error) {
       setConfirming(false)

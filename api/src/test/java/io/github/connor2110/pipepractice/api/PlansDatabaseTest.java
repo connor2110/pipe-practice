@@ -172,7 +172,7 @@ class PlansDatabaseTest {
                   {"kind": "ANY_FIXED_SET", "format": null, "type": null, "size": null, "fixedSetId": null, "count": 1, "label": null, "minutes": null},
                   {"kind": "FIXED_SET", "format": null, "type": null, "size": null, "fixedSetId": %d, "count": 1, "label": null, "minutes": null},
                   {"kind": "TYPE", "format": null, "type": "PIOBAIREACHD", "size": 1, "fixedSetId": null, "count": 1, "label": null, "minutes": null}
-                ]}
+                ], "version": 0}
                 """.formatted(id(added), set));
     }
 

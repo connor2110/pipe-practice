@@ -34,6 +34,10 @@ public class FixedSetEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** Changed with every save: a change from an older one is refused (Versions, migration V26). */
+    @jakarta.persistence.Version
+    private long version;
+
     @Column(nullable = false)
     private String name;
 
@@ -90,6 +94,10 @@ public class FixedSetEntity {
     /** Archives it, or restores it: it's kept whole either way. */
     public void setArchived(boolean archived) {
         this.archived = archived;
+    }
+
+    public long getVersion() {
+        return version;
     }
 
     public Long getId() {

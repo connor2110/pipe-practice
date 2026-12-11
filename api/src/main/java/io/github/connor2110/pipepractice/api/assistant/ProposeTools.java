@@ -93,7 +93,7 @@ class ProposeTools {
                         .map(Map.class::cast)
                         .map(item -> new Proposals.TuneChange(item.get("tuneId") instanceof Number id ? id.longValue() : -1,
                                 null, null, item.get("name") == null ? null : String.valueOf(item.get("name")),
-                                item.get("type") == null ? null : TuneType.valueOf(String.valueOf(item.get("type")))))
+                                item.get("type") == null ? null : TuneType.valueOf(String.valueOf(item.get("type"))), null))
                         .toList();
                 return proposals.proposeTuneChanges(changes);
             }
