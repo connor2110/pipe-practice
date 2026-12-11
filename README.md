@@ -133,3 +133,7 @@ cli/build/install/pipe-practice/bin/pipe-practice log       -r samples/repertoir
 
 © Connor Jardine. All rights reserved. The source is shown for reference and is not
 licensed for reuse.
+
+Third-party files keep their own licences, as their headers say: the Gradle wrapper
+(`gradlew`, `gradlew.bat`, `gradle/wrapper/`, here and in `android/`) and the Android project
+Google's Bubblewrap generated in `android/` are under the Apache License 2.0.

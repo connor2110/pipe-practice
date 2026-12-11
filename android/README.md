@@ -48,9 +48,18 @@ phone), both signed with the upload key; neither is committed. It needs:
   `~/tools/jdk-17.0.11+9` and `~/tools/android-sdk`); Bubblewrap needs 17 exactly.
 - Node, for `npx @bubblewrap/cli`.
 
+Dependencies come from Maven Central, as for the rest of the repository, and from Google's
+Maven only for the groups that are only there (`com.android.*`, `com.google.*`,
+`androidx.*`): `build.gradle` says so, and never uses jcenter.
+
 Before a new release, raise `appVersionCode` (and `appVersionName`) in
 `twa-manifest.json`, then run `npx @bubblewrap/cli@1.28.1 update` here so the project
-matches it. Play refuses a bundle whose version code it has seen.
+matches it. Play refuses a bundle whose version code it has seen. `update` writes
+Bubblewrap's own `build.gradle` back, with jcenter: put the repositories back as they were
+(`git diff build.gradle`); `build.ps1` refuses to build until they are.
+
+The generated files are Google's template, under the Apache License 2.0 (their headers,
+and the repository's README).
 
 ## Getting it on Google Play
 

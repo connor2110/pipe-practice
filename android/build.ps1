@@ -13,6 +13,12 @@ if (-not (Test-Path $store) -or -not (Test-Path $passFile)) {
     throw "No upload key in $KeyDir (see README.md)"
 }
 
+# "bubblewrap update" writes Bubblewrap's own build.gradle back, with jcenter and an open Google
+# Maven; this repository resolves from Maven Central and Google's Maven for its groups only.
+if (Select-String -Path (Join-Path $PSScriptRoot 'build.gradle') -Pattern 'jcenter\(\)|google\(\)' -Quiet) {
+    throw 'build.gradle has jcenter() or an open google(): put back the repositories (README.md, "Build")'
+}
+
 $secure = Get-Content $passFile | ConvertTo-SecureString
 $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
 try {

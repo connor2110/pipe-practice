@@ -19,8 +19,16 @@
 buildscript {
 
     repositories {
-        google()
-        jcenter()
+        // Maven Central, as the rest of the repository; Google's Maven only for what's only
+        // there (the Android Gradle plugin, AndroidX, the browser helper). Never jcenter.
+        google {
+            content {
+                includeGroupByRegex 'com[.]android([.].*)?'
+                includeGroupByRegex 'com[.]google[.].*'
+                includeGroupByRegex 'androidx[.].*'
+            }
+        }
+        mavenCentral()
     }
     dependencies {
         classpath 'com.android.tools.build:gradle:8.9.1'
@@ -32,8 +40,16 @@ buildscript {
 
 allprojects {
     repositories {
-        google()
-        jcenter()
+        // Maven Central, as the rest of the repository; Google's Maven only for what's only
+        // there (the Android Gradle plugin, AndroidX, the browser helper). Never jcenter.
+        google {
+            content {
+                includeGroupByRegex 'com[.]android([.].*)?'
+                includeGroupByRegex 'com[.]google[.].*'
+                includeGroupByRegex 'androidx[.].*'
+            }
+        }
+        mavenCentral()
     }
 }
 
