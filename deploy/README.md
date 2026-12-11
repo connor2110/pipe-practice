@@ -25,6 +25,39 @@ it could read and change everything. So on the server the API refuses to start w
 1. A pull request merges to main.
 2. CI builds the images and pushes them to GitHub's registry, `ghcr.io/connor2110/pipe-practice/api` and `/web`, tagged with the commit and `latest`. GitHub's own token signs in: no long-lived keys.
 3. Within 5 minutes the server's `deploy.sh` pulls them and restarts what changed. The API runs any new migrations as it starts.
+   When the new API image has migrations the database hasn't had, `deploy.sh` first takes a backup
+   (`backup.sh`, checked as always). If that fails it deploys nothing, and the old version keeps
+   running.
+
+**When a deploy fails** (the pull, that backup, or the new containers never healthy), `deploy.sh`
+exits with an error, which `journalctl -u birl-deploy` shows. It also sends CloudWatch
+`DeployFailed` = 1, and the `birl-deploy-failed` alarm (`infra/alerts.tf`) emails Connor. Before
+that alarm, nothing told him unless the failure took the API down: the site-down check asks
+`/api/health` through Caddy, so it sees the API, not just the page.
+
+## Going back
+
+Every image is tagged with its commit's first 12 characters as well as `latest`, so an earlier
+release can be run again. On the server, in `/opt/birl`:
+
+1. **Pin the earlier release.** Find its commit on GitHub (main's history), then:
+   ```
+   echo 'BIRL_VERSION=1a2b3c4d5e6f' | sudo birl-set-env
+   sudo ./deploy.sh
+   ```
+   `deploy.sh` now pulls and runs that commit's images, and keeps to them every 5 minutes.
+2. **Back to the newest**, once the fix is out: set `BIRL_VERSION=latest` the same way, and run
+   `sudo ./deploy.sh`.
+3. **If the database has already been changed** (the bad release had a migration): the earlier
+   release still runs on it, because migrations only add (the rule in the repository's CLAUDE.md),
+   and Flyway leaves alone the migrations it doesn't know. CI checks this on every pull request
+   (the `production-stack` job's "Going back" step), with the release before. Only if a migration
+   itself did damage: restore the backup `deploy.sh` took just before it ("Restoring for real",
+   below). Logs made since that backup are lost.
+
+Tried: CI's "Going back" step runs these same Compose commands on every pull request. It pins the
+API to the published `latest` (the release before), checks it's healthy and reads the data, then
+goes back to the new images. Not tried on the live server.
 
 The packages must be public for the server to pull them without a key. After the first publish, set each one to public in the repository's Packages settings. Alternatively, keep them private and give the server a read-only token.
 
