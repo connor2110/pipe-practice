@@ -171,6 +171,24 @@ jobs:
           ./restore-test.sh | tee "$RUNNER_TEMP/restore.txt"
           grep -q '1 tunes' "$RUNNER_TEMP/restore.txt"
 
+      # Going back (deploy/README.md, "Going back"; builder note 53, A), as the server would: pin
+      # BIRL_VERSION to the release before this one (the published "latest"), and it must start and
+      # work on the database this one has just migrated (migrations only add, so it can); then back.
+      - name: Going back, the release before this one runs on this one's database
+        working-directory: deploy
+        run: |
+          docker pull --quiet ghcr.io/connor2110/pipe-practice/api:latest
+          BIRL_IMAGES=ghcr.io/connor2110/pipe-practice BIRL_VERSION=latest \
+            docker compose -f compose.prod.yaml --env-file .env up -d --wait api
+          docker inspect --format '{{.Config.Image}}' "$(docker compose -f compose.prod.yaml --env-file .env ps -q api)" \
+            | grep -q 'ghcr.io/connor2110/pipe-practice/api:latest'
+          curl --fail --silent --insecure https://localhost/api/health
+          curl --fail --silent --insecure https://localhost/api/tune-types | grep -q PIOBAIREACHD
+          docker compose -f compose.prod.yaml --env-file .env up -d --wait api
+          docker inspect --format '{{.Config.Image}}' "$(docker compose -f compose.prod.yaml --env-file .env ps -q api)" \
+            | grep -q 'local/api:ci'
+          curl --fail --silent --insecure https://localhost/api/health
+
       - name: www goes to the bare address, and Google gets the return address under /api
         working-directory: deploy
         run: |

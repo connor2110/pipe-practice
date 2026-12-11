@@ -141,3 +141,22 @@ resource "aws_cloudwatch_metric_alarm" "server_silent" {
   alarm_actions       = [aws_sns_topic.server_alarms.arn]
   ok_actions          = [aws_sns_topic.server_alarms.arn]
 }
+
+# A deploy that failed (builder note 53, A): deploy.sh sends DeployFailed every run, 1 when it
+# failed (the backup before new migrations, the pull, or the new containers never healthy). The
+# site-down check sees the API only if the failure took it down; this one sees a deploy that left
+# the old version running.
+resource "aws_cloudwatch_metric_alarm" "deploy_failed" {
+  alarm_name          = "birl-deploy-failed"
+  alarm_description   = "A deploy of Birl failed: journalctl -u birl-deploy on the server says why"
+  namespace           = "Birl"
+  metric_name         = "DeployFailed"
+  statistic           = "Maximum"
+  period              = 300
+  evaluation_periods  = 1
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  threshold           = 1
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.server_alarms.arn]
+  ok_actions          = [aws_sns_topic.server_alarms.arn]
+}
