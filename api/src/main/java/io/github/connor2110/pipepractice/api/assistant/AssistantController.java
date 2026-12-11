@@ -84,12 +84,18 @@ class AssistantController {
     private final Proposals proposals;
     private final AssistantAllowance allowance;
     private final SharedTuneLists shared;
+    private final io.github.connor2110.pipepractice.api.account.RateLimits limits;
+    private final io.github.connor2110.pipepractice.api.account.CurrentAccount current;
 
-    AssistantController(Assistant assistant, Proposals proposals, AssistantAllowance allowance, SharedTuneLists shared) {
+    AssistantController(Assistant assistant, Proposals proposals, AssistantAllowance allowance, SharedTuneLists shared,
+            io.github.connor2110.pipepractice.api.account.RateLimits limits,
+            io.github.connor2110.pipepractice.api.account.CurrentAccount current) {
         this.assistant = assistant;
         this.proposals = proposals;
         this.allowance = allowance;
         this.shared = shared;
+        this.limits = limits;
+        this.current = current;
     }
 
     /** Settings' "Delete the tune lists I've shared": all of them, at once. Works with the assistant off too. */
@@ -111,10 +117,25 @@ class AssistantController {
      * The piper's message, answered. It takes one of the month's messages (none left is a 429,
      * saying when they start again); one that never reached Claude is given back, and one that did
      * is kept, with what it used, whatever failed after. The file is read
-     * first, so one Birl can't read costs nothing.
+     * first, so one Birl can't read costs nothing. One message at a time for each piper (builder note
+     * 51, A): another sent while the assistant is still answering is refused (a 429) before it takes
+     * from the monthly allowance.
      */
     @PostMapping("/messages")
     MessageReply message(@Valid @RequestBody MessageRequest body) {
+        long account = current.id();
+        if (!limits.startAsking(account)) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                    io.github.connor2110.pipepractice.api.account.RateLimits.ASSISTANT_BUSY);
+        }
+        try {
+            return answer(body);
+        } finally {
+            limits.doneAsking(account);
+        }
+    }
+
+    private MessageReply answer(MessageRequest body) {
         if (!on()) {
             throw new ConflictException("The assistant isn't switched on here");
         }
