@@ -11,6 +11,10 @@ spring:
     hibernate:
       ddl-auto: validate
     open-in-view: false
+    properties:
+      # A statement slower than half a second is logged (builder note 51, C), as its SQL with "?"
+      # for each value: no tune names or personal data, as the privacy notice says of the log.
+      hibernate.log_slow_query: 500
   mvc:
     problemdetails:
       enabled: true
@@ -23,6 +27,18 @@ spring:
 springdoc:
   swagger-ui:
     path: /docs
+
+# Timings inside the app (builder note 51, C): every endpoint, each call to Claude, the database
+# pool. On a port of their own, which nginx and Caddy never pass on: on the server it's published
+# to the server itself only (deploy/compose.prod.yaml), for deploy/metrics.sh. Only health and
+# metrics, never the environment or anything else.
+management:
+  server:
+    port: ${BIRL_MANAGEMENT_PORT:8081}
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics
 
 # Behind the web app's nginx (and Caddy), the API learns its public address from the forwarded
 # headers: https, the domain, and the /api it's served under. Sign-in's callback address is built

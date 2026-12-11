@@ -43,7 +43,9 @@ class SecurityConfig {
         CookieCsrfTokenRepository tokens = CookieCsrfTokenRepository.withHttpOnlyFalse();
         tokens.setCookiePath("/");
         http.authorizeHttpRequests(requests -> requests
-                        .requestMatchers("/health", "/account", "/error").permitAll()
+                        // /actuator is served only on the management port, never the public one
+                        // (application.yaml): there, the server's own metrics script reads it.
+                        .requestMatchers("/health", "/account", "/error", "/actuator/**").permitAll()
                         .anyRequest().authenticated())
                 // The app asks the API, so a request without a session is told so, not redirected.
                 .exceptionHandling(errors -> errors.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
