@@ -93,6 +93,13 @@ jobs:
           docker build -t local/api:ci .
           docker build -t local/web:ci web
 
+      # Something on GitHub's runner sometimes holds 443 already (10 Dec 2026: Caddy failed with
+      # "address already in use" in four runs out of nine). Say what, then free 80 and 443.
+      - name: Free ports 80 and 443
+        run: |
+          sudo ss -ltnp '( sport = :80 or sport = :443 )' || true
+          sudo fuser -k -n tcp 80 443 || true
+
       - name: Start the stack
         working-directory: deploy
         run: |
