@@ -28,7 +28,7 @@ beforeEach(() => {
 })
 
 test('a date to be ready for needs a name, and says how far off its fortnight is', async () => {
-  render(<Settings date="2026-12-05" onClose={vi.fn()} />)
+  render(<Settings date="2026-12-05" onClose={vi.fn()} initialTab="dates" />)
 
   const dateField = await screen.findByLabelText('Date')
   await userEvent.type(dateField, '2026-12-12')
@@ -186,4 +186,35 @@ test('saves send the version they were made from, and a save after another devic
   await userEvent.type(minutes, '0')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(await screen.findByText('This was changed on another device. Reload to see the latest.')).toBeInTheDocument()
+})
+
+// Builder note 55: three tabs, opening on Practice; the arrow keys move between them; a change
+// not yet saved on Practice is kept while another tab is open; Save isn't on Account.
+test('Settings has three tabs, and a change not yet saved is kept while another is open', async () => {
+  render(<Settings date="2026-12-05" onClose={vi.fn()} />)
+
+  const tabs = await screen.findAllByRole('tab')
+  expect(tabs.map((tab) => tab.textContent)).toEqual(['Practice', 'Dates', 'Account'])
+  expect(screen.getByRole('tab', { name: 'Practice' })).toHaveAttribute('aria-selected', 'true')
+  expect(screen.getByRole('tablist', { name: 'Settings' })).toBeInTheDocument()
+
+  const minutes = screen.getByRole('spinbutton', { name: 'Usual session length, in minutes' })
+  await userEvent.clear(minutes)
+  await userEvent.type(minutes, '45')
+
+  await userEvent.click(screen.getByRole('tab', { name: 'Account' }))
+  expect(screen.getByRole('tab', { name: 'Account' })).toHaveAttribute('aria-selected', 'true')
+  expect(screen.queryByRole('spinbutton', { name: 'Usual session length, in minutes' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
+
+  // The arrow keys: left from Account is Dates, Home is Practice.
+  await userEvent.keyboard('{ArrowLeft}')
+  expect(screen.getByRole('tab', { name: 'Dates' })).toHaveAttribute('aria-selected', 'true')
+  expect(screen.getByRole('tab', { name: 'Dates' })).toHaveFocus()
+  expect(screen.getByRole('textbox', { name: 'Name' })).toBeInTheDocument()
+  await userEvent.keyboard('{Home}')
+
+  expect(screen.getByRole('spinbutton', { name: 'Usual session length, in minutes' })).toHaveValue(45)
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(saved).toEqual([expect.objectContaining({ usualMinutes: 45 })]))
 })

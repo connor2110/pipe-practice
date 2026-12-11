@@ -32,11 +32,18 @@ export function daysBefore(date: string, days: number): string {
  * length of each tune type and of a short, medium and long piobaireachd (what a new tune starts
  * with), and the version. Opened from Progress.
  */
-export function Settings({ date, backTo = 'Progress', onClose }: {
+/** Settings' three tabs (builder note 55; DESIGN.md, "Settings in three tabs"). */
+export type SettingsTab = 'practice' | 'dates' | 'account'
+
+const TABS: [SettingsTab, string][] = [['practice', 'Practice'], ['dates', 'Dates'], ['account', 'Account']]
+
+export function Settings({ date, backTo = 'Progress', onClose, initialTab = 'practice' }: {
   date: string
   /** The screen "Back" returns to: Progress, where a phone opens Settings, or the sidebar's last. */
   backTo?: string
   onClose: () => void
+  /** The tab it opens on: Practice, unless (as Tonight's date block will) asked for Dates. */
+  initialTab?: SettingsTab
 }) {
   const loaded = useLoad(() => Promise.all([api.settings(), api.tuneTypes()]), 'settings')
   // The admin's jobs (the review of tune names pipers added, and the lists they shared), at the
@@ -63,10 +70,10 @@ export function Settings({ date, backTo = 'Progress', onClose }: {
   }
   const [settings, types] = loaded.value
   return <SettingsForm settings={settings} types={types} date={date} backTo={backTo} onClose={onClose}
-    admin={admin} onReview={() => setViewing('review')} onShared={() => setViewing('shared')} />
+    admin={admin} onReview={() => setViewing('review')} onShared={() => setViewing('shared')} initialTab={initialTab} />
 }
 
-function SettingsForm({ settings, types, date, backTo, onClose, admin, onReview, onShared }: {
+function SettingsForm({ settings, types, date, backTo, onClose, admin, onReview, onShared, initialTab }: {
   settings: SettingsData
   types: TuneTypeInfo[]
   date: string
@@ -78,7 +85,9 @@ function SettingsForm({ settings, types, date, backTo, onClose, admin, onReview,
   onReview: () => void
   /** Opens the tune lists pipers shared (the admin's). */
   onShared: () => void
+  initialTab: SettingsTab
 }) {
+  const [tab, setTab] = useState<SettingsTab>(initialTab)
   const [usualMinutes, setUsualMinutes] = useState(settings.usualMinutes)
   const [targetName, setTargetName] = useState(settings.targetName ?? '')
   const [targetDate, setTargetDate] = useState(settings.targetDate ?? '')
@@ -138,120 +147,168 @@ function SettingsForm({ settings, types, date, backTo, onClose, admin, onReview,
     }
   }
 
-  return (
-    <main className="screen">
-      <button type="button" className="link-button" onClick={onClose}>Back to {backTo}</button>
-      <h1 className="title">Settings</h1>
-
-      <section className="settings-row" aria-label="Usual session length">
-        <label className="field">
-          <span className="field-label">Usual session length, in minutes</span>
-          <input className="text-input figures length-input" type="number" min={5} max={600} value={usualMinutes}
-            onChange={(event) => setUsualMinutes(Number(event.target.value) || 0)} />
-        </label>
-      </section>
-
-      <section className="settings-row" aria-label="Rest between items">
-        <div className="switch-row">
-          <span className="block-text">
-            <span>Rest between items</span>
-            <span className="secondary block-detail">Between every two items of a session. It counts towards the time.</span>
-          </span>
-          <span className="stepper">
-            <button type="button" className="chip" aria-label="Half a minute less rest" disabled={restSeconds <= 0}
-              onClick={() => setRestSeconds(Math.max(0, restSeconds - 30))}><Minus size={18} aria-hidden="true" /></button>
-            <span className="figures stepper-value rest-value">{restSeconds === 0 ? 'Off' : minutesAndSeconds(restSeconds)}</span>
-            <button type="button" className="chip" aria-label="Half a minute more rest" disabled={restSeconds >= 600}
-              onClick={() => setRestSeconds(Math.min(600, restSeconds + 30))}><Plus size={18} aria-hidden="true" /></button>
-          </span>
-        </div>
-      </section>
-
-      <section className="settings-row" aria-label="A date to be ready for">
-        <h2 className="block-label group-heading">A date to be ready for</h2>
-        <label className="field">
-          <span className="field-label">Name</span>
-          <input className="text-input" type="text" value={targetName} placeholder="Winter competition"
-            onChange={(event) => setTargetName(event.target.value)} />
-        </label>
-        <label className="field">
-          <span className="field-label">Date</span>
-          <input className="text-input" type="date" value={targetDate} onChange={(event) => setTargetDate(event.target.value)} />
-        </label>
-        {hasDate && <DateNote date={date} target={targetDate} />}
-        {hasDate !== (targetName.trim() !== '') && (
-          <p className="secondary">{hasDate ? 'Give the date a name.' : 'Choose the date as well.'}</p>
-        )}
-        {(hasDate || targetName !== '') && (
-          <button type="button" className="link-button" onClick={() => {
-            setTargetDate('')
-            setTargetName('')
-          }}>Remove the date</button>
-        )}
-      </section>
-
-      <section className="settings-row" aria-label="Usual lengths by type">
-        <h2 className="block-label group-heading">Usual lengths by type</h2>
-        <p className="secondary">What a new tune starts with. Changing one doesn't change tunes you've already added.</p>
-        <ul className="hairline-list">
-          {types.filter((type) => type.type !== 'PIOBAIREACHD').map((type) => (
-            <li key={type.type} className="tune-row">
-              <LengthRow label={type.name.charAt(0).toUpperCase() + type.name.slice(1)}
-                name={`Usual length of a ${type.name}`} seconds={lengths[type.type] ?? type.defaultLengthSeconds ?? 0}
-                onChange={(seconds) => setLengths({ ...lengths, [type.type]: seconds })}
-                onReadable={(ok) => readable(type.type, ok)} />
-            </li>
-          ))}
-          {SIZES.map(([size, word]) => (
-            <li key={size} className="tune-row">
-              <LengthRow label={`${word.charAt(0).toUpperCase() + word.slice(1)} piobaireachd`}
-                name={`Usual length of a ${word} piobaireachd`} seconds={sizes[size] ?? 0}
-                onChange={(seconds) => setSizes({ ...sizes, [size]: seconds })}
-                onReadable={(ok) => readable(size, ok)} />
-            </li>
-          ))}
-        </ul>
-        {!sizesInOrder && <p className="secondary">A short piobaireachd must be shorter than a medium one, and a medium one shorter than a long one.</p>}
-      </section>
-
-      <section className="settings-row" aria-label="Advanced">
-        <label className="field switch-row">
-          <span>Advanced</span>
-          <input type="checkbox" role="switch" checked={advanced} onChange={(event) => setAdvanced(event.target.checked)} />
-        </label>
-        <p className="secondary">
-          Focus tunes: mark a tune you're polishing and it comes up about twice as often as the rest of its type.
-          Timed blocks: a warm-up or technique in a plan, with a countdown.
-        </p>
-        {advanced && (
-          <>
-            <label className="field switch-row">
-              <span>Tune keys</span>
-              <input type="checkbox" role="switch" checked={tuneKeys} onChange={(event) => setTuneKeys(event.target.checked)} />
-            </label>
-            <p className="secondary">
-              Give each tune its key (A, D, B minor or G). A set of one type, such as two 6/8 marches, then comes in
-              different keys where it can. MSRs and hornpipe and jigs are left as they are.
-            </p>
-          </>
-        )}
-      </section>
-
-      <AccountRow date={date} />
-      <HomeScreen />
-      <p className="secondary">Version {__APP_VERSION__}</p>
+  // Save, and what it says, under the settings it saves: on Practice, and on Dates while the one date
+  // is still saved with the rest (until the dates of builder note 54 save themselves).
+  const saveRow = (
+    <>
       {problem && <p role="alert">{problem}</p>}
       {saved && <p role="status">Saved.</p>}
       <button type="button" className="primary-button" disabled={saving || !ready} onClick={save}>
         {saving ? 'Saving…' : 'Save'}
       </button>
-      {admin && (
-        <>
-          <button type="button" className="link-button" onClick={onReview}>Tune names to review</button>
-          <button type="button" className="link-button" onClick={onShared}>Shared tune lists</button>
-        </>
-      )}
+    </>
+  )
+
+  return (
+    <main className="screen">
+      <button type="button" className="link-button" onClick={onClose}>Back to {backTo}</button>
+      <h1 className="title">Settings</h1>
+      <Tabs tab={tab} onTab={setTab} />
+
+      {/* Every tab stays in the page, hidden when it isn't showing, so a change not yet saved on
+          Practice (a length half typed, say) is kept while another tab is open (builder note 55). */}
+      <div role="tabpanel" id="settings-practice" aria-labelledby="settings-tab-practice" hidden={tab !== 'practice'}>
+        <section className="settings-row" aria-label="Usual session length">
+          <label className="field">
+            <span className="field-label">Usual session length, in minutes</span>
+            <input className="text-input figures length-input" type="number" min={5} max={600} value={usualMinutes}
+              onChange={(event) => setUsualMinutes(Number(event.target.value) || 0)} />
+          </label>
+        </section>
+
+        <section className="settings-row" aria-label="Rest between items">
+          <div className="switch-row">
+            <span className="block-text">
+              <span>Rest between items</span>
+              <span className="secondary block-detail">Between every two items of a session. It counts towards the time.</span>
+            </span>
+            <span className="stepper">
+              <button type="button" className="chip" aria-label="Half a minute less rest" disabled={restSeconds <= 0}
+                onClick={() => setRestSeconds(Math.max(0, restSeconds - 30))}><Minus size={18} aria-hidden="true" /></button>
+              <span className="figures stepper-value rest-value">{restSeconds === 0 ? 'Off' : minutesAndSeconds(restSeconds)}</span>
+              <button type="button" className="chip" aria-label="Half a minute more rest" disabled={restSeconds >= 600}
+                onClick={() => setRestSeconds(Math.min(600, restSeconds + 30))}><Plus size={18} aria-hidden="true" /></button>
+            </span>
+          </div>
+        </section>
+
+        <section className="settings-row" aria-label="Usual lengths by type">
+          <h2 className="block-label group-heading">Usual lengths by type</h2>
+          <p className="secondary">What a new tune starts with. Changing one doesn't change tunes you've already added.</p>
+          <ul className="hairline-list">
+            {types.filter((type) => type.type !== 'PIOBAIREACHD').map((type) => (
+              <li key={type.type} className="tune-row">
+                <LengthRow label={type.name.charAt(0).toUpperCase() + type.name.slice(1)}
+                  name={`Usual length of a ${type.name}`} seconds={lengths[type.type] ?? type.defaultLengthSeconds ?? 0}
+                  onChange={(seconds) => setLengths({ ...lengths, [type.type]: seconds })}
+                  onReadable={(ok) => readable(type.type, ok)} />
+              </li>
+            ))}
+            {SIZES.map(([size, word]) => (
+              <li key={size} className="tune-row">
+                <LengthRow label={`${word.charAt(0).toUpperCase() + word.slice(1)} piobaireachd`}
+                  name={`Usual length of a ${word} piobaireachd`} seconds={sizes[size] ?? 0}
+                  onChange={(seconds) => setSizes({ ...sizes, [size]: seconds })}
+                  onReadable={(ok) => readable(size, ok)} />
+              </li>
+            ))}
+          </ul>
+          {!sizesInOrder && <p className="secondary">A short piobaireachd must be shorter than a medium one, and a medium one shorter than a long one.</p>}
+        </section>
+
+        <section className="settings-row" aria-label="Advanced">
+          <label className="field switch-row">
+            <span>Advanced</span>
+            <input type="checkbox" role="switch" checked={advanced} onChange={(event) => setAdvanced(event.target.checked)} />
+          </label>
+          <p className="secondary">
+            Focus tunes: mark a tune you're polishing and it comes up about twice as often as the rest of its type.
+            Timed blocks: a warm-up or technique in a plan, with a countdown.
+          </p>
+          {advanced && (
+            <>
+              <label className="field switch-row">
+                <span>Tune keys</span>
+                <input type="checkbox" role="switch" checked={tuneKeys} onChange={(event) => setTuneKeys(event.target.checked)} />
+              </label>
+              <p className="secondary">
+                Give each tune its key (A, D, B minor or G). A set of one type, such as two 6/8 marches, then comes in
+                different keys where it can. MSRs and hornpipe and jigs are left as they are.
+              </p>
+            </>
+          )}
+        </section>
+
+        {tab === 'practice' && saveRow}
+      </div>
+
+      <div role="tabpanel" id="settings-dates" aria-labelledby="settings-tab-dates" hidden={tab !== 'dates'}>
+        <section className="settings-row" aria-label="A date to be ready for">
+          <h2 className="block-label group-heading">A date to be ready for</h2>
+          <label className="field">
+            <span className="field-label">Name</span>
+            <input className="text-input" type="text" value={targetName} placeholder="Winter competition"
+              onChange={(event) => setTargetName(event.target.value)} />
+          </label>
+          <label className="field">
+            <span className="field-label">Date</span>
+            <input className="text-input" type="date" value={targetDate} onChange={(event) => setTargetDate(event.target.value)} />
+          </label>
+          {hasDate && <DateNote date={date} target={targetDate} />}
+          {hasDate !== (targetName.trim() !== '') && (
+            <p className="secondary">{hasDate ? 'Give the date a name.' : 'Choose the date as well.'}</p>
+          )}
+          {(hasDate || targetName !== '') && (
+            <button type="button" className="link-button" onClick={() => {
+              setTargetDate('')
+              setTargetName('')
+            }}>Remove the date</button>
+          )}
+        </section>
+
+        {tab === 'dates' && saveRow}
+      </div>
+
+      <div role="tabpanel" id="settings-account" aria-labelledby="settings-tab-account" hidden={tab !== 'account'}>
+        <AccountRow date={date} />
+        <HomeScreen />
+        <p className="secondary">Version {__APP_VERSION__}</p>
+        {admin && (
+          <>
+            <button type="button" className="link-button" onClick={onReview}>Tune names to review</button>
+            <button type="button" className="link-button" onClick={onShared}>Shared tune lists</button>
+          </>
+        )}
+      </div>
     </main>
+  )
+}
+
+/**
+ * The tab row under Settings' title: three words with a line under the one showing, not the
+ * bottom bar's icons. A screen reader hears tabs; the arrow keys, Home and End move between them.
+ */
+function Tabs({ tab, onTab }: { tab: SettingsTab; onTab: (tab: SettingsTab) => void }) {
+  function key(event: React.KeyboardEvent, index: number) {
+    const to = event.key === 'ArrowRight' ? (index + 1) % TABS.length
+      : event.key === 'ArrowLeft' ? (index + TABS.length - 1) % TABS.length
+        : event.key === 'Home' ? 0 : event.key === 'End' ? TABS.length - 1 : null
+    if (to === null) return
+    event.preventDefault()
+    const next = TABS[to]?.[0] ?? 'practice'
+    onTab(next)
+    document.getElementById(`settings-tab-${next}`)?.focus()
+  }
+  return (
+    <div className="settings-tabs" role="tablist" aria-label="Settings">
+      {TABS.map(([name, word], index) => (
+        <button key={name} type="button" role="tab" id={`settings-tab-${name}`} aria-controls={`settings-${name}`}
+          aria-selected={tab === name} tabIndex={tab === name ? 0 : -1} className="settings-tab"
+          onClick={() => onTab(name)} onKeyDown={(event) => key(event, index)}>
+          {word}
+        </button>
+      ))}
+    </div>
   )
 }
 
