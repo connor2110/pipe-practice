@@ -68,6 +68,10 @@ services:
       # The admin (tune names to review, shared lists): their account number(s), comma-separated.
       # Unset, nobody is an admin.
       BIRL_ADMIN_ACCOUNTS: ${BIRL_ADMIN_ACCOUNTS:-}
+      # The Admin tab's pipers (builder note 57): off until the privacy notice says Connor looks at
+      # them; and the demo account's number, which isn't counted.
+      BIRL_ADMIN_PIPERS: ${BIRL_ADMIN_PIPERS:-false}
+      BIRL_DEMO_ACCOUNTS: ${BIRL_DEMO_ACCOUNTS:-}
     volumes:
       - ./tune-names:/tune-names:ro
     depends_on:
