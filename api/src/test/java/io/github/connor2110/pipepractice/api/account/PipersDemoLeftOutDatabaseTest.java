@@ -15,11 +15,12 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 /**
  * The demo account (BIRL_DEMO_ACCOUNTS) isn't a piper's: it's left out of the Admin tab's figures and
- * table (builder note 57). Account 2 here is the demo. All data is made up.
+ * table (builder note 57). The demo here is account 900002, set by hand: the tests share one database, so
+ * account numbers from sign-in depend on the tests before. All data is made up.
  */
 @DatabaseTest
 @TestPropertySource(properties = {"GOOGLE_CLIENT_ID=made-up-client", "GOOGLE_CLIENT_SECRET=made-up-secret",
-    "BIRL_ADMIN_ACCOUNTS=1", "BIRL_ADMIN_PIPERS=true", "BIRL_DEMO_ACCOUNTS=2"})
+    "BIRL_ADMIN_ACCOUNTS=1", "BIRL_ADMIN_PIPERS=true", "BIRL_DEMO_ACCOUNTS=900002"})
 class PipersDemoLeftOutDatabaseTest {
 
     private static final ClientRegistration GOOGLE = CommonOAuth2Provider.GOOGLE.getBuilder("google")
@@ -38,9 +39,9 @@ class PipersDemoLeftOutDatabaseTest {
     void theDemoAccountIsntCounted() {
         Tables.empty(jdbc);
         accounts.signIn("GOOGLE", "made-up-admin", "admin@example.com", "Made-up Admin");
-        accounts.signIn("GOOGLE", "made-up-demo", "demo@example.com", "Made-up Demo");
+        jdbc.update("INSERT INTO account (id, provider, subject, email, name) VALUES "
+                + "(900002, 'GOOGLE', 'made-up-demo', 'demo@example.com', 'Made-up Demo')");
         accounts.signIn("GOOGLE", "made-up-a", "a@example.com", "Made-up A");
-        assertThat(jdbc.queryForObject("SELECT id FROM account WHERE subject = 'made-up-demo'", Long.class)).isEqualTo(2);
 
         var answer = mvc.get().uri("/admin/pipers")
                 .with(oidcLogin().clientRegistration(GOOGLE).idToken(token -> token.subject("made-up-admin"))).exchange();
