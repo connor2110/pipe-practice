@@ -210,6 +210,9 @@ jobs:
           printf 'FROM local/api:ci\nCOPY app.jar /app/app.jar\n' > "$work/Dockerfile"
           docker build --quiet -t local/api:ci-next "$work"
           printf 'FROM local/api:ci\nUSER root\nRUN rm /app/app.jar\n' | docker build --quiet -t local/api:ci-broken -
+          # BIRL_VERSION names the web image too: the same web app under the two new tags.
+          docker tag local/web:ci local/web:ci-next
+          docker tag local/web:ci local/web:ci-broken
           api() {
             docker inspect --format '{{.Config.Image}}' "$(docker compose -f compose.prod.yaml --env-file .env ps -q api)"
           }
