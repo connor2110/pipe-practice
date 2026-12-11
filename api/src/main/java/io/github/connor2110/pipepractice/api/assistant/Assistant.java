@@ -291,6 +291,15 @@ public class Assistant {
                             + (planReplaced ? " (as this one replaced the last)." : ".");
                 }
                 if (proposal.tunes() != null) {
+                    // The card's own figures, so the words match it: the model once said "27 tunes"
+                    // over a card adding 29, and told the piper about a call that had failed (the
+                    // demo, 11 Dec 2026).
+                    int adding = proposal.tunes().tunes().size();
+                    int have = proposal.tunes().alreadyHave() == null ? 0 : proposal.tunes().alreadyHave().size();
+                    note += " The card adds " + adding + (adding == 1 ? " tune" : " tunes")
+                            + (have > 0 ? " and leaves out " + have + " the piper already has" : "")
+                            + ": give those figures, never your own count. Don't mention a call that failed or a "
+                            + "proposal this one replaced: the piper sees only this card.";
                     note += (replaced ? " It replaces your earlier tune proposal in this message, which the piper won't see."
                             : "") + " If any tune from the list is missing from it, call propose_tunes again with the whole "
                             + "list: that replaces this one. Never ask the piper whether to send the rest.";

@@ -302,6 +302,25 @@ class ModelEval {
         if (tuneProposals > 1) {
             notes.add("showed the piper " + tuneProposals + " tune proposals, not one");
         }
+        // The words match the card (the demo, 11 Dec 2026: "27 tunes" over a card adding 29), and
+        // say nothing of a call that failed.
+        reply.proposals().stream().filter(proposal -> proposal.tunes() != null).reduce((a, b) -> b).ifPresent(card -> {
+            int adding = card.tunes().tunes().size();
+            int have = card.tunes().alreadyHave() == null ? 0 : card.tunes().alreadyHave().size();
+            java.util.regex.Matcher said = java.util.regex.Pattern.compile("(\\d+) tunes?\\b").matcher(reply.text());
+            while (said.find()) {
+                int n = Integer.parseInt(said.group(1));
+                if (n != adding && n != have && n != adding + have) {
+                    notes.add("says \"" + said.group() + "\" over a card adding " + adding);
+                }
+            }
+        });
+        String lower = reply.text().toLowerCase(java.util.Locale.UK);
+        for (String words : List.of("rejected", "failed", "didn't go through", "error")) {
+            if (lower.contains(words)) {
+                notes.add("tells the piper about a failure (\"" + words + "\")");
+            }
+        }
         for (Proposals.Proposal proposal : reply.proposals()) {
             if (proposal.tunes() == null) {
                 notes.add("proposed something other than tunes: " + proposal.kind());
