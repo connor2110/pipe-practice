@@ -58,7 +58,7 @@ jobs:
         run: |
           docker compose up -d --build --wait
           curl --fail --retry 20 --retry-delay 3 --retry-all-errors http://localhost:8080/tune-types
-          curl --fail --silent http://localhost:3000/ | grep -q '<title>Birl</title>'
+          curl --fail --silent http://localhost:3000/ | grep -q '<title>Birl'
           curl --fail --silent http://localhost:3000/api/tune-types | grep -q PIOBAIREACHD
 
       # A new piper's first night through the real stack, on a phone-sized browser.
@@ -119,7 +119,7 @@ jobs:
           echo "Published: $ports"
           test "$ports" = "0.0.0.0:443 0.0.0.0:80 "
           curl --silent --output /dev/null --write-out '%{http_code} %{redirect_url}\n' http://localhost/ | grep -q '^308 https://localhost/'
-          curl --fail --silent --insecure https://localhost/ | grep -q '<title>Birl</title>'
+          curl --fail --silent --insecure https://localhost/ | grep -q '<title>Birl'
           curl --fail --silent --insecure https://localhost/api/tune-types | grep -q PIOBAIREACHD
           curl --fail --silent --insecure --head https://localhost/ | grep -qi '^strict-transport-security: max-age=31536000'
           # The API's own docs stay off on the server.

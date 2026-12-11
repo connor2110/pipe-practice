@@ -60,11 +60,15 @@ beforeEach(() => {
   }))
 })
 
-test('with sign-in on and no one signed in, the sign-in screen comes first, with a button per service', async () => {
+test('with sign-in on and no one signed in, the landing page comes first, with sign-in on it', async () => {
   account = signedOut
   render(<App date="2026-12-05" />)
 
-  const google = await screen.findByRole('link', { name: 'Continue with Google' })
+  // The landing page (Connor, 10 Dec 2026): what Birl is, and Google's button at its top and foot.
+  expect(await screen.findByRole('heading', { level: 1, name: 'Practise everything, evenly.' })).toBeInTheDocument()
+  const buttons = screen.getAllByRole('link', { name: 'Continue with Google' })
+  expect(buttons).toHaveLength(2)
+  const google = buttons[0] as HTMLElement
   expect(google).toHaveAttribute('href', '/api/oauth2/authorization/google')
   // Google's own button: its G (no words of its own, so the link reads "Continue with Google").
   expect(google).toHaveClass('google-button')
@@ -86,9 +90,53 @@ test('at /privacy the notice shows, with nothing asked of the server; anywhere e
   notice.unmount()
 
   window.history.replaceState(null, '', '/')
-  render(<Root />)
-  expect(await screen.findByRole('link', { name: 'Continue with Google' })).toBeInTheDocument()
+  const app = render(<Root />)
+  expect((await screen.findAllByRole('link', { name: 'Continue with Google' }))[0]).toBeInTheDocument()
   expect(screen.queryByRole('heading', { name: 'Privacy notice' })).not.toBeInTheDocument()
+  app.unmount()
+
+  // /about is the landing page for anyone, with nothing asked of the server; from the app,
+  // its buttons go back to it.
+  requests = []
+  window.history.replaceState(null, '', '/about')
+  const about = render(<Root />)
+  expect(screen.getByRole('heading', { level: 1, name: 'Practise everything, evenly.' })).toBeInTheDocument()
+  expect(screen.getAllByRole('link', { name: 'Continue with Google' })).toHaveLength(2)
+  expect(requests).toEqual([])
+  about.unmount()
+  window.history.replaceState(null, '', '/about?from=app')
+  render(<Root />)
+  expect(screen.getAllByRole('link', { name: 'Open Birl' })[0]).toHaveAttribute('href', '/')
+  expect(screen.queryByRole('link', { name: 'Continue with Google' })).not.toBeInTheDocument()
+  expect(requests).toEqual([])
+})
+
+test('a sign-in that failed brings the sign-in screen back, saying so', async () => {
+  account = signedOut
+  window.history.replaceState(null, '', '/?sign-in=failed')
+  render(<App date="2026-12-05" />)
+  expect(await screen.findByText("That didn't finish. Please try again.")).toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'Practise everything, evenly.' })).not.toBeInTheDocument()
+})
+
+test('the landing page offers each service the server has; with no Google, sign-in goes to the sign-in screen', async () => {
+  account = { ...signedOut, providers: ['apple'] }
+  render(<App date="2026-12-05" />)
+  expect((await screen.findAllByRole('link', { name: 'Continue with Apple' }))[0])
+    .toHaveAttribute('href', '/api/oauth2/authorization/apple')
+  expect(screen.queryByRole('link', { name: 'Continue with Google' })).not.toBeInTheDocument()
+  // Never "/" again, which would be this page.
+  for (const link of screen.getAllByRole('link', { name: 'Sign in' })) {
+    expect(link).toHaveAttribute('href', '/?sign-in')
+  }
+})
+
+test('the sign-in screen comes back when there is something to say: an email with the other service', async () => {
+  account = { ...signedOut, providers: ['google', 'apple'] }
+  window.history.replaceState(null, '', '/?sign-in=apple')
+  render(<App date="2026-12-05" />)
+  expect(await screen.findByText(/That email already has a Birl account through Apple/)).toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'Practise everything, evenly.' })).not.toBeInTheDocument()
 })
 
 test('an email already with the other service says which to use, and offers it first', async () => {
@@ -115,7 +163,7 @@ test('a session that has gone brings the sign-in screen back', async () => {
   plans = 401
   render(<App date="2026-12-05" />)
 
-  expect(await screen.findByRole('link', { name: 'Continue with Google' })).toBeInTheDocument()
+  expect((await screen.findAllByRole('link', { name: 'Continue with Google' }))[0]).toBeInTheDocument()
   expect(localStorage.getItem('birl.signIn')).toBe('signed-out')
 })
 
@@ -307,6 +355,7 @@ test('Settings offers the piper their data, and deleting the account asks first,
   const row = await screen.findByRole('region', { name: 'Account' })
   expect(within(row).getByRole('link', { name: 'Download my data' })).toHaveAttribute('href', '/api/account/data')
   expect(within(row).getByRole('link', { name: 'Privacy notice' })).toHaveAttribute('href', '/privacy')
+  expect(within(row).getByRole('link', { name: 'About Birl' })).toHaveAttribute('href', '/about?from=app')
   await userEvent.click(within(row).getByRole('button', { name: 'Delete my account' }))
 
   const sheet = screen.getByRole('dialog', { name: 'Delete your account?' })
