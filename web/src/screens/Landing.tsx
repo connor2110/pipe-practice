@@ -61,16 +61,16 @@ export function Landing({ providers = ['google'], signedIn = false }: {
           </div>
           <figure className="landing-video">
             {/*
-              The demo video goes here once it's recorded (DESIGN.md: silent, 60 to 90 seconds, at phone
-              size on the demo account): a <video> with a poster frame, preload="none", no autoplay and
-              the browser's controls. Until then, this marked placeholder.
+              The demo (DESIGN.md): silent, recorded at phone size on demo data, the 29 well-known tunes
+              Connor approved for the demo account. It doesn't play by itself: a still, then the
+              browser's own controls; and it isn't fetched until asked for.
             */}
-            <div className="landing-phone" role="img" aria-label="The demo video will be here">
-              <span className="secondary">Demo video coming soon</span>
-            </div>
+            <video className="landing-phone landing-player" src="/demo.webm" poster="/demo-poster.jpg" preload="none"
+              controls muted playsInline width={390} height={844}
+              aria-label="Demo of Birl: tonight's session, a tune swapped, two items ticked off, and a plan built with the assistant" />
             <figcaption className="secondary">
-              A short demo: tonight&apos;s session, a tune swapped, two tunes ticked off, and a plan built with the
-              assistant.
+              A short demo: tonight&apos;s session shortened to 20 minutes, a tune swapped, two items ticked off, and
+              a plan built with the assistant.
             </figcaption>
           </figure>
         </section>

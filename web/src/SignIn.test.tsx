@@ -104,6 +104,13 @@ test('at /privacy the notice shows, with nothing asked of the server; anywhere e
   expect(screen.getAllByRole('link', { name: 'Continue with Google' })).toHaveLength(2)
   // Who it's for, with no name on it (Connor, 11 Dec 2026).
   expect(screen.getByRole('region', { name: "Who it's for" })).toHaveTextContent('Made by pipers, for pipers.')
+  // The demo: not played or fetched until asked for, with the browser's controls (DESIGN.md).
+  const video = document.querySelector('video')
+  expect(video).toHaveAttribute('src', '/demo.webm')
+  expect(video).toHaveAttribute('poster', '/demo-poster.jpg')
+  expect(video).toHaveAttribute('preload', 'none')
+  expect(video).toHaveAttribute('controls')
+  expect(video).not.toHaveAttribute('autoplay')
   expect(requests).toEqual([])
   about.unmount()
   window.history.replaceState(null, '', '/about?from=app')
