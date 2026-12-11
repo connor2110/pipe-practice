@@ -762,6 +762,17 @@ Decided by Connor on 5 Dec 2026, going through the builder's questions:
   - the licence: keep the generated files and say so. They and the Gradle wrapper are
     Google's and Gradle's, under Apache 2.0 as their headers say; the README names only
     those, and his own code stays all rights reserved.
+- **Type words in a message** (Connor, 11 Dec 2026): "jig on its own is a 6/8 jig", in a
+  message as in a list, so the assistant doesn't ask which kind; it asks only when the
+  catalogue has that tune as a 9/8 or 12/8 jig. "6/8" on its own, with no type word, is a
+  6/8 march (he confirmed). Not yet put to him: "9/8" or "12/8" on their own. In a list the
+  import guide reads them as marches (9/8 march, 12/8 march); in a message the instructions
+  say nothing, so the assistant decides, and may ask.
+- **A plan short of its length is filled with tunes** (Connor, 11 Dec 2026, asked "When a
+  plan's tunes fall short of the time asked for, should the assistant pad it with a
+  warm-up?": "No, add more tunes"). The assistant adds more blocks of tunes, of what was
+  asked for or other types the piper has, and says what it added; a warm-up (a timed block)
+  only when the piper asks for one. If it still falls short, it says so.
 
 ## 10. Open questions
 
