@@ -310,7 +310,7 @@ public class Proposals {
      */
     private TuneImport.Tune place(String name, TuneType given, boolean fromList, boolean fromPiper) {
         List<TuneNames.Suggestion> known = catalogue.matching(name);
-        String spelt = known.isEmpty() ? name : known.getFirst().name();
+        String spelt = known.isEmpty() ? name : spelling(name, known.getFirst().name());
         if (fromPiper && given != null) {
             return new TuneImport.Tune(spelt, given, TuneImport.Source.PIPER);
         }
@@ -616,6 +616,26 @@ public class Proposals {
         return proposals.findLocked(id).orElseThrow(() -> new NotFoundException("proposal", id.toString()));
     }
 
+    /**
+     * The name to add: the catalogue's spelling, which corrects a misspelling or a shortened name,
+     * unless only a leading "The" differs (ignoring capitals), when the piper's own stands (Connor,
+     * 10 Dec 2026: "Yes, keep theirs"; builder note 44).
+     */
+    static String spelling(String piper, String catalogue) {
+        String theirs = piper.strip();
+        boolean oneHasThe = hasThe(theirs) != hasThe(catalogue);
+        return oneHasThe && withoutThe(theirs).equalsIgnoreCase(withoutThe(catalogue)) ? theirs : catalogue;
+    }
+
+    private static boolean hasThe(String name) {
+        return name.strip().regionMatches(true, 0, "the ", 0, 4);
+    }
+
+    private static String withoutThe(String name) {
+        String stripped = name.strip();
+        return hasThe(stripped) ? stripped.substring(4).strip() : stripped;
+    }
+
     /** Up to eight names, then how many more. */
     static String names(List<String> names) {
         return names.size() <= 8 ? String.join(", ", names)
@@ -650,7 +670,12 @@ public class Proposals {
         return tunes == 1 ? "1 tune" : tunes + " tunes";
     }
 
+    /**
+     * A name as the duplicate checks compare it: spaces and capitals aside, and a leading "The"
+     * aside too (PLAN.md section 9: with or without it, the same tune). Since a piper's own "The"
+     * now stands (builder note 44), "The Curlew" and "Curlew" must still count as one.
+     */
     private static String key(String name) {
-        return name.strip().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
+        return withoutThe(name.strip()).replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
     }
 }
