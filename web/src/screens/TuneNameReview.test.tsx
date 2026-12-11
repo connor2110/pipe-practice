@@ -116,3 +116,17 @@ test('Settings opens the review, and the review goes back to Settings', async ()
   await userEvent.click(screen.getByRole('button', { name: 'Back to Settings' }))
   expect(await screen.findByRole('heading', { name: 'Settings' })).toBeInTheDocument()
 })
+
+test('a name the catalogue has under another type says so, and its type can win, or join it', async () => {
+  // Connor, 11 Dec 2026: "If someone changes the type on review screen then that should win".
+  unlisted = [{ name: 'Made-up Jig Tune', type: 'MARCH_6_8', times: 2, lastAdded: '2026-12-05', catalogueTypes: ['JIG_6_8'] }]
+  render(<TuneNameReview onClose={vi.fn()} />)
+
+  const row = await screen.findByRole('listitem', { name: 'Made-up Jig Tune, 6/8 march' })
+  expect(within(row).getByText('In the catalogue as jig.')).toBeInTheDocument()
+  expect(within(row).getByRole('button', { name: 'Add as another type' })).toBeInTheDocument()
+  await userEvent.click(within(row).getByRole('button', { name: 'Use this type instead' }))
+
+  await waitFor(() => expect(writes[0]).toBe(
+    'POST /api/tune-names {"name":"Made-up Jig Tune","type":"MARCH_6_8","instead":true}'))
+})

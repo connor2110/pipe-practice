@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
@@ -47,18 +48,29 @@ class TuneNameImport implements ApplicationRunner {
 
     private final JdbcTemplate jdbc;
     private final Path file;
+    private final UnlistedTuneNames reviewed;
 
-    TuneNameImport(JdbcTemplate jdbc, @Value("${birl.tune-names.file}") String file) {
+    TuneNameImport(JdbcTemplate jdbc, @Value("${birl.tune-names.file}") String file, UnlistedTuneNames reviewed) {
         this.jdbc = jdbc;
         this.file = Path.of(file);
+        this.reviewed = reviewed;
     }
 
     @Override
     @Transactional
     public void run(ApplicationArguments args) throws IOException {
         Read read = read(Files.readString(file, StandardCharsets.UTF_8));
+        // A type an admin set on the review instead of the catalogue's wins over the file (Connor,
+        // 11 Dec 2026): the file's other types for that name aren't loaded.
+        Map<String, TuneType> wins = reviewed.reviewedTypesThatWin();
         int added = 0;
+        int overridden = 0;
         for (TuneNames.Suggestion name : read.names()) {
+            TuneType winner = wins.get(UnlistedTuneNames.withoutThe(UnlistedTuneNames.key(name.name())));
+            if (winner != null && winner != name.type()) {
+                overridden++;
+                continue;
+            }
             added += jdbc.update("INSERT INTO tune_name (name, type) VALUES (?, ?) ON CONFLICT (name, type) DO NOTHING",
                     name.name(), name.type().name());
         }
@@ -75,8 +87,9 @@ class TuneNameImport implements ApplicationRunner {
                 removed += jdbc.update("DELETE FROM tune_name WHERE id = ?", id);
             }
         }
-        LOG.info("Tune names from {}: {} read, {} added, {} already there, {} no longer in it removed, {} rows skipped",
-                file, read.names().size(), added, read.names().size() - added, removed, read.skipped());
+        LOG.info("Tune names from {}: {} read, {} added, {} already there, {} no longer in it removed, {} rows skipped, "
+                + "{} left out as the review set another type", file, read.names().size(), added,
+                read.names().size() - added - overridden, removed, read.skipped(), overridden);
     }
 
     /** The names in a CSV text with a {@code name,type} header. */

@@ -26,8 +26,12 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 class TuneNameController {
 
-    /** A name and its type, to add to the catalogue or to dismiss from the review. */
-    record NameBody(@NotBlank String name, @NotNull TuneType type) {
+    /**
+     * A name and its type, to add to the catalogue or to dismiss from the review.
+     *
+     * @param instead from the review: this type wins over the catalogue's others for the name
+     */
+    record NameBody(@NotBlank String name, @NotNull TuneType type, Boolean instead) {
     }
 
     private final TuneNames names;
@@ -51,7 +55,8 @@ class TuneNameController {
     @PostMapping("/tune-names")
     ResponseEntity<Void> add(@Valid @RequestBody NameBody body) {
         admins.require();
-        return ResponseEntity.status(unlisted.addToCatalogue(body.name(), body.type()) ? HttpStatus.CREATED : HttpStatus.OK)
+        return ResponseEntity.status(unlisted.addToCatalogue(body.name(), body.type(), Boolean.TRUE.equals(body.instead()))
+                ? HttpStatus.CREATED : HttpStatus.OK)
                 .build();
     }
 
