@@ -1699,6 +1699,6 @@
 }
 
 /* Tonight's type headings ("3/4 marches") in the text colour; no gold. */
-.block-label.item-heading {
+.block-label.type-heading {
   color: var(--text);
 }
