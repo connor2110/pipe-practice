@@ -323,6 +323,30 @@ export interface Account {
 }
 
 /** A tune list a piper shared (the admin's view): the list, and what the assistant made of it. */
+/** Who signed up and how much they use Birl, for the admin (builder note 57): counts and days only. */
+export interface Pipers {
+  figures: { signedUp: number; newThisWeek: number; practisedThisWeek: number; assistantMessagesThisMonth: number }
+  /** The assistant's monthly allowance, for "12 of 100". */
+  allowance: number
+  pipers: Piper[]
+  /** More than were sent: "Show all" asks for them. */
+  more: boolean
+}
+
+export interface Piper {
+  name: string | null
+  /** Null when Apple hid it behind a relay address. */
+  email: string | null
+  emailHidden: boolean
+  signedUp: string
+  service: string
+  /** The last night with a tune played, or null for never. */
+  lastPractised: string | null
+  nightsLastFourWeeks: number
+  tunes: number
+  assistantMessages: number
+}
+
 export interface SharedList {
   id: number
   sharedAt: string
@@ -494,6 +518,7 @@ export const api = {
   settings: () => call<Settings>('/settings'),
   account: () => call<Account>('/account'),
   sharedLists: () => call<SharedList[]>('/admin/shared-lists'),
+  pipers: (all = false) => call<Pipers>(`/admin/pipers${all ? '?all=true' : ''}`),
   signOut: () => call<null>('/sign-out', { method: 'POST' }),
   deleteAccount: () => call<null>('/account', { method: 'DELETE' }),
   assistant: () => call<AssistantStatus>('/assistant'),
