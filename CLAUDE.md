@@ -102,6 +102,20 @@ change once Connor has tried it.
 - **What's new** (builder note 59): a PR that changes something a piper would notice adds one
   plain sentence at the top of `web/src/whats-new.ts`, in the app's voice (what they can now do,
   not what was built), with a new `id` and the date; one that doesn't, adds none.
+- **Work comes as GitHub issues** (Connor, 12 Dec 2026; issue #189). The planning agent writes
+  them, from the template in `.github/ISSUE_TEMPLATE/work.md`.
+  - The builder takes the oldest open issue labelled `ready` that has no pull request. The pull
+    request says `Closes #n`, so merging it closes the issue.
+  - A question goes as a comment on the issue, with `needs-connor` added and `ready` removed; the
+    builder moves to the next issue and comes back once it's answered.
+  - `blocked` means waiting on something named in the issue. `live-check` means the planning agent
+    checks it on the live site after it merges.
+  - Nothing private in an issue or a pull request: no server addresses or paths, nothing about
+    keys, no real tune lists, no email addresses. A task that needs those says "see the private
+    note".
+  - `docs/DESIGN.md` here is the only copy of the design; each issue says what to change in it.
+    The old builder note is closed: its numbered sections stay as the record of earlier decisions,
+    so "builder note 53" in a comment still means that section.
 - Don't invent figures or claims. If a piping rule is unclear, ask Connor, or ask him to
   ask his friend.
 - Never type passwords or enter payment details. Connor does those himself.
