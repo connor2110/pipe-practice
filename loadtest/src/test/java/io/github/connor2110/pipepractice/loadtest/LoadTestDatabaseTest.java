@@ -9,7 +9,6 @@ import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.Statement;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import javax.sql.DataSource;
@@ -50,7 +49,6 @@ class LoadTestDatabaseTest {
     @ServiceConnection
     static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18");
 
-    private static final String TODAY = LocalDate.now().toString();
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     @Autowired
@@ -60,6 +58,16 @@ class LoadTestDatabaseTest {
     private JdbcTemplate jdbc;
 
     private String seeded;
+
+    /**
+     * Today as the database has it: the seed dates its nights from Postgres's current_date, so a
+     * JVM in another time zone can't disagree with it (drone's review of #188).
+     */
+    private String today;
+
+    /** Read once, right after the seed and before any test plays a night, so test order can't matter. */
+    private List<Long> nightsSeeded;
+    private long seededFromToday;
 
     @BeforeAll
     void seed(@Autowired DataSource dataSource) throws Exception {
@@ -71,6 +79,9 @@ class LoadTestDatabaseTest {
                 seeded = result.getString(1);
             }
         }
+        today = jdbc.queryForObject("SELECT current_date::text", String.class);
+        nightsSeeded = jdbc.queryForList("SELECT count(*) FROM practice_session GROUP BY account_id", Long.class);
+        seededFromToday = jdbc.queryForObject("SELECT count(*) FROM practice_session WHERE date >= current_date", Long.class);
     }
 
     @Test
@@ -85,9 +96,8 @@ class LoadTestDatabaseTest {
                     + " WHERE account_id IN (SELECT id FROM account WHERE provider = 'GOOGLE')", Long.class)).as(table).isEqualTo(3);
         }
         // Most of a year's nights, and none of today's, which the load test plays.
-        assertThat(jdbc.queryForList("SELECT count(*) FROM practice_session GROUP BY account_id", Long.class))
-                .allSatisfy(nights -> assertThat(nights).isBetween(250L, 330L));
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM practice_session WHERE date >= current_date", Long.class)).isZero();
+        assertThat(nightsSeeded).allSatisfy(nights -> assertThat(nights).isBetween(250L, 330L));
+        assertThat(seededFromToday).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM played_item WHERE NOT EXISTS "
                 + "(SELECT 1 FROM played_tune pt WHERE pt.played_item_id = played_item.id)", Long.class)).isZero();
         // Every tune logged is the piper's own.
@@ -112,7 +122,7 @@ class LoadTestDatabaseTest {
         assertThat(mvc.get().uri("/tunes").cookie(session)).hasStatusOk().bodyJson().extractingPath("$.length()").isEqualTo(44);
 
         MvcTestResult tonight = mvc.post().uri("/sessions/recommend").cookie(session, xsrf).header("X-XSRF-TOKEN", xsrf.getValue())
-                .contentType(MediaType.APPLICATION_JSON).content("{\"date\": \"" + TODAY + "\"}").exchange();
+                .contentType(MediaType.APPLICATION_JSON).content("{\"date\": \"" + today + "\"}").exchange();
         assertThat(tonight).hasStatusOk();
         JsonNode recommendation = JSON.readTree(tonight.getResponse().getContentAsString());
         List<String> items = new ArrayList<>();
@@ -128,7 +138,7 @@ class LoadTestDatabaseTest {
 
         MvcTestResult started = mvc.post().uri("/sessions").cookie(session, xsrf).header("X-XSRF-TOKEN", xsrf.getValue())
                 .header("Idempotency-Key", "loadtest-2-made-up-key").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"date\": \"" + TODAY + "\", \"lengthMinutes\": " + recommendation.get("lengthSeconds").asInt() / 60
+                .content("{\"date\": \"" + today + "\", \"lengthMinutes\": " + recommendation.get("lengthSeconds").asInt() / 60
                         + ", \"sessionPlanId\": " + recommendation.get("plan").get("id").asLong()
                         + ", \"items\": [" + String.join(", ", items) + "]}")
                 .exchange();
@@ -138,12 +148,12 @@ class LoadTestDatabaseTest {
                 .header("X-XSRF-TOKEN", xsrf.getValue()).contentType(MediaType.APPLICATION_JSON).content("{\"played\": true}"))
                 .hasStatusOk().bodyJson().extractingPath("$.items[0].tunes[0].played").isEqualTo(true);
 
-        assertThat(mvc.get().uri("/progress?date=" + TODAY).cookie(session)).hasStatusOk();
-        assertThat(mvc.get().uri("/progress/calendar?date=" + TODAY + "&month=" + TODAY.substring(0, 7)).cookie(session))
+        assertThat(mvc.get().uri("/progress?date=" + today).cookie(session)).hasStatusOk();
+        assertThat(mvc.get().uri("/progress/calendar?date=" + today + "&month=" + today.substring(0, 7)).cookie(session))
                 .hasStatusOk();
         assertThat(mvc.get().uri("/fixed-sets").cookie(session)).hasStatusOk().bodyJson().extractingPath("$.length()").isEqualTo(3);
         assertThat(mvc.get().uri("/settings").cookie(session)).hasStatusOk();
-        assertThat(mvc.get().uri("/sessions?from=" + TODAY + "&to=" + TODAY).cookie(session))
+        assertThat(mvc.get().uri("/sessions?from=" + today + "&to=" + today).cookie(session))
                 .hasStatusOk().bodyJson().extractingPath("$.length()").isEqualTo(1);
     }
 
