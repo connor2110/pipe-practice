@@ -18,9 +18,9 @@ everything gets played at least once in the fortnight before it.
 scheduling rules, the data model and the release order. [`docs/DESIGN.md`](docs/DESIGN.md)
 is the design for release 1, signed off by Connor: follow it for anything visual.
 
-**Where things stand (5 Dec 2026):** release 0 (the engine and its command line) is on
-`main`. Release 1 (the API and the web app) is in pull requests that merge in order; PLAN.md
-§9 records decisions that some of those PRs carry out. The open questions left in PLAN.md §10 don't block it. When Connor
+**Where things stand (11 Dec 2026):** Birl is live at usebirl.co.uk, with sign-in, accounts
+and the assistant; each merge to `main` deploys itself (`deploy/README.md`). PLAN.md §9
+records every decision, and PLAN.md §8 the release order. The open questions left in PLAN.md §10 don't block it. When Connor
 answers one, record it in §9 (Decided) and delete the question. Items marked PROVISIONAL
 in §9 are the planning agent's calls, not yet confirmed by Connor.
 
@@ -88,9 +88,12 @@ change once Connor has tried it.
 - **drone reviews and merges PRs** (set up 4 Dec 2026). It is the Surface's agent for this
   repo, on the same engine as simpson and snagger (betfair-notifier's SIMPSON.md). It
   reviews every PR into `main` from connor2110 or Dependabot and squash-merges it once
-  the review approves, CI is green and the branch is up to date with `main`. Nothing is
-  deployed, so it merges at any time. Keep a PR out with draft or the `do-not-merge`
-  label.
+  the review approves, CI is green and the branch is up to date with `main`. A merge is live
+  on usebirl.co.uk about 20 minutes later (`deploy/README.md`). Keep a PR out with draft or
+  the `do-not-merge` label.
+  - [`docs/REVIEWING.md`](docs/REVIEWING.md) is drone's guidance for this repository:
+    severity, what is already decided, and what has been worth catching. drone reads it from
+    `main`. Add to it when a review shows drone is missing context.
   - The session that opens a PR watches for the review (a comment ending in
     `<!-- drone-review sha=... verdict=approve|changes -->`).
   - On `changes`, judge each finding on its merits: fix the genuine ones, with tests. For
