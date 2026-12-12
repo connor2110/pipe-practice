@@ -61,7 +61,7 @@ export function Settings({ date, backTo = 'Progress', onClose, initialTab = 'pra
   const wide = useWide()
   const admin = wide && account.state === 'ready' && account.value?.admin === true
   if (loaded.state === 'loading') {
-    return <main className="screen" aria-busy="true"><h1 className="title">Settings</h1><PlaceholderRows rows={4} /></main>
+    return <main className="screen" aria-busy="true"><h1 className="title main-title">Settings</h1><PlaceholderRows rows={4} /></main>
   }
   if (loaded.state === 'failed') {
     return (
@@ -162,7 +162,7 @@ function SettingsForm({ settings, types, date, backTo, onClose, admin, initialTa
     // The Admin tab's table and two columns need the width a wide screen has (builder note 56).
     <main className={tab === 'admin' ? 'screen screen-admin' : 'screen'}>
       <button type="button" className="link-button" onClick={onClose}>Back to {backTo}</button>
-      <h1 className="title">Settings</h1>
+      <h1 className="title main-title">Settings</h1>
       <Tabs tabs={admin ? WITH_ADMIN : TABS} tab={tab} onTab={setTab} />
 
       {/* Every tab stays in the page, hidden when it isn't showing, so a change not yet saved on

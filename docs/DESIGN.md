@@ -302,6 +302,19 @@ ready": "New in Birl", one plain sentence, "See what's new" and "OK". Shown once
 OK, never on the playing screen. The full list is a screen of dated sentences, newest first,
 also reached from the Account tab. Canvas screens: `TonightNew`, `WhatsNew`.
 
+## Gold accent (decided 12 Dec 2026)
+
+Gold (`#F2B84B`) is added as thin marks only. Canvas screens: `GoldAccountA`, `GoldTonightA`
+and their dark versions.
+
+- A short gold rule under the title of the five main screens.
+- A gold underline on the active Settings tab; a gold bar along the top of the active
+  bottom-bar tab.
+- A small gold bar before group headings; a gold dot before the streak.
+- Headings that were navy become the text colour.
+- Never gold words on a light background. Main buttons keep their colour. "Up next" and
+  "now playing" stay the only gold things with words in them. The playing screen is unchanged.
+
 ## Empty and odd states
 
 The tone is plain and never scolds. None of these use gold.

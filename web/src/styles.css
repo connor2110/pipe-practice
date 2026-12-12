@@ -206,6 +206,8 @@ select {
 }
 
 .tab[aria-current='page'] {
-  color: var(--accent);
+  color: var(--text);
   font-weight: 600;
+  /* Gold accent, option A (builder note 61): a 3px gold bar along the active tab's top edge. */
+  box-shadow: inset 0 3px 0 var(--gold);
 }

@@ -66,12 +66,12 @@ export function Tonight({ date, onFocus, asked }: {
   // The extras never fail (each falls back to nothing), so this waits only for them to answer.
   if (tonight.state === 'loading' || extras.state === 'loading') {
     // Working out tonight: the loader, where the session will appear (DESIGN.md).
-    return <main className="screen" aria-busy="true"><h1 className="title">Tonight</h1><Loader /></main>
+    return <main className="screen" aria-busy="true"><h1 className="title main-title">Tonight</h1><Loader /></main>
   }
   if (tonight.state === 'failed') {
     return (
       <main className="screen">
-        <h1 className="title">Tonight</h1>
+        <h1 className="title main-title">Tonight</h1>
         <Failed message={tonight.message} retry={tonight.retry} />
       </main>
     )
@@ -119,7 +119,7 @@ function AlreadyPlayed({ date, sessions, tunes, nextPlan, onAnother }: {
   return (
     <main className="screen">
       <header className="tonight-header"><span className="secondary">{longDate(date)}</span></header>
-      <h1 className="title">Done for tonight</h1>
+      <h1 className="title main-title">Done for tonight</h1>
       <p className="figures">
         {played.length} {played.length === 1 ? 'tune' : 'tunes'} played{seconds > 0 && `, ${minutesAndSeconds(seconds)}`}.
       </p>
@@ -396,11 +396,11 @@ function TonightSession({ date, recommendation, items: planned, keys, dropped, c
       <header className="tonight-header">
         <span className="secondary">{longDate(date)}</span>
         {recommendation.streaks.current > 0 && (
-          <span className="streak">{nightsInARow(recommendation.streaks.current)}</span>
+          <span className="streak streak-dot">{nightsInARow(recommendation.streaks.current)}</span>
         )}
         {gap !== null && <span className="secondary">Last played {gap} days ago</span>}
       </header>
-      <h1 className="title">Tonight</h1>
+      <h1 className="title main-title">Tonight</h1>
       {/* At the top of the overview, never mid-session (DESIGN.md, "Installed on a phone"). */}
       {!log.started && <OfflineNote pending={context.anyLeft} />}
       {!log.started && <NotSaved since={context.leftUnsavedSince} />}
@@ -515,7 +515,7 @@ function ItemBlock({ item, index, log, upNext, dropped, repeats, onToggleDrop, r
     <li className={`item-block${dropped ? ' dropped' : ''}`}>
       {restBefore > 0 && <p className="rest-line secondary figures">Rest {minutesAndSeconds(restBefore)}</p>}
       <div className="item-heading">
-        <span className="block-label">{item.name}</span>
+        <span className="block-label item-heading">{item.name}</span>
         {upNext && <span className="tag tag-gold">Up next</span>}
         {dropped && <span className="visually-hidden">(suggested for dropping)</span>}
         <span className="secondary figures item-time">{minutesAndSeconds(item.lengthSeconds)}</span>

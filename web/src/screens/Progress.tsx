@@ -23,12 +23,12 @@ export function Progress({ date }: { date: string }) {
 
   if (loaded.state === 'loading') {
     // A list loading: placeholder rows, no loader (DESIGN.md).
-    return <main className="screen" aria-busy="true"><h1 className="title">Progress</h1><PlaceholderRows /></main>
+    return <main className="screen" aria-busy="true"><h1 className="title main-title">Progress</h1><PlaceholderRows /></main>
   }
   if (loaded.state === 'failed') {
     return (
       <main className="screen">
-        <h1 className="title">Progress</h1>
+        <h1 className="title main-title">Progress</h1>
         <Failed message={loaded.message} retry={loaded.retry} />
       </main>
     )
@@ -41,7 +41,7 @@ export function Progress({ date }: { date: string }) {
   return (
     <main className="screen">
       <div className="title-row">
-        <h1 className="title">Progress</h1>
+        <h1 className="title main-title">Progress</h1>
         <button type="button" className="link-button" onClick={() => setSettings(true)}>Settings</button>
       </div>
       <div className="progress-top">

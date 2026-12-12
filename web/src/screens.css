@@ -7,7 +7,7 @@
   margin-bottom: 4px;
 }
 
-/* A streak isn't something that needs attention: accent, never gold. */
+/* A streak isn't something that needs attention: accent, never gold words. */
 .streak {
   color: var(--accent);
   font-weight: 500;
@@ -750,6 +750,23 @@
     margin-top: auto;
   }
 
+  /* In the side bar, a straight gold bar runs down the active item's left edge (builder note 61). */
+  .tab[aria-current='page'] {
+    position: relative;
+    box-shadow: none;
+  }
+
+  .tab[aria-current='page']::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 10px;
+    bottom: 10px;
+    width: 3px;
+    border-radius: 2px;
+    background: var(--gold);
+  }
+
   .screen.tonight {
     max-width: 840px;
     display: grid;
@@ -1489,7 +1506,7 @@
   flex: 1;
   min-height: var(--tap);
   border: none;
-  border-bottom: 2px solid transparent;
+  border-bottom: 3px solid transparent;
   margin-bottom: -1px;
   background: none;
   color: var(--text-secondary);
@@ -1499,8 +1516,10 @@
 }
 
 .settings-tab[aria-selected='true'] {
-  border-bottom-color: var(--accent);
+  /* Gold accent, option A (builder note 61): the active tab bolder, with a 3px gold underline. */
+  border-bottom-color: var(--gold);
   color: var(--text);
+  font-weight: 600;
 }
 
 /* Settings' Admin tab (builder notes 56 and 57), on a wide screen only: Pipers across the top, then
@@ -1631,4 +1650,55 @@
   flex-wrap: wrap;
   gap: 12px;
   margin-top: 12px;
+}
+
+/* Gold accent, option A (builder note 61; DESIGN.md, "Gold accent"): thin gold marks only, never
+   gold words on a light background. The same gold in the dark theme. */
+
+/* A short gold rule under the title of the five main screens. */
+.main-title::after {
+  content: '';
+  display: block;
+  width: 44px;
+  height: 4px;
+  margin-top: 6px;
+  border-radius: 2px;
+  background: var(--gold);
+}
+
+/* Group headings in the text colour, with a small gold bar before them. */
+.block-label.group-heading {
+  color: var(--text);
+}
+
+.group-heading::before {
+  content: '';
+  display: inline-block;
+  width: 3px;
+  height: 14px;
+  margin-right: 8px;
+  border-radius: 2px;
+  background: var(--gold);
+  vertical-align: -2px;
+}
+
+/* The streak on Tonight in the text colour, with a gold dot before it. */
+.streak.streak-dot {
+  color: var(--text);
+}
+
+.streak-dot::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--gold);
+  vertical-align: 1px;
+}
+
+/* Tonight's type headings ("3/4 marches") in the text colour; no gold. */
+.block-label.item-heading {
+  color: var(--text);
 }
