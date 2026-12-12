@@ -36,7 +36,7 @@ public class AssistantAllowance {
     private final int limit;
 
     AssistantAllowance(JdbcTemplate jdbc, CurrentAccount account,
-            @Value("${BIRL_ASSISTANT_MONTHLY_MESSAGES:40}") int limit) {
+            @Value("${BIRL_ASSISTANT_MONTHLY_MESSAGES:100}") int limit) {
         this.jdbc = jdbc;
         this.account = account;
         this.limit = limit;
