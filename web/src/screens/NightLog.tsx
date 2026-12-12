@@ -21,14 +21,14 @@ export function NightLog({ date, progress, onBack }: { date: string; progress: P
       {loaded.state === 'loading' && <PlaceholderRows />}
       {loaded.state === 'failed' && <Failed message={loaded.message} retry={loaded.retry} />}
       {loaded.state === 'ready' && loaded.value.map((session, s) => (
-        <section key={session.id} aria-label={loaded.value.length > 1 ? `Session ${s + 1}` : 'What was logged'}>
+        <section key={session.id} aria-label={loaded.value.length > 1 ? `Session ${s + 1}` : 'What Was Logged'}>
           {loaded.value.length > 1 && <h2 className="block-label group-heading">Session {s + 1}</h2>}
           <ul className="hairline-list">
             {session.items.map((item, i) => {
               const played = item.tunes.filter((tune) => tune.played).length
               const state = played === item.tunes.length ? 'played' : played === 0 ? 'skipped' : 'part'
-              const names = item.tunes.map((tune) => tuneName.get(tune.tuneId) ?? 'A deleted tune')
-              const name = item.fixedSetId !== null ? setName.get(item.fixedSetId) ?? 'A fixed set' : names.join(', ')
+              const names = item.tunes.map((tune) => tuneName.get(tune.tuneId) ?? 'A Deleted Tune')
+              const name = item.fixedSetId !== null ? setName.get(item.fixedSetId) ?? 'A Fixed Set' : names.join(', ')
               const words = state === 'part' ? 'part played' : state
               return (
                 <li key={i} className="logged-row" aria-label={`${name}: ${words}`}>

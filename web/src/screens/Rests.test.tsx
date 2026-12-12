@@ -51,7 +51,7 @@ test('Tonight shows a thin rest line between items, none at the ends, and the to
 
 test('while playing, a rest counts down between items and moves on by itself; it is never logged', async () => {
   render(<App date="2026-12-05" />)
-  await userEvent.click(await screen.findByRole('button', { name: 'Start playing' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Start Playing' }))
   // The rest's countdown starts as it shows, so the clock is faked first.
   vi.useFakeTimers()
   act(() => {
@@ -72,22 +72,22 @@ test('while playing, a rest counts down between items and moves on by itself; it
   })
   vi.useRealTimers()
 
-  expect(within(screen.getByRole('region', { name: 'Now playing' })).getByText('Reel B')).toBeInTheDocument()
+  expect(within(screen.getByRole('region', { name: 'Now Playing' })).getByText('Reel B')).toBeInTheDocument()
   await waitFor(() => expect(writes.length).toBeGreaterThan(0))
   expect(writes.every((write) => !write.includes('rest'))).toBe(true)
 })
 
-test('"Skip rest" moves on at once, and the end shows time played without the rests', async () => {
+test('"Skip Rest" moves on at once, and the end shows time played without the rests', async () => {
   render(<App date="2026-12-05" />)
-  await userEvent.click(await screen.findByRole('button', { name: 'Start playing' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Start Playing' }))
   await userEvent.click(screen.getByRole('button', { name: 'Played' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Skip rest' }))
-  expect(within(screen.getByRole('region', { name: 'Now playing' })).getByText('Reel B')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Skip Rest' }))
+  expect(within(screen.getByRole('region', { name: 'Now Playing' })).getByText('Reel B')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Played' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Skip rest' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Skip Rest' }))
   // After the last item there's no rest: straight to the end.
   await userEvent.click(screen.getByRole('button', { name: 'Played' }))
 
-  expect(screen.getByRole('heading', { name: 'Done for tonight' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Done for Tonight' })).toBeInTheDocument()
   expect(screen.getByText('3:00')).toBeInTheDocument()
 })

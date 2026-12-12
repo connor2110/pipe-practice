@@ -33,7 +33,7 @@ export function SignIn({ providers, offline = false, onRetry }: {
       {offline ? (
         <div role="alert">
           <p>Couldn't reach Birl. Signing in needs a connection the first time.</p>
-          {onRetry && <button type="button" className="chip" onClick={onRetry}>Try again</button>}
+          {onRetry && <button type="button" className="chip" onClick={onRetry}>Try Again</button>}
         </div>
       ) : (
         <>
@@ -63,7 +63,7 @@ export function SignIn({ providers, offline = false, onRetry }: {
         Birl keeps your name and email from the service you choose, and what you put in: your tunes, plans and
         practice. Nothing else, and nothing is shared or sold.
       </p>
-      <a className="link-button" href="/privacy">Privacy notice</a>
+      <a className="link-button" href="/privacy">Privacy Notice</a>
     </main>
   )
 }

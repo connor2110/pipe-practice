@@ -32,41 +32,41 @@ test('the install prompt waits until a few sessions are finished', () => {
   offerInstall()
   finishNights(2)
   render(<InstalledBlocks />)
-  expect(screen.queryByText('Put Birl on your home screen')).not.toBeInTheDocument()
+  expect(screen.queryByText('Put Birl on Your Home Screen')).not.toBeInTheDocument()
 })
 
-test('"Add it" opens the browser\'s own install box', async () => {
+test('"Add It" opens the browser\'s own install box', async () => {
   const offer = offerInstall()
   finishNights(3)
   render(<InstalledBlocks />)
 
   expect(offer.defaultPrevented).toBe(true)
-  await userEvent.click(screen.getByRole('button', { name: 'Add it' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Add It' }))
   expect(offer.prompt).toHaveBeenCalledOnce()
 })
 
-test('after "Not now" the prompt is not shown again, but stays in Settings', async () => {
+test('after "Not Now" the prompt is not shown again, but stays in Settings', async () => {
   offerInstall()
   finishNights(3)
   const first = render(<InstalledBlocks />)
-  await userEvent.click(screen.getByRole('button', { name: 'Not now' }))
-  expect(screen.queryByText('Put Birl on your home screen')).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Not Now' }))
+  expect(screen.queryByText('Put Birl on Your Home Screen')).not.toBeInTheDocument()
   first.unmount()
 
   render(<InstalledBlocks />)
-  expect(screen.queryByText('Put Birl on your home screen')).not.toBeInTheDocument()
+  expect(screen.queryByText('Put Birl on Your Home Screen')).not.toBeInTheDocument()
   render(<AddToHomeScreen />)
-  expect(screen.getByText('Put Birl on your home screen')).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Not now' })).not.toBeInTheDocument()
+  expect(screen.getByText('Put Birl on Your Home Screen')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Not Now' })).not.toBeInTheDocument()
 })
 
-test("on an iPhone, \"Add it\" shows Safari's three steps", async () => {
+test("on an iPhone, \"Add It\" shows Safari's three steps", async () => {
   vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/604.1')
   finishNights(3)
   render(<InstalledBlocks />)
 
-  await userEvent.click(screen.getByRole('button', { name: 'Add it' }))
-  const steps = screen.getByRole('dialog', { name: 'Add Birl to your home screen' })
+  await userEvent.click(screen.getByRole('button', { name: 'Add It' }))
+  const steps = screen.getByRole('dialog', { name: 'Add Birl to Your Home Screen' })
   expect(steps).toHaveTextContent('Share')
   expect(steps).toHaveTextContent('Add to Home Screen')
   expect(screen.getAllByRole('listitem')).toHaveLength(3)
@@ -75,13 +75,13 @@ test("on an iPhone, \"Add it\" shows Safari's three steps", async () => {
 test('nothing about the home screen once Birl is installed, or where it cannot be', () => {
   finishNights(3)
   const where = render(<InstalledBlocks />)
-  expect(screen.queryByText('Put Birl on your home screen')).not.toBeInTheDocument()
+  expect(screen.queryByText('Put Birl on Your Home Screen')).not.toBeInTheDocument()
   where.unmount()
 
   vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(display-mode: standalone)' }))
   offerInstall()
   render(<AddToHomeScreen />)
-  expect(screen.queryByText('Put Birl on your home screen')).not.toBeInTheDocument()
+  expect(screen.queryByText('Put Birl on Your Home Screen')).not.toBeInTheDocument()
 })
 
 /** A service worker setup with a new version waiting behind the one in charge. */
@@ -96,7 +96,7 @@ function newVersionWaiting() {
   return { waiting, workers }
 }
 
-test('a new version: "Update now" puts it in charge, and the app reloads once it is', async () => {
+test('a new version: "Update Now" puts it in charge, and the app reloads once it is', async () => {
   // jsdom has no service workers: give it the property to stand in for.
   Object.defineProperty(navigator, 'serviceWorker', { configurable: true, get: () => undefined })
   const { waiting, workers } = newVersionWaiting()
@@ -105,7 +105,7 @@ test('a new version: "Update now" puts it in charge, and the app reloads once it
   render(<InstalledBlocks />)
 
   expect(await screen.findByText('A new version of Birl is ready')).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Update now' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Update Now' }))
   expect(waiting.postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' })
   expect(reload).not.toHaveBeenCalled()
   workers.dispatchEvent(new Event('controllerchange'))

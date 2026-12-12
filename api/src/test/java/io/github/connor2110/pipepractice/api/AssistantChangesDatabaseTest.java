@@ -83,8 +83,8 @@ class AssistantChangesDatabaseTest {
         var proposal = changes.proposeArchive(true, List.of(Map.entry(Archive.Kind.TUNE, reelA),
                 Map.entry(Archive.Kind.TUNE, reelB), Map.entry(Archive.Kind.TUNE, reelA)));
         assertThat(proposal.kind()).isEqualTo("ARCHIVE");
-        assertThat(proposal.change().title()).isEqualTo("To archive");
-        assertThat(proposal.change().action()).isEqualTo("Archive 2 things");
+        assertThat(proposal.change().title()).isEqualTo("To Archive");
+        assertThat(proposal.change().action()).isEqualTo("Archive 2 Things");
         assertThat(proposal.change().lines()).extracting(PiperChanges.Line::name)
                 .containsExactly("Made-up Reel A", "Made-up Reel B");
         // The dry run changed nothing.
@@ -128,7 +128,7 @@ class AssistantChangesDatabaseTest {
 
         var restored = changes.proposeArchive(false, List.of(Map.entry(Archive.Kind.FIXED_SET, set),
                 Map.entry(Archive.Kind.TUNE, reel)));
-        assertThat(restored.change().title()).isEqualTo("To restore");
+        assertThat(restored.change().title()).isEqualTo("To Restore");
         assertThat(yes(restored.id())).hasStatusOk();
         assertThat(mvc.get().uri("/fixed-sets").exchange()).bodyJson().extractingPath("$.length()").isEqualTo(1);
     }
@@ -160,11 +160,11 @@ class AssistantChangesDatabaseTest {
         var proposal = changes.proposeSettings(new PiperChanges.SettingsAsked(45, 60, LocalDate.of(2027, 3, 6),
                 "Made-up Contest", false, null, null, Map.of(TuneType.REEL, 60)));
         assertThat(proposal.change().lines()).containsExactly(
-                new PiperChanges.Line("Usual session", "30 minutes", "45 minutes"),
-                new PiperChanges.Line("Rest between items", "2 minutes", "1 minute"),
-                new PiperChanges.Line("A date to be ready for", "None", "Made-up Contest, 6 March 2027"),
-                new PiperChanges.Line("Usual length of a reel", "0:50", "1:00"));
-        assertThat(proposal.change().action()).isEqualTo("Change 4 settings");
+                new PiperChanges.Line("Usual Session", "30 minutes", "45 minutes"),
+                new PiperChanges.Line("Rest Between Items", "2 minutes", "1 minute"),
+                new PiperChanges.Line("A Date to Be Ready For", "None", "Made-up Contest, 6 March 2027"),
+                new PiperChanges.Line("Usual Length of a Reel", "0:50", "1:00"));
+        assertThat(proposal.change().action()).isEqualTo("Change 4 Settings");
         assertThat(mvc.get().uri("/settings").exchange()).bodyJson().extractingPath("$.usualMinutes").isEqualTo(30);
 
         assertThat(yes(proposal.id())).hasStatusOk();
@@ -215,7 +215,7 @@ class AssistantChangesDatabaseTest {
         var proposal = setsAndFormats.proposeSets(List.of(set(medley, "Made-up Medley", true, reelB, reelA),
                 set(null, "Made-up Pair", false, reelA, reelB)));
         assertThat(proposal.kind()).isEqualTo("FIXED_SETS");
-        assertThat(proposal.change().action()).isEqualTo("Save 2 sets");
+        assertThat(proposal.change().action()).isEqualTo("Save 2 Sets");
         assertThat(proposal.change().lines()).containsExactly(
                 new PiperChanges.Line("Made-up Medley", "Made-up Medley: Made-up Reel A, Made-up Reel B",
                         "Made-up Reel B, Made-up Reel A"),
@@ -297,7 +297,7 @@ class AssistantChangesDatabaseTest {
 
         var proposal = log.propose(null, LocalDate.of(2026, 12, 1), List.of(played(reelA), played(reelB)), today);
         assertThat(proposal.kind()).isEqualTo("LOG");
-        assertThat(proposal.change().title()).isEqualTo("To log, Tuesday 1 December 2026");
+        assertThat(proposal.change().title()).isEqualTo("To Log, Tuesday 1 December 2026");
         assertThat(proposal.change().lines()).containsExactly(new PiperChanges.Line("Made-up Reel A", "", "Played"),
                 new PiperChanges.Line("Made-up Reel B", "", "Played"));
         // Tried out, not saved.
@@ -329,7 +329,7 @@ class AssistantChangesDatabaseTest {
         long session = night.getFirst().sessionId();
 
         var proposal = log.propose(session, null, List.of(played(reelA), played(reelB)), LocalDate.of(2026, 12, 8));
-        assertThat(proposal.change().title()).isEqualTo("To change, Tuesday 1 December 2026");
+        assertThat(proposal.change().title()).isEqualTo("To Change, Tuesday 1 December 2026");
         assertThat(proposal.change().lines()).containsExactly(new PiperChanges.Line("Made-up Reel B", "Not played", "Played"));
         assertThat(yes(proposal.id())).hasStatusOk();
         assertThat(log.night(LocalDate.of(2026, 12, 1)).getFirst().items().get(1).tunes().getFirst().played()).isTrue();

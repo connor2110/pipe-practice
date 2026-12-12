@@ -97,7 +97,7 @@ function AddTunes({ types, tunes, onAdded, onImported, onNext }: {
   return (
     <main className="screen">
       <p className="secondary">Step 1 of 3</p>
-      <h1 className="title">Add your tunes</h1>
+      <h1 className="title">Add Your Tunes</h1>
       <div className="chips" role="group" aria-label="Type">
         {types.map((t) => (
           <button key={t.type} type="button" className="chip" aria-pressed={t.type === type} onClick={() => setType(t.type)}>
@@ -121,7 +121,7 @@ function AddTunes({ types, tunes, onAdded, onImported, onNext }: {
         <>
           {/* The file picker opens from the tap itself, which a browser allows; then the panel. */}
           <button type="button" className="link-button" onClick={() => picker.current?.click()}>
-            Add tunes from a file
+            Add Tunes from a File
           </button>
           <input ref={picker} type="file" accept={ACCEPTED_FILES} hidden aria-label="Tune list file" onChange={(event) => {
             setImporting(event.target.files?.[0] ?? null)
@@ -177,7 +177,7 @@ function ChoosePlan({ types, tunes, noPlanYet, onChoose }: {
       {noPlanYet && <p>You have tunes but no session plan yet, and Tonight needs one to work from.</p>}
       <p className="secondary">Pick one to start with. You can change it, or add others, on the Plans screen.</p>
       <fieldset className="field">
-        <legend className="visually-hidden">Session plans</legend>
+        <legend className="visually-hidden">Session Plans</legend>
         {STARTER_PLANS.map((plan, i) => {
           const needs = missing(plan)
           return (
@@ -194,7 +194,7 @@ function ChoosePlan({ types, tunes, noPlanYet, onChoose }: {
         })}
         <label className="radio-row">
           <input type="radio" name="plan" checked={chosen === 'own'} onChange={() => setChosen('own')} />
-          <span>Build my own</span>
+          <span>Build My Own</span>
         </label>
       </fieldset>
       <button type="button" className="primary-button" disabled={chosen === null}
@@ -239,7 +239,7 @@ function UsualLength({ plan, tunes, types, onDone }: {
               setMinutes(length)
             }}>{length} min</button>
         ))}
-        <button type="button" className="chip" aria-pressed={other} onClick={() => setOther(true)}>Another length</button>
+        <button type="button" className="chip" aria-pressed={other} onClick={() => setOther(true)}>Another Length</button>
       </div>
       {other && (
         <label className="field">
@@ -256,7 +256,7 @@ function UsualLength({ plan, tunes, types, onDone }: {
       )}
       {problem && <p role="alert">{problem}</p>}
       <button type="button" className="primary-button" disabled={minutes < 5} onClick={finish}>
-        Make tonight's session
+        Make Tonight's Session
       </button>
     </main>
   )

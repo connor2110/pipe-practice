@@ -39,14 +39,14 @@ test('one plain sentence of totals, the number signed up by the heading, and a r
     ['Made-up Piper 1piper1@example.com', '10 Dec 2026', 'Google', '11 Dec 2026', '3', '12', '4 of 100'],
     ['No name givenHidden by Apple', '10 Dec 2026', 'Apple', 'Never', '0', '0', '0 of 100'],
   ])
-  expect(screen.queryByRole('button', { name: 'Show all' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Show All' })).not.toBeInTheDocument()
 })
 
-test('six rows, then "Show all" asks for the rest', async () => {
+test('six rows, then "Show All" asks for the rest', async () => {
   const asked = answer({ figures, allowance: 100, more: true, pipers: [1, 2, 3, 4, 5, 6].map((n) => piper(n)) })
   render(<PipersAdmin />)
 
-  await userEvent.click(await screen.findByRole('button', { name: 'Show all' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Show All' }))
   expect(await screen.findByText('Made-up Piper 7')).toBeInTheDocument()
   expect(asked).toEqual(['/api/admin/pipers', '/api/admin/pipers?all=true'])
 })

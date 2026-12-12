@@ -86,7 +86,7 @@ const writes = () => calls.filter((call) => !call.startsWith('GET') && !call.inc
 
 test('opened with a length and plan the assistant proposed, Tonight asks the engine for those, and keeps nothing for offline', async () => {
   render(<Tonight date="2026-12-05" onFocus={vi.fn()} asked={{ minutes: 25, planId: 3 }} />)
-  expect(await screen.findByRole('button', { name: 'Start playing' })).toBeInTheDocument()
+  expect(await screen.findByRole('button', { name: 'Start Playing' })).toBeInTheDocument()
 
   const bodies = (fetch as unknown as { mock: { calls: [string, RequestInit | undefined][] } }).mock.calls
     .filter(([path]) => path === '/api/sessions/recommend')
@@ -109,19 +109,19 @@ test('ticking a tune logs it at once, starting the session first', async () => {
 
 test('playing through the session: played, skipped, then done for tonight', async () => {
   render(<App date="2026-12-05" />)
-  await userEvent.click(await screen.findByRole('button', { name: 'Start playing' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Start Playing' }))
 
   // The playing screen, with the tabs out of the way.
-  const now = screen.getByRole('region', { name: 'Now playing' })
-  expect(within(now).getByText('Now playing')).toBeInTheDocument()
+  const now = screen.getByRole('region', { name: 'Now Playing' })
+  expect(within(now).getByText('Now Playing')).toBeInTheDocument()
   expect(within(now).getByText('2/4 March A')).toBeInTheDocument()
   expect(screen.queryByRole('navigation', { name: 'Screens' })).not.toBeInTheDocument()
 
   await userEvent.click(screen.getByRole('button', { name: 'Played' }))
-  expect(within(screen.getByRole('region', { name: 'Now playing' })).getByText('Piobaireachd A')).toBeInTheDocument()
+  expect(within(screen.getByRole('region', { name: 'Now Playing' })).getByText('Piobaireachd A')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Skip' }))
 
-  expect(screen.getByRole('heading', { name: 'Done for tonight' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Done for Tonight' })).toBeInTheDocument()
   expect(screen.getByText('3 of 4')).toBeInTheDocument()
   expect(screen.getByText('3:45')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'MSR: played. Tap to change' })).toBeInTheDocument()
@@ -139,11 +139,11 @@ test('playing through the session: played, skipped, then done for tonight', asyn
 
 test('part played: the piper ticks just the tunes they played', async () => {
   render(<App date="2026-12-05" />)
-  await userEvent.click(await screen.findByRole('button', { name: 'Start playing' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Start Playing' }))
 
-  await userEvent.click(screen.getByRole('button', { name: 'Part played' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Part Played' }))
   await userEvent.click(screen.getByRole('button', { name: '2/4 March A: not played' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Next item' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Next Item' }))
   await userEvent.click(screen.getByRole('button', { name: 'Skip' }))
 
   expect(screen.getByRole('button', { name: 'MSR: part played. Tap to change' })).toHaveTextContent(
@@ -152,7 +152,7 @@ test('part played: the piper ticks just the tunes they played', async () => {
 
 test('a correction at the end goes straight to the log', async () => {
   render(<App date="2026-12-05" />)
-  await userEvent.click(await screen.findByRole('button', { name: 'Start playing' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Start Playing' }))
   await userEvent.click(screen.getByRole('button', { name: 'Skip' }))
   await userEvent.click(screen.getByRole('button', { name: 'Skip' }))
 
@@ -171,7 +171,7 @@ test('a correction at the end goes straight to the log', async () => {
 
 test('a correction can mark part of an item, tune by tune', async () => {
   render(<App date="2026-12-05" />)
-  await userEvent.click(await screen.findByRole('button', { name: 'Start playing' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Start Playing' }))
   await userEvent.click(screen.getByRole('button', { name: 'Played' }))
   await userEvent.click(screen.getByRole('button', { name: 'Skip' }))
 
@@ -266,14 +266,14 @@ test("a tick whose write failed is sent again with the next, and the warning sta
 
 test("the end of the session shows no streak when tonight didn't all reach the log", async () => {
   render(<App date="2026-12-05" />)
-  await userEvent.click(await screen.findByRole('button', { name: 'Start playing' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Start Playing' }))
   const progressAsked = () => calls.filter((call) => call.startsWith('GET /api/progress')).length
   const before = progressAsked()
   failingTicks = true
   await userEvent.click(screen.getByRole('button', { name: 'Played' }))
   await userEvent.click(screen.getByRole('button', { name: 'Skip' }))
 
-  expect(screen.getByRole('heading', { name: 'Done for tonight' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Done for Tonight' })).toBeInTheDocument()
   expect(await screen.findByText('Not saved yet. Trying again.')).toBeInTheDocument()
   expect(screen.queryByText('3')).not.toBeInTheDocument()
   // The end of the session doesn't ask for progress while tonight isn't all in the log.
@@ -304,7 +304,7 @@ test("a tick that failed before a reload is sent again after it", async () => {
 
 test('with no session under way, coming back to Tonight loads it afresh', async () => {
   render(<App date="2026-12-05" />)
-  await screen.findByRole('button', { name: 'Start playing' })
+  await screen.findByRole('button', { name: 'Start Playing' })
 
   await userEvent.click(screen.getByRole('button', { name: 'Progress' }))
   await userEvent.click(screen.getByRole('button', { name: 'Tonight' }))
@@ -323,7 +323,7 @@ test('after a reload mid-session, Tonight carries on rather than saying it’s d
   render(<App date="2026-12-05" />)
 
   expect(await screen.findByRole('button', { name: 'Strathspey A: played' })).toBeInTheDocument()
-  expect(screen.queryByRole('heading', { name: 'Done for tonight' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'Done for Tonight' })).not.toBeInTheDocument()
 })
 
 test('Tonight waits to know what was played tonight before offering a session to start', async () => {
@@ -334,16 +334,16 @@ test('Tonight waits to know what was played tonight before offering a session to
 
   // The recommendation is in, but nothing can be started until tonight's sessions are known.
   await waitFor(() => expect(calls.some((call) => call.includes('/recommend'))).toBe(true))
-  expect(screen.queryByRole('button', { name: 'Start playing' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Start Playing' })).not.toBeInTheDocument()
   answer()
 
-  expect(await screen.findByRole('heading', { name: 'Done for tonight' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Done for Tonight' })).toBeInTheDocument()
   expect(writes()).toEqual([])
 })
 
-test('in the correction sheet, focus stays on the tick just pressed; "None of it" and "All three" work', async () => {
+test('in the correction sheet, focus stays on the tick just pressed; "None of It" and "All Three" work', async () => {
   render(<App date="2026-12-05" />)
-  await userEvent.click(await screen.findByRole('button', { name: 'Start playing' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Start Playing' }))
   await userEvent.click(screen.getByRole('button', { name: 'Played' }))
   await userEvent.click(screen.getByRole('button', { name: 'Skip' }))
 
@@ -355,9 +355,9 @@ test('in the correction sheet, focus stays on the tick just pressed; "None of it
   await waitFor(() => expect(writes()).toContain('PATCH /api/sessions/42/items/0/tunes/2 {"played":false}'))
   expect(within(sheet).getByRole('button', { name: 'Reel A: not played' })).toHaveFocus()
 
-  await userEvent.click(within(sheet).getByRole('button', { name: 'None of it' }))
+  await userEvent.click(within(sheet).getByRole('button', { name: 'None of It' }))
   expect(within(sheet).getByRole('status')).toHaveTextContent('Logged as not played.')
-  await userEvent.click(within(sheet).getByRole('button', { name: 'All three' }))
+  await userEvent.click(within(sheet).getByRole('button', { name: 'All Three' }))
   expect(within(sheet).getByRole('status')).toHaveTextContent('Logged as played.')
 })
 
@@ -492,7 +492,7 @@ test("starting tonight doesn't lose an earlier night that is still waiting to be
 test('Done with something unsaved keeps the phone\'s copy, which is sent when the app next opens', async () => {
   failingStarts = 99
   const first = render(<App date="2026-12-05" />)
-  await userEvent.click(await screen.findByRole('button', { name: 'Start playing' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Start Playing' }))
   await userEvent.click(screen.getByRole('button', { name: 'Played' }))
   await userEvent.click(screen.getByRole('button', { name: 'Played' }))
   await userEvent.click(screen.getByRole('button', { name: 'Done' }))
@@ -507,10 +507,10 @@ test('Done with something unsaved keeps the phone\'s copy, which is sent when th
   await waitFor(() => expect(stored()).toBeNull())
 })
 
-test('Done offline, then back online: the copy goes, and reopening shows "Done for tonight"', async () => {
+test('Done offline, then back online: the copy goes, and reopening shows "Done for Tonight"', async () => {
   failingStarts = 99
   const first = render(<App date="2026-12-05" />)
-  await userEvent.click(await screen.findByRole('button', { name: 'Start playing' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Start Playing' }))
   await userEvent.click(screen.getByRole('button', { name: 'Played' }))
   await userEvent.click(screen.getByRole('button', { name: 'Played' }))
   await userEvent.click(screen.getByRole('button', { name: 'Done' }))
@@ -524,7 +524,7 @@ test('Done offline, then back online: the copy goes, and reopening shows "Done f
   loggedTonight = [{ id: 42, date: '2026-12-05', items: [{ fixedSetId: null, tunes: [{ tuneId: 1, played: true }] }] }]
 
   render(<App date="2026-12-05" />)
-  expect(await screen.findByRole('heading', { name: 'Done for tonight' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Done for Tonight' })).toBeInTheDocument()
 })
 
 test("an earlier night is sent once, even if the connection returns while it's being sent", async () => {

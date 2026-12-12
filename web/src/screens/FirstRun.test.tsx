@@ -54,10 +54,10 @@ async function addTune(type: string, name: string) {
 test('a new piper adds tunes, picks a plan and a length, and gets tonight\'s session', async () => {
   render(<App date="2026-12-05" />)
 
-  expect(await screen.findByRole('heading', { name: 'Add your tunes' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Add Your Tunes' })).toBeInTheDocument()
   expect(screen.queryByRole('navigation', { name: 'Screens' })).not.toBeInTheDocument()
-  await addTune('3/4 march', '3/4 March A')
-  await addTune('2/4 march', '2/4 March A')
+  await addTune('3/4 March', '3/4 March A')
+  await addTune('2/4 March', '2/4 March A')
   await addTune('Strathspey', 'Strathspey A')
   await addTune('Reel', 'Reel A')
   await addTune('Piobaireachd', 'Piobaireachd A')
@@ -66,35 +66,35 @@ test('a new piper adds tunes, picks a plan and a length, and gets tonight\'s ses
 
   // A plan needing a type not added yet is greyed out, and says why.
   expect(await screen.findByRole('heading', { name: 'What does a session look like?' })).toBeInTheDocument()
-  expect(screen.getByRole('radio', { name: /Light music/ })).toBeDisabled()
+  expect(screen.getByRole('radio', { name: /Light Music/ })).toBeDisabled()
   expect(screen.getByText('Needs a 6/8 march, a hornpipe, a jig first')).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('radio', { name: 'MSRs and a piobaireachd' }))
+  await userEvent.click(screen.getByRole('radio', { name: 'MSRs and a Piobaireachd' }))
   await userEvent.click(screen.getByRole('button', { name: 'Next' }))
 
   expect(await screen.findByRole('heading', { name: 'How long do you usually play?' })).toBeInTheDocument()
   // 3 × 3/4 at 1:10, an MSR at 3:45, a medium piobaireachd: 19:15.
   expect(screen.getByText(/comes to about 19:15/)).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: '45 min' }))
-  await userEvent.click(screen.getByRole('button', { name: "Make tonight's session" }))
+  await userEvent.click(screen.getByRole('button', { name: "Make Tonight's Session" }))
 
   await waitFor(() => expect(screen.getByRole('navigation', { name: 'Screens' })).toBeInTheDocument())
   expect(writes.filter((w) => w.path === '/api/tunes')).toHaveLength(5)
   expect(writes.find((w) => w.path === '/api/tunes' && w.body.type === 'PIOBAIREACHD')?.body.piobaireachdLength).toBe('MEDIUM')
   expect(writes.find((w) => w.path === '/api/settings')?.body.usualMinutes).toBe(45)
-  expect(writes.find((w) => w.path === '/api/session-plans')?.body.name).toBe('MSRs and a piobaireachd')
+  expect(writes.find((w) => w.path === '/api/session-plans')?.body.name).toBe('MSRs and a Piobaireachd')
   expect(screen.getByRole('button', { name: 'Tonight' })).toHaveAttribute('aria-current', 'page')
 })
 
-test('"Build my own" goes to the Plans screen, with an empty plan and "Add a block" open', async () => {
+test('"Build My Own" goes to the Plans screen, with an empty plan and "Add a Block" open', async () => {
   render(<App date="2026-12-05" />)
 
-  await screen.findByRole('heading', { name: 'Add your tunes' })
+  await screen.findByRole('heading', { name: 'Add Your Tunes' })
   await addTune('Reel', 'Reel A')
   await userEvent.click(screen.getByRole('button', { name: 'Next' }))
-  await userEvent.click(await screen.findByRole('radio', { name: 'Build my own' }))
+  await userEvent.click(await screen.findByRole('radio', { name: 'Build My Own' }))
   await userEvent.click(screen.getByRole('button', { name: 'Next' }))
 
   expect(await screen.findByRole('button', { name: 'Plans' })).toHaveAttribute('aria-current', 'page')
-  // It starts from an empty plan, with "Add a block" open.
-  expect(await screen.findByRole('dialog', { name: 'Add a block' })).toBeInTheDocument()
+  // It starts from an empty plan, with "Add a Block" open.
+  expect(await screen.findByRole('dialog', { name: 'Add a Block' })).toBeInTheDocument()
 })

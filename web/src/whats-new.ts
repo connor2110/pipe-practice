@@ -14,6 +14,8 @@ export interface WhatsNewEntry {
 }
 
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
+  { id: 'capitals', date: '2026-12-12',
+    text: 'Titles, settings and buttons now take a capital on each word, and tune types read "2/4 March".' },
   { id: 'gold-accent', date: '2026-12-12',
     text: 'A touch of gold now marks where you are: the page, the tab and your streak.' },
   { id: 'account-rows', date: '2026-12-12',

@@ -142,20 +142,20 @@ test('the landing page demo', async ({ page, request }) => {
   await page.clock.install({ time: NOW })
 
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Add your tunes' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Add Your Tunes' })).toBeVisible()
   await read(page, 1500)
   if (assistant) {
     // First run: the piper's own list, read by the assistant, its preview, and all of it added.
     const file = join(test.info().outputDir, 'My tunes.txt')
     mkdirSync(test.info().outputDir, { recursive: true })
     writeFileSync(file, tuneListFile(all, types))
-    const button = page.getByRole('button', { name: 'Add tunes from a file' })
+    const button = page.getByRole('button', { name: 'Add Tunes from a File' })
     await expect(button, 'the assistant is on (ANTHROPIC_API_KEY on the API)').toBeVisible()
     const chooser = page.waitForEvent('filechooser')
     await button.click()
     await (await chooser).setFiles(file)
     const panel = page.getByRole('dialog', { name: 'Assistant' })
-    const add = panel.getByRole('button', { name: /^Add \d+ tunes$/ })
+    const add = panel.getByRole('button', { name: /^Add \d+ Tunes$/ })
     await read(page, 800)
     await waitingFor(() => expect(add).toBeVisible({ timeout: 120_000 }))
     await read(page, 1200)
@@ -196,13 +196,13 @@ test('the landing page demo', async ({ page, request }) => {
   await logPastNights(request, await accountTunes(request, all))
   await tap(page, 'Next', 1500)
   await look(page)
-  await page.getByRole('radio', { name: 'MSRs and a piobaireachd', exact: true }).check()
+  await page.getByRole('radio', { name: 'MSRs and a Piobaireachd', exact: true }).check()
   await read(page, 1500)
   await tap(page, 'Next', 1200)
   await tap(page, '30 min', 1000)
-  await tap(page, "Make tonight's session", 0)
+  await tap(page, "Make Tonight's Session", 0)
   // The poster: Tonight once it's drawn, not its loader.
-  await expect(page.getByRole('button', { name: 'Start playing', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Start Playing', exact: true })).toBeVisible()
   await read(page, 400)
   poster = await page.screenshot({ type: 'jpeg', quality: 80 })
   await read(page, 3000)
@@ -212,7 +212,7 @@ test('the landing page demo', async ({ page, request }) => {
   await tap(page, '30:00', 1200)
   await look(page)
   await tap(page, '20 min', 3000)
-  await tap(page, /^Drop (?!something else)/, 2200)
+  await tap(page, /^Drop (?!Something Else)/, 2200)
 
   // One tune swapped for another of its type: the MSR's reel.
   await page.getByRole('button', { name: /^Swap / }).nth(2).click()
@@ -221,13 +221,13 @@ test('the landing page demo', async ({ page, request }) => {
   await read(page, 2200)
 
   // Playing: two items ticked off, the rest between them skipped, then done for tonight.
-  await tap(page, 'Start playing', 2500)
+  await tap(page, 'Start Playing', 2500)
   await tap(page, 'Played', 1800)
-  await tap(page, 'Skip rest', 1800)
+  await tap(page, 'Skip Rest', 1800)
   await look(page)
   await tap(page, 'Played', 2500)
   await look(page)
-  // Done for tonight's three figures side by side at 390px, none over two lines (#140, #141).
+  // Done for Tonight's three figures side by side at 390px, none over two lines (#140, #141).
   const figures = await page.locator('.done-figures .big-figure').evaluateAll((spans) => spans.map((span) => {
     const box = span.getBoundingClientRect()
     return { top: Math.round(box.top), lines: Math.round(box.height / parseFloat(getComputedStyle(span).lineHeight)) }

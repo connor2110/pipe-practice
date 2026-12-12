@@ -78,7 +78,7 @@ test('with sign-in on and no one signed in, the landing page comes first, with s
   // Nothing of the piper's is asked for before they sign in.
   expect(requests.map((r) => r.path)).toEqual(['/api/account'])
   // The privacy notice is a link away, before signing in.
-  expect(screen.getByRole('link', { name: 'Privacy notice' })).toHaveAttribute('href', '/privacy')
+  expect(screen.getByRole('link', { name: 'Privacy Notice' })).toHaveAttribute('href', '/privacy')
 })
 
 test('at /privacy the notice shows, with nothing asked of the server; anywhere else, the app', async () => {
@@ -102,8 +102,8 @@ test('at /privacy the notice shows, with nothing asked of the server; anywhere e
   const about = render(<Root />)
   expect(screen.getByRole('heading', { level: 1, name: 'Practise everything, evenly.' })).toBeInTheDocument()
   expect(screen.getAllByRole('link', { name: 'Continue with Google' })).toHaveLength(2)
-  // Who it's for, with no name on it (Connor, 11 Dec 2026).
-  expect(screen.getByRole('region', { name: "Who it's for" })).toHaveTextContent('Made by pipers, for pipers.')
+  // Who It's For, with no name on it (Connor, 11 Dec 2026).
+  expect(screen.getByRole('region', { name: "Who It's For" })).toHaveTextContent('Made by pipers, for pipers.')
   // The demo: not played or fetched until asked for, with the browser's controls (DESIGN.md).
   const video = document.querySelector('video')
   // WebM first, then the MP4 for browsers without WebM (older iPhones); both from npm run demo.
@@ -137,7 +137,7 @@ test('the landing page offers each service the server has; with no Google, sign-
     .toHaveAttribute('href', '/api/oauth2/authorization/apple')
   expect(screen.queryByRole('link', { name: 'Continue with Google' })).not.toBeInTheDocument()
   // Never "/" again, which would be this page.
-  for (const link of screen.getAllByRole('link', { name: 'Sign in' })) {
+  for (const link of screen.getAllByRole('link', { name: 'Sign In' })) {
     expect(link).toHaveAttribute('href', '/?sign-in')
   }
 })
@@ -183,7 +183,7 @@ test('offline, a piper who has signed in carries on; one who has not is told sig
   localStorage.setItem('birl.signIn', 'signed-out')
   const { unmount } = render(<App date="2026-12-05" />)
   expect(await screen.findByText("Couldn't reach Birl. Signing in needs a connection the first time.")).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Try Again' })).toBeInTheDocument()
   unmount()
 
   localStorage.setItem('birl.signIn', 'signed-in')
@@ -203,7 +203,7 @@ test("changes carry the server's CSRF token; reads don't", async () => {
   expect(requests.find((r) => r.path === '/api/settings' && r.method === 'GET')?.headers['X-XSRF-TOKEN']).toBeUndefined()
 })
 
-test('Settings shows who is signed in, and Sign out clears the phone and goes back to sign-in', async () => {
+test('Settings shows who is signed in, and Sign Out clears the phone and goes back to sign-in', async () => {
   const assign = vi.fn()
   vi.stubGlobal('location', { ...window.location, assign })
   localStorage.setItem('birl.recommendation', '{}')
@@ -213,7 +213,7 @@ test('Settings shows who is signed in, and Sign out clears the phone and goes ba
   const row = await screen.findByRole('region', { name: 'Account' })
   expect(row).toHaveTextContent('A Piper')
   expect(row).toHaveTextContent('piper@example.com, with Google')
-  await userEvent.click(within(row).getByRole('button', { name: 'Sign out' }))
+  await userEvent.click(within(row).getByRole('button', { name: 'Sign Out' }))
 
   await waitFor(() => expect(assign).toHaveBeenCalledWith('/'))
   expect(requests.some((r) => r.method === 'POST' && r.path === '/api/sign-out')).toBe(true)
@@ -231,7 +231,7 @@ function anUnsentNight() {
   }]))
 }
 
-test("Sign out sends practice still on the phone first, and warns if it still can't be sent", async () => {
+test("Sign Out sends practice still on the phone first, and warns if it still can't be sent", async () => {
   const assign = vi.fn()
   vi.stubGlobal('location', { ...window.location, assign })
   anUnsentNight()
@@ -239,29 +239,29 @@ test("Sign out sends practice still on the phone first, and warns if it still ca
   render(<Settings date="2026-12-05" onClose={vi.fn()} initialTab="account" />)
 
   const row = await screen.findByRole('region', { name: 'Account' })
-  await userEvent.click(within(row).getByRole('button', { name: 'Sign out' }))
+  await userEvent.click(within(row).getByRole('button', { name: 'Sign Out' }))
   expect(await within(row).findByText("Some practice on this phone hasn't reached Birl yet. Signing out now loses it.")).toBeInTheDocument()
   expect(requests.some((r) => r.path === '/api/sign-out')).toBe(false)
   expect(localStorage.getItem('birl.unsent')).not.toBeNull()
 
   // Once it can be sent, it is, and then the piper is signed out.
   sessions = 201
-  await userEvent.click(within(row).getByRole('button', { name: 'Not yet' }))
-  await userEvent.click(within(row).getByRole('button', { name: 'Sign out' }))
+  await userEvent.click(within(row).getByRole('button', { name: 'Not Yet' }))
+  await userEvent.click(within(row).getByRole('button', { name: 'Sign Out' }))
   await waitFor(() => expect(assign).toHaveBeenCalledWith('/'))
   expect(requests.filter((r) => r.method === 'POST' && r.path === '/api/sessions')).toHaveLength(2)
   vi.unstubAllGlobals()
 })
 
-test('"Sign out anyway" signs out with practice still unsent', async () => {
+test('"Sign Out Anyway" signs out with practice still unsent', async () => {
   const assign = vi.fn()
   vi.stubGlobal('location', { ...window.location, assign })
   anUnsentNight()
   sessions = 503
   render(<Settings date="2026-12-05" onClose={vi.fn()} initialTab="account" />)
   const row = await screen.findByRole('region', { name: 'Account' })
-  await userEvent.click(within(row).getByRole('button', { name: 'Sign out' }))
-  await userEvent.click(await within(row).findByRole('button', { name: 'Sign out anyway' }))
+  await userEvent.click(within(row).getByRole('button', { name: 'Sign Out' }))
+  await userEvent.click(await within(row).findByRole('button', { name: 'Sign Out Anyway' }))
 
   await waitFor(() => expect(assign).toHaveBeenCalledWith('/'))
   expect(localStorage.getItem('birl.unsent')).toBeNull()
@@ -277,7 +277,7 @@ test('with sign-in off the app is as before: no sign-in screen, no Account row, 
   expect(localStorage.getItem('birl.signIn')).toBeNull()
 
   render(<Settings date="2026-12-05" onClose={vi.fn()} />)
-  await screen.findByRole('region', { name: 'Rest between items' })
+  await screen.findByRole('region', { name: 'Rest Between Items' })
   // On the Account tab, with sign-in off there's no Account row.
   await userEvent.click(screen.getByRole('tab', { name: 'Account' }))
   expect(screen.getByRole('tab', { name: 'Account' })).toHaveAttribute('aria-selected', 'true')
@@ -346,7 +346,7 @@ test('a piper who shared tune lists can delete them from Settings; with none sha
   render(<Settings date="2026-12-05" onClose={vi.fn()} initialTab="account" />)
 
   const row = await screen.findByRole('region', { name: 'Account' })
-  await userEvent.click(await within(row).findByRole('button', { name: "Delete the tune lists I've shared (2)" }))
+  await userEvent.click(await within(row).findByRole('button', { name: "Delete the Tune Lists I've Shared (2)" }))
 
   expect(await within(row).findByText('Your shared tune lists are deleted.')).toBeInTheDocument()
   expect(requests.some((r) => r.method === 'DELETE' && r.path === '/api/assistant/shared-lists')).toBe(true)
@@ -367,12 +367,12 @@ test('Settings offers the piper their data, and deleting the account asks first,
   render(<Settings date="2026-12-05" onClose={vi.fn()} initialTab="account" />)
 
   const row = await screen.findByRole('region', { name: 'Account' })
-  expect(within(row).getByRole('link', { name: 'Download my data' })).toHaveAttribute('href', '/api/account/data')
-  expect(within(row).getByRole('link', { name: 'Read the privacy notice' })).toHaveAttribute('href', '/privacy')
-  expect(within(row).getByRole('link', { name: 'Read about Birl' })).toHaveAttribute('href', '/about?from=app')
+  expect(within(row).getByRole('link', { name: 'Download My Data' })).toHaveAttribute('href', '/api/account/data')
+  expect(within(row).getByRole('link', { name: 'Read the Privacy Notice' })).toHaveAttribute('href', '/privacy')
+  expect(within(row).getByRole('link', { name: 'Read About Birl' })).toHaveAttribute('href', '/about?from=app')
   // Builder note 60: one action a row, its words on the left and one button on the right.
-  const rows: [string, string][] = [['Download my data', 'Download my data'], ['Privacy notice', 'Read the privacy notice'],
-    ['About Birl', 'Read about Birl'], ['Delete my account', 'Delete my account']]
+  const rows: [string, string][] = [['Download My Data', 'Download My Data'], ['Privacy Notice', 'Read the Privacy Notice'],
+    ['About Birl', 'Read About Birl'], ['Delete My Account', 'Delete My Account']]
   for (const [words, name] of rows) {
     const item = within(row).getByText(words, { selector: '.action-words > span' }).closest('li')
     expect(item).not.toBeNull()
@@ -380,17 +380,17 @@ test('Settings offers the piper their data, and deleting the account asks first,
     expect(tappable).toHaveLength(1)
     expect(tappable[0]).toHaveAccessibleName(name)
   }
-  await userEvent.click(within(row).getByRole('button', { name: 'Delete my account' }))
+  await userEvent.click(within(row).getByRole('button', { name: 'Delete My Account' }))
 
   const sheet = screen.getByRole('dialog', { name: 'Delete your account?' })
   expect(sheet).toHaveTextContent("Everything is removed from Birl's servers and from this phone")
-  expect(within(sheet).getByRole('link', { name: 'Download my data first' })).toHaveClass('primary-button')
+  expect(within(sheet).getByRole('link', { name: 'Download My Data First' })).toHaveClass('primary-button')
   // Cancel deletes nothing.
   await userEvent.click(within(sheet).getByRole('button', { name: 'Cancel' }))
   expect(requests.some((r) => r.method === 'DELETE')).toBe(false)
 
-  await userEvent.click(within(row).getByRole('button', { name: 'Delete my account' }))
-  await userEvent.click(within(screen.getByRole('dialog', { name: 'Delete your account?' })).getByRole('button', { name: 'Delete account' }))
+  await userEvent.click(within(row).getByRole('button', { name: 'Delete My Account' }))
+  await userEvent.click(within(screen.getByRole('dialog', { name: 'Delete your account?' })).getByRole('button', { name: 'Delete Account' }))
   await waitFor(() => expect(assign).toHaveBeenCalledWith('/'))
   expect(requests.some((r) => r.method === 'DELETE' && r.path === '/api/account')).toBe(true)
   expect(localStorage.getItem('birl.recommendation')).toBeNull()

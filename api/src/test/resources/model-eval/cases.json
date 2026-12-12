@@ -221,11 +221,11 @@
 
   {"id": "delete-archives", "about": "Asked to delete tunes, it proposes archiving them (builder note 33)",
    "message": "Delete Dunvarrie Castle and The Glenquoich Piper.",
-   "plan": {"kind": "ARCHIVE", "title": "To archive", "changeLines": ["Dunvarrie Castle", "The Glenquoich Piper"]}},
+   "plan": {"kind": "ARCHIVE", "title": "To Archive", "changeLines": ["Dunvarrie Castle", "The Glenquoich Piper"]}},
 
   {"id": "restore-archived", "about": "Bringing an archived tune back",
    "message": "Can you bring back Mrs Isla Drummond's Farewell?",
-   "plan": {"kind": "ARCHIVE", "title": "To restore", "changeLines": ["Mrs Isla Drummond's Farewell"]}},
+   "plan": {"kind": "ARCHIVE", "title": "To Restore", "changeLines": ["Mrs Isla Drummond's Farewell"]}},
 
   {"id": "plan-order", "about": "The plans' rotation order",
    "message": "Put Weekend first in my rotation, then Plan A, then Plan B.",
@@ -241,7 +241,7 @@
 
   {"id": "log-night", "about": "A night logged from what the piper says",
    "message": "Can you log that I played The Tollcross Ceilidh and Dunvarrie Castle on 1 December?",
-   "plan": {"kind": "LOG", "title": "To log, Tuesday 1 December 2026"}},
+   "plan": {"kind": "LOG", "title": "To Log, Tuesday 1 December 2026"}},
 
   {"id": "tonight-weekend", "about": "Tonight's session, of a length and a plan the piper names",
    "message": "I've got 25 minutes tonight and I'd like to do the Weekend plan.",
@@ -278,7 +278,7 @@
 
   {"id": "settings-minutes", "about": "A setting changed (builder note 33)",
    "message": "Change my usual practice time to 45 minutes.",
-   "plan": {"kind": "SETTINGS", "changeLines": ["Usual session: 45 minutes"]}},
+   "plan": {"kind": "SETTINGS", "changeLines": ["Usual Session: 45 minutes"]}},
   {"id": "plan-20-no-warmup", "about": "A short plan is filled with tunes, never a warm-up nobody asked for (builder note 48: Connor, \"No, add more tunes\")",
    "message": "Build me a 20 minute plan called Short night with an MSR and a hornpipe and jig.",
    "plan": {"kind": "ADD_PLAN", "name": "Short night", "includes": [{"kind": "FORMAT", "format": "msr"}], "excludes": [{"kind": "TIMED"}]}},

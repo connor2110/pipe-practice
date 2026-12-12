@@ -59,10 +59,10 @@ function PipersTable({ body, onShowAll }: { body: Pipers; onShowAll: () => void 
             <thead>
               <tr>
                 <th scope="col">Piper</th>
-                <th scope="col">Signed up</th>
+                <th scope="col">Signed Up</th>
                 <th scope="col">With</th>
-                <th scope="col">Last practised</th>
-                <th scope="col" className="figures">Nights, 4 weeks</th>
+                <th scope="col">Last Practised</th>
+                <th scope="col" className="figures">Nights, 4 Weeks</th>
                 <th scope="col" className="figures">Tunes</th>
                 <th scope="col" className="figures">Assistant</th>
               </tr>
@@ -87,7 +87,7 @@ function PipersTable({ body, onShowAll }: { body: Pipers; onShowAll: () => void 
           </table>
         </div>
       )}
-      {body.more && <button type="button" className="link-button" onClick={onShowAll}>Show all</button>}
+      {body.more && <button type="button" className="link-button" onClick={onShowAll}>Show All</button>}
     </>
   )
 }

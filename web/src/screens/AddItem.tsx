@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Minus, Plus } from 'lucide-react'
 import { friendlyError, api, type FillKind, type Item, type TuneProgress, type TuneType } from '../api'
-import { minutesAndSeconds, typeChip, typeHeading } from '../format'
+import { minutesAndSeconds, titleCase, typeChip, typeHeading } from '../format'
 import { Sheet } from '../Sheet'
 import { useLoad } from '../useLoad'
 import { Failed } from '../Waiting'
@@ -30,10 +30,10 @@ export function AddItem({ date, items, onAdd, onCancel }: {
     const inRotation = new Set(progress.tunes.filter((tune) => tune.inRotation).map((tune) => tune.type))
     const choices: Choice[] = [
       ...formats.map((format): Choice => ({ label: format.name, fill: { kind: 'FORMAT', format: format.id } })),
-      ...(inRotation.has('PIOBAIREACHD') ? [{ label: 'A piobaireachd', fill: { kind: 'TYPE', type: 'PIOBAIREACHD', size: 1 } } as Choice] : []),
-      ...(progress.fixedSets.some((set) => set.inRotation) ? [{ label: 'A fixed set', fill: { kind: 'FIXED_SET' } } as Choice] : []),
+      ...(inRotation.has('PIOBAIREACHD') ? [{ label: 'A Piobaireachd', fill: { kind: 'TYPE', type: 'PIOBAIREACHD', size: 1 } } as Choice] : []),
+      ...(progress.fixedSets.some((set) => set.inRotation) ? [{ label: 'A Fixed Set', fill: { kind: 'FIXED_SET' } } as Choice] : []),
       ...types.filter((type) => type.type !== 'PIOBAIREACHD' && inRotation.has(type.type))
-        .map((type): Choice => ({ label: `A ${type.name}`, fill: { kind: 'TYPE', type: type.type, size: 1 } })),
+        .map((type): Choice => ({ label: titleCase(`a ${type.name}`), fill: { kind: 'TYPE', type: type.type, size: 1 } })),
     ]
     // What the engine would pick for each, counting what's already tonight. A kind nothing in
     // rotation can fill shows as such.
@@ -58,17 +58,17 @@ export function AddItem({ date, items, onAdd, onCancel }: {
   }
 
   if (loaded.state === 'loading') {
-    return <Sheet title="Add to tonight" onClose={onCancel}><p className="secondary" aria-busy="true">Working out what to offer…</p></Sheet>
+    return <Sheet title="Add to Tonight" onClose={onCancel}><p className="secondary" aria-busy="true">Working out what to offer…</p></Sheet>
   }
   if (loaded.state === 'failed') {
-    return <Sheet title="Add to tonight" onClose={onCancel}><Failed message={loaded.message} retry={loaded.retry} /></Sheet>
+    return <Sheet title="Add to Tonight" onClose={onCancel}><Failed message={loaded.message} retry={loaded.retry} /></Sheet>
   }
   const { choices, picks, types, progress, lengths } = loaded.value
   const tonight = new Set(items.flatMap((item) => item.tunes.map((tune) => tune.id)))
 
   if (choosing) {
     return (
-      <Sheet title="A tune of your choosing" onClose={onCancel}>
+      <Sheet title="A Tune of Your Choosing" onClose={onCancel}>
         <button type="button" className="link-button" onClick={() => setChoosing(false)}>Back</button>
         <TuneChoice progress={progress.tunes} types={types} tonight={tonight} onPick={(tune) => onAdd({
           kind: 'TYPE', format: null, type: tune.type, fixedSetId: null, name: typeChip(types.find((t) => t.type === tune.type) ?? { name: tune.type }),
@@ -80,7 +80,7 @@ export function AddItem({ date, items, onAdd, onCancel }: {
   }
 
   return (
-    <Sheet title="Add to tonight" onClose={onCancel}>
+    <Sheet title="Add to Tonight" onClose={onCancel}>
       <p className="secondary">Only tonight changes, never the plan.</p>
       <ul className="hairline-list">
         {choices.map((choice, i) => {
@@ -103,7 +103,7 @@ export function AddItem({ date, items, onAdd, onCancel }: {
       </ul>
 
       <button type="button" className="link-button" aria-expanded={several} onClick={() => setSeveral(!several)}>
-        Several of one type
+        Several of One Type
       </button>
       {several && (
         <div className="choice">
@@ -115,7 +115,7 @@ export function AddItem({ date, items, onAdd, onCancel }: {
             ))}
           </div>
           <div className="stepper-row">
-            <span id="add-size">How many</span>
+            <span id="add-size">How Many</span>
             <span className="stepper" role="group" aria-labelledby="add-size">
               <button type="button" className="chip" aria-label="One tune fewer" disabled={size <= 1} onClick={() => setSize(size - 1)}>
                 <Minus size={18} aria-hidden="true" />
@@ -126,10 +126,10 @@ export function AddItem({ date, items, onAdd, onCancel }: {
               </button>
             </span>
           </div>
-          <button type="button" className="chip" onClick={addSeveral}>Add {size} {size === 1 ? 'tune' : 'tunes'}</button>
+          <button type="button" className="chip" onClick={addSeveral}>Add {size} {size === 1 ? 'Tune' : 'Tunes'}</button>
         </div>
       )}
-      <button type="button" className="link-button" onClick={() => setChoosing(true)}>One tune of my choosing</button>
+      <button type="button" className="link-button" onClick={() => setChoosing(true)}>One Tune of My Choosing</button>
       {problem && <p role="alert">{problem}</p>}
       <button type="button" className="chip wide-chip" onClick={onCancel}>Cancel</button>
     </Sheet>

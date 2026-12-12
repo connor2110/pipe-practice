@@ -34,7 +34,7 @@ export function Landing({ providers = ['google'], signedIn = false }: {
           <span>Continue with Google</span>
         </a>
       )}
-      {!apple && !google && <a className="primary-button" href={signIn}>Sign in</a>}
+      {!apple && !google && <a className="primary-button" href={signIn}>Sign In</a>}
     </div>
   )
   return (
@@ -45,7 +45,7 @@ export function Landing({ providers = ['google'], signedIn = false }: {
           Birl
         </span>
         <a className="link-button" href={signedIn ? '/' : signIn}>
-          {signedIn ? 'Open Birl' : 'Sign in'}
+          {signedIn ? 'Open Birl' : 'Sign In'}
         </a>
       </header>
 
@@ -79,10 +79,10 @@ export function Landing({ providers = ['google'], signedIn = false }: {
           </figure>
         </section>
 
-        <section className="landing-blocks" aria-label="What it does">
-          <h2 className="landing-heading">What it does</h2>
+        <section className="landing-blocks" aria-label="What It Does">
+          <h2 className="landing-heading">What It Does</h2>
           <article>
-            <h3>Your tunes</h3>
+            <h3>Your Tunes</h3>
             <p>Type them in, or hand Birl a list as a Word, Excel, PDF or text file. It knows the tune types pipers
               use, from 2/4 marches to piobaireachd.</p>
           </article>
@@ -92,28 +92,28 @@ export function Landing({ providers = ['google'], signedIn = false }: {
               varied combinations: an MSR, a fixed set, single tunes.</p>
           </article>
           <article>
-            <h3>Play and log</h3>
+            <h3>Play and Log</h3>
             <p>Change anything you like, then play. Tick off what you actually played, and Birl remembers.</p>
           </article>
           <article>
-            <h3>Over time</h3>
+            <h3>Over Time</h3>
             <p>Every tune gets even practice. Set a date, a competition say, and everything is played at least once
               in the fortnight before it.</p>
           </article>
           <article>
-            <h3>The assistant</h3>
+            <h3>The Assistant</h3>
             <p>Ask in plain words to add tunes, build a plan or pause a tune. It shows you every change before
               anything is saved.</p>
           </article>
           <article>
-            <h3>On your phone</h3>
+            <h3>On Your Phone</h3>
             <p>Add Birl to your home screen. It works offline, and catches up when you&apos;re back online.</p>
           </article>
         </section>
 
         {/* Connor, 11 Dec 2026: no name on it, "made by pipers for pipers". */}
         <section className="landing-who" aria-labelledby="landing-who">
-          <h2 id="landing-who" className="landing-heading">Who it&apos;s for</h2>
+          <h2 id="landing-who" className="landing-heading">Who It&apos;s For</h2>
           <p>Birl is for solo pipers who want every tune they play to get its share of practice, from the tunes
             they&apos;re learning to the ones they&apos;re keeping up for the next competition. Made by pipers, for
             pipers.</p>
@@ -123,9 +123,9 @@ export function Landing({ providers = ['google'], signedIn = false }: {
       </main>
 
       <footer className="landing-foot">
-        <a className="link-button" href="/privacy">Privacy notice</a>
+        <a className="link-button" href="/privacy">Privacy Notice</a>
         <a className="link-button" href="mailto:connorjardine97@gmail.com">Contact</a>
-        {!signedIn && <a className="link-button" href={signIn}>Sign in</a>}
+        {!signedIn && <a className="link-button" href={signIn}>Sign In</a>}
       </footer>
     </div>
   )

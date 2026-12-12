@@ -147,7 +147,7 @@ public class DateChanges {
                 .orElseThrow(() -> new IllegalArgumentException("No date with id " + id + " (list_dates)"));
         if (remove) {
             DateChange change = new DateChange(id, date.name(), date.day(), date.version(), null, null);
-            return shared.save(CHANGE_DATE, change, new Change("A date to remove", "Remove it",
+            return shared.save(CHANGE_DATE, change, new Change("A Date to Remove", "Remove It",
                     List.of(new Line(date.name(), DAY.format(date.day()), "Removed"))));
         }
         String newName = name == null || name.isBlank() ? date.name() : name.strip();
@@ -165,8 +165,8 @@ public class DateChanges {
             throw new IllegalArgumentException("The piper already has " + newName + " on that day (list_dates)");
         }
         DateChange change = new DateChange(id, date.name(), date.day(), date.version(), newName, newDay);
-        return shared.save(CHANGE_DATE, change, new Change("A date to change", "Change it",
-                List.of(new Line("Date to be ready for", date.name() + ", " + DAY.format(date.day()),
+        return shared.save(CHANGE_DATE, change, new Change("A Date to Change", "Change It",
+                List.of(new Line("Date to Be Ready For", date.name() + ", " + DAY.format(date.day()),
                         newName + ", " + DAY.format(newDay)))));
     }
 

@@ -70,7 +70,7 @@ beforeEach(() => {
 test('a new piper adds their tunes from a file: the import opens with it, and the tunes count towards Next', async () => {
   render(<FirstRun onDone={vi.fn()} />)
 
-  await userEvent.click(await screen.findByRole('button', { name: 'Add tunes from a file' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Add Tunes from a File' }))
   await userEvent.upload(screen.getByLabelText('Tune list file'),
     new File(['Made-up Farewell\nMade-up Reel'], 'my tunes.docx', { type: 'application/octet-stream' }))
 
@@ -84,7 +84,7 @@ test('a new piper adds their tunes from a file: the import opens with it, and th
   expect(sent[0]?.file?.name).toBe('my tunes.docx')
   expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled()
 
-  await userEvent.click(within(panel).getByRole('button', { name: 'Add 2 tunes' }))
+  await userEvent.click(within(panel).getByRole('button', { name: 'Add 2 Tunes' }))
   expect(await within(panel).findByText('Added 2 tunes.')).toBeInTheDocument()
   await userEvent.click(within(panel).getByRole('button', { name: 'Close' }))
 
@@ -100,7 +100,7 @@ test('at first run the piper can tick "Share this list" before picking the file,
   const box = await screen.findByRole('checkbox', { name: /Share this list to help improve Birl/ })
   expect(box).not.toBeChecked()
   await userEvent.click(box)
-  await userEvent.click(screen.getByRole('button', { name: 'Add tunes from a file' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Add Tunes from a File' }))
   await userEvent.upload(screen.getByLabelText('Tune list file'), new File(['Made-up Reel'], 'tunes.txt', { type: 'text/plain' }))
 
   const panel = await screen.findByRole('dialog', { name: 'Assistant' })
@@ -111,14 +111,14 @@ test('at first run the piper can tick "Share this list" before picking the file,
 test('closing an import unticks the box, so the next file is shared only if ticked again', async () => {
   render(<FirstRun onDone={vi.fn()} />)
   await userEvent.click(await screen.findByRole('checkbox', { name: /Share this list/ }))
-  await userEvent.click(screen.getByRole('button', { name: 'Add tunes from a file' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Add Tunes from a File' }))
   await userEvent.upload(screen.getByLabelText('Tune list file'), new File(['Made-up Reel'], 'one.txt', { type: 'text/plain' }))
   const panel = await screen.findByRole('dialog', { name: 'Assistant' })
   await within(panel).findByText('I found 2 tunes in your list.')
   await userEvent.click(within(panel).getByRole('button', { name: 'Close' }))
 
   expect(await screen.findByRole('checkbox', { name: /Share this list/ })).not.toBeChecked()
-  await userEvent.click(screen.getByRole('button', { name: 'Add tunes from a file' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Add Tunes from a File' }))
   await userEvent.upload(screen.getByLabelText('Tune list file'), new File(['Made-up Jig'], 'two.txt', { type: 'text/plain' }))
   await within(await screen.findByRole('dialog', { name: 'Assistant' })).findByText('I found 2 tunes in your list.')
 
@@ -129,13 +129,13 @@ test('closing an import unticks the box, so the next file is shared only if tick
 test('an import that used the last message leaves the next file unsent, saying when they start again', async () => {
   replyLeft = 0
   render(<FirstRun onDone={vi.fn()} />)
-  await userEvent.click(await screen.findByRole('button', { name: 'Add tunes from a file' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Add Tunes from a File' }))
   await userEvent.upload(screen.getByLabelText('Tune list file'), new File(['Made-up Reel'], 'one.txt', { type: 'text/plain' }))
   const first = await screen.findByRole('dialog', { name: 'Assistant' })
   await within(first).findByText('I found 2 tunes in your list.')
   await userEvent.click(within(first).getByRole('button', { name: 'Close' }))
 
-  await userEvent.click(await screen.findByRole('button', { name: 'Add tunes from a file' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Add Tunes from a File' }))
   await userEvent.upload(screen.getByLabelText('Tune list file'), new File(['Made-up Jig'], 'two.txt', { type: 'text/plain' }))
   const second = await screen.findByRole('dialog', { name: 'Assistant' })
   expect(await within(second).findByRole('alert')).toHaveTextContent("You've used this month's 40 messages.")
@@ -164,25 +164,25 @@ test('with the assistant off on the server, there is no link', async () => {
   enabled = false
   render(<FirstRun onDone={vi.fn()} />)
 
-  await screen.findByRole('heading', { name: 'Add your tunes' })
+  await screen.findByRole('heading', { name: 'Add Your Tunes' })
   await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([path]) => path === '/api/assistant')).toBe(true))
-  expect(screen.queryByRole('button', { name: 'Add tunes from a file' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Add Tunes from a File' })).not.toBeInTheDocument()
 })
 
 test('in the whole app at first run, with the assistant on: the link, but not the round button', async () => {
   render(<App date="2026-12-06" />)
 
-  expect(await screen.findByRole('button', { name: 'Add tunes from a file' })).toBeInTheDocument()
+  expect(await screen.findByRole('button', { name: 'Add Tunes from a File' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Assistant' })).not.toBeInTheDocument()
 })
 
 test("while an import is open the link is hidden, so a second file can't be lost", async () => {
   render(<FirstRun onDone={vi.fn()} />)
-  await userEvent.click(await screen.findByRole('button', { name: 'Add tunes from a file' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Add Tunes from a File' }))
   await userEvent.upload(screen.getByLabelText('Tune list file'), new File(['Made-up Reel'], 'tunes.txt', { type: 'text/plain' }))
 
   const panel = await screen.findByRole('dialog', { name: 'Assistant' })
-  expect(screen.queryByRole('button', { name: 'Add tunes from a file' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Add Tunes from a File' })).not.toBeInTheDocument()
   // Its answer, before the test ends, so the request doesn't land in the next test.
   expect(await within(panel).findByText('I found 2 tunes in your list.')).toBeInTheDocument()
 })
@@ -190,7 +190,7 @@ test("while an import is open the link is hidden, so a second file can't be lost
 test("with no messages left this month, the file isn't sent and the panel says when they start again", async () => {
   allowanceLeft = 0
   render(<FirstRun onDone={vi.fn()} />)
-  await userEvent.click(await screen.findByRole('button', { name: 'Add tunes from a file' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Add Tunes from a File' }))
   await userEvent.upload(screen.getByLabelText('Tune list file'), new File(['Made-up Reel'], 'tunes.txt', { type: 'text/plain' }))
 
   const panel = await screen.findByRole('dialog', { name: 'Assistant' })

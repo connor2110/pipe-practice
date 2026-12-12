@@ -371,15 +371,15 @@ function Panel({ allowance, online, open, onAllowance, onChanged, onClose, start
           <div className="assistant-intro">
             <p>{INTRO}</p>
             <div className="chips">
-              <button type="button" className="chip" onClick={() => picker.current?.click()}>Add tunes from a file</button>
+              <button type="button" className="chip" onClick={() => picker.current?.click()}>Add Tunes from a File</button>
               <button type="button" className="chip" onClick={() => {
                 setText('Build me a plan for ')
                 box.current?.focus()
-              }}>Build a plan</button>
+              }}>Build a Plan</button>
               <button type="button" className="chip" onClick={() => {
                 setText('Pause ')
                 box.current?.focus()
-              }}>Pause or unpause tunes</button>
+              }}>Pause or Unpause Tunes</button>
               <button type="button" className="chip" onClick={() => {
                 setText("What haven't I played lately?")
                 box.current?.focus()
@@ -400,7 +400,7 @@ function Panel({ allowance, online, open, onAllowance, onChanged, onClose, start
             return (
               <div key={entry.id} className="assistant-problem" role="alert">
                 <p>{entry.text}</p>
-                {entry.retry && <button type="button" className="chip" onClick={entry.retry}>Try again</button>}
+                {entry.retry && <button type="button" className="chip" onClick={entry.retry}>Try Again</button>}
               </div>
             )
           }
@@ -579,8 +579,8 @@ function ImportPreview({ proposal, types, chosen, saving, onChoose, onApply, onC
     <div className="assistant-preview">
       <p>{counts}</p>
       {adding.length > 0 && (
-        <section className="assistant-card" aria-label="To add">
-          <h3 className="assistant-card-title">To add</h3>
+        <section className="assistant-card" aria-label="To Add">
+          <h3 className="assistant-card-title">To Add</h3>
           <ul className="hairline-list">
             {[...byType.entries()].map(([type, list]) => {
               const info = nameOf(type)
@@ -602,13 +602,13 @@ function ImportPreview({ proposal, types, chosen, saving, onChoose, onApply, onC
               ))}
             </ul>
           ) : (
-            <button type="button" className="link-button" onClick={() => setAll(true)}>See all</button>
+            <button type="button" className="link-button" onClick={() => setAll(true)}>See All</button>
           )}
         </section>
       )}
       {needType.length > 0 && (
-        <section className="assistant-card" aria-label="Need a type">
-          <h3 className="assistant-card-title">Need a type</h3>
+        <section className="assistant-card" aria-label="Need a Type">
+          <h3 className="assistant-card-title">Need a Type</h3>
           <ul className="hairline-list">
             {needType.map((tune) => (
               <li key={tune.name} className="assistant-row">
@@ -619,7 +619,7 @@ function ImportPreview({ proposal, types, chosen, saving, onChoose, onApply, onC
                       <button key={choice.type} type="button" aria-pressed={chosen[tune.name] === choice.type}
                         className="chip"
                         onClick={() => onChoose(tune.name, choice.type)}>
-                        {typeChip(nameOf(choice.type) ?? { name: choice.type })}, from {choice.from === 'LIST' ? 'your list' : 'the catalogue'}
+                        {typeChip(nameOf(choice.type) ?? { name: choice.type })}, From {choice.from === 'LIST' ? 'Your List' : 'the Catalogue'}
                       </button>
                     ))}
                     <button type="button" className="link-button" onClick={() => setChoosing(tune.name)}>Other</button>
@@ -630,7 +630,7 @@ function ImportPreview({ proposal, types, chosen, saving, onChoose, onApply, onC
                       onChoose(tune.name, event.target.value as TuneType)
                       setChoosing(null)
                     }}>
-                    <option value="" disabled>Choose a type</option>
+                    <option value="" disabled>Choose a Type</option>
                     {types.map((info) => <option key={info.type} value={info.type}>{typeChip(info)}</option>)}
                   </select>
                 ) : chosen[tune.name] ? (
@@ -638,7 +638,7 @@ function ImportPreview({ proposal, types, chosen, saving, onChoose, onApply, onC
                     {typeChip(nameOf(chosen[tune.name] ?? null) ?? { name: '' })}
                   </button>
                 ) : (
-                  <button type="button" className="tag tag-gold" onClick={() => setChoosing(tune.name)}>Choose type</button>
+                  <button type="button" className="tag tag-gold" onClick={() => setChoosing(tune.name)}>Choose Type</button>
                 )}
               </li>
             ))}
@@ -650,11 +650,11 @@ function ImportPreview({ proposal, types, chosen, saving, onChoose, onApply, onC
       )}
       <div className="assistant-actions">
         <button type="button" className="primary-button" disabled={saving || adding.length === 0} onClick={onApply}>
-          Add {adding.length} {adding.length === 1 ? 'tune' : 'tunes'}
+          Add {adding.length} {adding.length === 1 ? 'Tune' : 'Tunes'}
         </button>
         {stillNeed.length > 0 && (
           <button type="button" className="chip" onClick={() => setChoosing(stillNeed[0]?.name ?? null)}>
-            Fix the {stillNeed.length === 1 ? '1' : stillNeed.length} first
+            Fix the {stillNeed.length === 1 ? '1' : stillNeed.length} First
           </button>
         )}
         <button type="button" className="chip" disabled={saving} onClick={onCancel}>Cancel</button>
@@ -712,11 +712,11 @@ function ChangesPreview({ proposal, types, saving, onApply, onCancel }: {
   const changes = proposal.changes?.tunes ?? []
   if (changes.length === 0) return null
   const typeName = (type: TuneType) => typeChip(types.find((info) => info.type === type) ?? { name: type })
-  const action = `Change ${changes.length} ${changes.length === 1 ? 'tune' : 'tunes'}`
+  const action = `Change ${changes.length} ${changes.length === 1 ? 'Tune' : 'Tunes'}`
   return (
     <div className="assistant-preview">
       <section className="assistant-card" aria-label={action}>
-        <h3 className="assistant-card-title">To change</h3>
+        <h3 className="assistant-card-title">To Change</h3>
         <ul className="hairline-list">
           {changes.map((change) => (
             <li key={change.id} className="assistant-row assistant-change">
@@ -763,11 +763,11 @@ function DatesPreview({ proposal, ticks, saving, onTicks, onApply, onCancel }: {
   const dates = proposal.dates
   if (!dates) return null
   const count = ticks.length
-  const action = count === 0 ? 'Add the dates' : `Add ${count} ${count === 1 ? 'date' : 'dates'}`
+  const action = count === 0 ? 'Add the Dates' : `Add ${count} ${count === 1 ? 'Date' : 'Dates'}`
   return (
     <div className="assistant-preview">
-      <section className="assistant-card" aria-label="Dates to add">
-        <h3 className="assistant-card-title">Dates to be ready for</h3>
+      <section className="assistant-card" aria-label="Dates to Add">
+        <h3 className="assistant-card-title">Dates to Be Ready For</h3>
         {dates.dates.length > 0 && (
           <ul className="hairline-list">
             {dates.dates.map((date, place) => (
@@ -804,12 +804,12 @@ function RotationPreview({ proposal, saving, onApply, onCancel }: {
   const rotation = proposal.rotation
   if (!rotation) return null
   const count = rotation.tunes.length
-  const tunes = `${count} ${count === 1 ? 'tune' : 'tunes'}`
+  const tunes = `${count} ${count === 1 ? 'Tune' : 'Tunes'}`
   const action = rotation.inRotation ? `Unpause ${tunes}` : `Pause ${tunes}`
   return (
     <div className="assistant-preview">
       <section className="assistant-card" aria-label={action}>
-        <h3 className="assistant-card-title">{rotation.inRotation ? 'To unpause' : 'To pause'}</h3>
+        <h3 className="assistant-card-title">{rotation.inRotation ? 'To Unpause' : 'To Pause'}</h3>
         <ul className="hairline-list">
           {rotation.tunes.map((tune) => (
             <li key={tune.id} className="assistant-row"><span className="tune-name">{tune.name}</span></li>
@@ -871,7 +871,7 @@ function PlanPreviews({ plans, states, catalogue, restSeconds, onSave, onChange,
                 ))}
               </ol>
               {several && (state?.at ?? 'open') === 'open' && (
-                <button type="button" className="chip" disabled={saving} onClick={() => onSave([proposal])}>Save this one</button>
+                <button type="button" className="chip" disabled={saving} onClick={() => onSave([proposal])}>Save This One</button>
               )}
             </section>
           </Outcome>
@@ -880,10 +880,10 @@ function PlanPreviews({ plans, states, catalogue, restSeconds, onSave, onChange,
       {waiting.length > 0 && (
         <div className="assistant-actions">
           <button type="button" className="primary-button" disabled={saving} onClick={() => onSave(waiting)}>
-            {waiting.length === 1 ? `Save ${waiting[0]?.plan?.plan.name ?? 'it'}`
-              : waiting.length === 2 ? 'Save both plans' : `Save all ${waiting.length} plans`}
+            {waiting.length === 1 ? `Save ${waiting[0]?.plan?.plan.name ?? 'It'}`
+              : waiting.length === 2 ? 'Save Both Plans' : `Save All ${waiting.length} Plans`}
           </button>
-          <button type="button" className="chip" disabled={saving} onClick={onChange}>Change something</button>
+          <button type="button" className="chip" disabled={saving} onClick={onChange}>Change Something</button>
         </div>
       )}
     </div>

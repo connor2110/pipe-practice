@@ -1,5 +1,5 @@
 import type { Item, Recommendation } from '../api'
-import { minutesAndSeconds } from '../format'
+import { itemName, minutesAndSeconds } from '../format'
 
 /**
  * Which items one list has that another doesn't, by name ("MSR", "3/4 marches", a set's name),
@@ -65,7 +65,7 @@ export function ShorterNight({ recommendation, dropped, choosing, onDrop, onKeep
   const names = recommendation.items.filter((_, i) => dropped.has(i)).map((item) => item.name)
   const stays = recommendation.items.filter((_, i) => !dropped.has(i)).map((item) => item.name)
   const kept = recommendation.items.reduce((sum, item, i) => sum + (dropped.has(i) ? 0 : item.lengthSeconds), 0)
-  const those = names.length === 1 ? 'it' : names.length === 2 ? 'those two' : `those ${names.length}`
+  const those = names.length === 1 ? 'It' : names.length === 2 ? 'Those Two' : `Those ${names.length}`
   return (
     <section className="choice" aria-label="Shorter night">
       <span className="tag tag-gold figures">Over by {minutesAndSeconds(over)}</span>
@@ -83,10 +83,10 @@ export function ShorterNight({ recommendation, dropped, choosing, onDrop, onKeep
       )}
       <button type="button" className="primary-button" disabled={choosing && (names.length === 0 || stays.length === 0)}
         onClick={onDrop}>
-        {choosing ? (names.length === 0 ? 'Drop these' : `Drop ${those}`) : `Drop ${those}`}
+        {choosing ? (names.length === 0 ? 'Drop These' : `Drop ${those}`) : `Drop ${those}`}
       </button>
-      {!choosing && <button type="button" className="second-button" onClick={onChoose}>Drop something else</button>}
-      <button type="button" className="second-button" onClick={onKeep}>Keep it all</button>
+      {!choosing && <button type="button" className="second-button" onClick={onChoose}>Drop Something Else</button>}
+      <button type="button" className="second-button" onClick={onKeep}>Keep It All</button>
     </section>
   )
 }
@@ -107,7 +107,7 @@ export function LongerNight({ recommendation, onAdd, onDecline }: {
       <ul className="hairline-list">
         {suggestion.items.filter((_, i) => added.has(i)).map((item, i) => (
           <li key={i} className="tune-row">
-            <span className="block-label type-heading">{item.name}</span>
+            <span className="block-label type-heading">{itemName(item)}</span>
             <span className="secondary">{item.tunes.map((tune) => tune.name).join(', ')}</span>
           </li>
         ))}
@@ -116,8 +116,8 @@ export function LongerNight({ recommendation, onAdd, onDecline }: {
         With them: {minutesAndSeconds(suggestion.totalSeconds)} of {minutesAndSeconds(recommendation.lengthSeconds)}
       </p>
       <div className="outlined-pair">
-        <button type="button" className="chip" onClick={onAdd}>{added.size === 1 ? 'Add it' : 'Add them'}</button>
-        <button type="button" className="chip" onClick={onDecline}>No thanks</button>
+        <button type="button" className="chip" onClick={onAdd}>{added.size === 1 ? 'Add It' : 'Add Them'}</button>
+        <button type="button" className="chip" onClick={onDecline}>No Thanks</button>
       </div>
     </section>
   )
@@ -172,8 +172,8 @@ export function DateComing({ recommendation, items, onAdd, onDecline }: {
       )}
       {offered.length > 0 && (
         <div className="outlined-pair">
-          <button type="button" className="chip" onClick={onAdd}>Add the other {offeredTunes}</button>
-          <button type="button" className="chip" onClick={onDecline}>Not tonight</button>
+          <button type="button" className="chip" onClick={onAdd}>Add the Other {offeredTunes}</button>
+          <button type="button" className="chip" onClick={onDecline}>Not Tonight</button>
         </div>
       )}
     </section>

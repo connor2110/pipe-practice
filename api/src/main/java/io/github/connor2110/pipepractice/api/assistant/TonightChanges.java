@@ -67,20 +67,21 @@ public class TonightChanges {
         return new Proposals.Proposal(saved.id(), saved.kind(), null, null, null, null, saved.change(), ask);
     }
 
+    /**
+     * An item's name on the card. A TYPE item's is the app's own ("3/4 marches"), so it takes
+     * capitals as a name standing alone ("3/4 Marches", builder note 62); a set's or a format's may
+     * be the piper's, and a timed block's label is, so those are left as they are.
+     */
     private static String label(ItemBody item) {
         if (item.name() != null && !item.name().isBlank()) {
-            return item.name();
+            return item.kind() == ItemBody.Kind.TYPE ? PiperChanges.titleCase(item.name()) : item.name();
         }
         return switch (item.kind()) {
-            case TYPE -> item.type() == null ? "Tunes" : capitalised(item.type().displayName());
-            case FIXED_SET -> "Fixed set";
+            case TYPE -> item.type() == null ? "Tunes" : PiperChanges.titleCase(item.type().displayName());
+            case FIXED_SET -> "Fixed Set";
             case FORMAT -> item.format() == null ? "Format" : item.format();
             case TIMED -> "Timed";
         };
-    }
-
-    private static String capitalised(String text) {
-        return text.isEmpty() ? text : Character.toUpperCase(text.charAt(0)) + text.substring(1);
     }
 
     /** The app opens Tonight with it: nothing is saved here. */

@@ -33,7 +33,7 @@ test('never a raw error: a server error or no connection is "couldn\'t reach Bir
   expect(friendlyError(new SentenceError('Open Birl with a signal.'))).toBe('Open Birl with a signal.')
 })
 
-test('"Try again" loads again', async () => {
+test('"Try Again" loads again', async () => {
   let calls = 0
   function Thing() {
     const loaded = useLoad(async () => {
@@ -47,7 +47,7 @@ test('"Try again" loads again', async () => {
   render(<Thing />)
 
   expect(await screen.findByRole('alert')).toHaveTextContent(CANT_REACH)
-  await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Try Again' }))
   expect(await screen.findByText('here')).toBeInTheDocument()
   expect(calls).toBe(2)
 })

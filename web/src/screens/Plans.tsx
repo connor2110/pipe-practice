@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ArrowDown, ArrowUp, GripVertical, Minus, Plus } from 'lucide-react'
 import { friendlyError, api, type FixedSet, type Format, type PlanBlock, type SessionPlan, type TuneType, type TuneTypeInfo,  } from '../api'
-import { capitalised, minutesAndSeconds, pluralOf, typeChip } from '../format'
+import { minutesAndSeconds, pluralOf, titleCase, typeChip } from '../format'
 import { Sheet } from '../Sheet'
 import { useLoad } from '../useLoad'
 import { moved, useReorder } from '../useReorder'
@@ -67,7 +67,7 @@ export function Plans({ date, buildOwn = false }: {
         ))}
         <button type="button" role="tab" className="chip" aria-selected={chosen === 'new' || plans.length === 0}
           onClick={() => setChosen('new')}>
-          New plan
+          New Plan
         </button>
       </div>
       {progress.nextPlan && (
@@ -75,7 +75,7 @@ export function Plans({ date, buildOwn = false }: {
           <span>Next in the rotation: {progress.nextPlan.name}</span>
           {plans.length > 1 && order === null && (
             <button type="button" className="link-button" onClick={() => setOrder(plans.map((p) => p.id))}>
-              Change the order
+              Change the Order
             </button>
           )}
         </p>
@@ -169,7 +169,7 @@ function PlanEditor({ plan, catalogue, suggestedName, onSaved, startAdding = fal
   }
 
   return (
-    <section aria-label={plan ? plan.name : 'New plan'}>
+    <section aria-label={plan ? plan.name : 'New Plan'}>
       <label className="field">
         <span className="field-label">Name</span>
         <input className="text-input" type="text" value={name} onChange={(event) => setName(event.target.value)} />
@@ -213,7 +213,7 @@ function PlanEditor({ plan, catalogue, suggestedName, onSaved, startAdding = fal
       </ol>
       {reorder.announcer}
 
-      <button type="button" className="chip add-block" onClick={() => setAdding(true)}>Add block</button>
+      <button type="button" className="chip add-block" onClick={() => setAdding(true)}>Add Block</button>
       {adding && (
         <AddBlock catalogue={catalogue} onAdd={(block) => {
           setBlocks([...blocks, block])
@@ -232,15 +232,15 @@ function PlanEditor({ plan, catalogue, suggestedName, onSaved, startAdding = fal
         </button>
       )}
       {plan && !confirming && (
-        <button type="button" className="link-button delete-link" onClick={() => setConfirming(true)}>Archive this plan</button>
+        <button type="button" className="link-button delete-link" onClick={() => setConfirming(true)}>Archive This Plan</button>
       )}
       {plan && confirming && (
         <div className="confirm" role="group" aria-label="Archive this plan?">
           <p>Archive {plan.name}? It leaves the rotation, and you can restore it from Archived, at the foot of
             Repertoire. Sessions already played keep their place in the log.</p>
           <div className="outlined-pair">
-            <button type="button" className="chip" onClick={remove}>Archive it</button>
-            <button type="button" className="chip" onClick={() => setConfirming(false)}>Keep it</button>
+            <button type="button" className="chip" onClick={remove}>Archive It</button>
+            <button type="button" className="chip" onClick={() => setConfirming(false)}>Keep It</button>
           </div>
         </div>
       )}
@@ -341,17 +341,17 @@ function AddBlock({ catalogue, onAdd, onCancel }: {
     </li>
   )
   return (
-    <Sheet title="Add a block" onClose={onCancel}>
-      <section aria-label="Sets the app puts together">
-        <h3 className="block-label group-heading">Sets the app puts together</h3>
+    <Sheet title="Add a Block" onClose={onCancel}>
+      <section aria-label="Sets the App Puts Together">
+        <h3 className="block-label group-heading">Sets the App Puts Together</h3>
         <ul className="hairline-list">
           {catalogue.formats.map((f) => row(`format-${f.id}`, f.name, { ...empty, kind: 'FORMAT', format: f.id }))}
         </ul>
       </section>
-      <section aria-label="Tunes of one type">
-        <h3 className="block-label group-heading">Tunes of one type</h3>
+      <section aria-label="Tunes of One Type">
+        <h3 className="block-label group-heading">Tunes of One Type</h3>
         <div className="stepper-row">
-          <span id="set-size">Tunes in each</span>
+          <span id="set-size">Tunes in Each</span>
           <span className="stepper" role="group" aria-labelledby="set-size">
             <button type="button" className="chip" aria-label="One tune fewer" disabled={size <= 1} onClick={() => setSize(size - 1)}>
               <Minus size={18} aria-hidden="true" />
@@ -366,16 +366,16 @@ function AddBlock({ catalogue, onAdd, onCancel }: {
           {catalogue.types.map((t) => row(`type-${t.type}`, typeChip(t), { ...empty, kind: 'TYPE', type: t.type, size }))}
         </ul>
       </section>
-      <section aria-label="Fixed sets">
-        <h3 className="block-label group-heading">Fixed sets</h3>
+      <section aria-label="Fixed Sets">
+        <h3 className="block-label group-heading">Fixed Sets</h3>
         <ul className="hairline-list">
-          {row('any-set', 'Any fixed set', { ...empty, kind: 'ANY_FIXED_SET' }, 'The set most behind, each time')}
+          {row('any-set', 'Any Fixed Set', { ...empty, kind: 'ANY_FIXED_SET' }, 'The set most behind, each time')}
           {catalogue.fixedSets.map((set) => row(`set-${set.id}`, set.name, { ...empty, kind: 'FIXED_SET', fixedSetId: set.id }))}
         </ul>
       </section>
       {catalogue.advanced && (
-        <section aria-label="A timed block">
-          <h3 className="block-label group-heading">A timed block</h3>
+        <section aria-label="A Timed Block">
+          <h3 className="block-label group-heading">A Timed Block</h3>
           <p className="secondary">A warm-up or technique: it counts towards the session's time, but isn't logged.</p>
           <label className="field">
             <span className="field-label">Name</span>
@@ -401,7 +401,7 @@ function AddBlock({ catalogue, onAdd, onCancel }: {
           </div>
           <button type="button" className="chip" disabled={label.trim() === ''}
             onClick={() => onAdd({ ...empty, kind: 'TIMED', label: label.trim(), minutes })}>
-            Add {label.trim() || 'it'}, {minutes} min
+            Add {label.trim() || 'It'}, {minutes} min
           </button>
         </section>
       )}
@@ -423,19 +423,19 @@ export function oneItem(block: PlanBlock): boolean {
   return block.kind === 'TYPE' && block.type !== 'PIOBAIREACHD'
 }
 
-/** "MSR", "3/4 marches", "Piobaireachd", "Any fixed set", "Practice Medley". */
+/** "MSR", "3/4 Marches", "Piobaireachd", "Any Fixed Set", "Practice Medley" (builder note 62). */
 export function describe(block: PlanBlock, catalogue: Pick<Catalogue, 'types' | 'formats' | 'fixedSets'>): string {
   switch (block.kind) {
     case 'FORMAT':
-      return catalogue.formats.find((format) => format.id === block.format)?.name ?? 'A format'
+      return catalogue.formats.find((format) => format.id === block.format)?.name ?? 'A Format'
     case 'TYPE': {
       const name = catalogue.types.find((type) => type.type === block.type)?.name ?? 'tunes'
-      return capitalised(oneItem(block) && howMany(block) > 1 ? pluralOf(name) : name)
+      return titleCase(oneItem(block) && howMany(block) > 1 ? pluralOf(name) : name)
     }
     case 'ANY_FIXED_SET':
-      return 'Any fixed set'
+      return 'Any Fixed Set'
     case 'FIXED_SET':
-      return catalogue.fixedSets.find((set) => set.id === block.fixedSetId)?.name ?? 'A fixed set'
+      return catalogue.fixedSets.find((set) => set.id === block.fixedSetId)?.name ?? 'A Fixed Set'
     case 'TIMED':
       return block.label ?? 'Warm-up'
   }

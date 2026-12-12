@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, type KeyboardEvent } from 'react'
 import { api, type TuneNameSuggestion, type TuneTypeInfo } from '../api'
-import { capitalised } from '../format'
+import { titleCase } from '../format'
 
 /**
  * The tune's name, with suggestions from the catalogue of well-known tune names as the piper types
@@ -59,7 +59,7 @@ export function NameField({ value, types, onChange, onPick }: {
     }
   }
 
-  const typeName = (type: string) => capitalised(types.find((t) => t.type === type)?.name ?? type)
+  const typeName = (type: string) => titleCase(types.find((t) => t.type === type)?.name ?? type)
   return (
     <div className="name-field">
       <label htmlFor={`${id}-input`} className="field-label">Name</label>

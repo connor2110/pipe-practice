@@ -84,7 +84,7 @@ test('the suggestions work from the keyboard', async () => {
   await userEvent.keyboard('{ArrowDown}{ArrowDown}{Enter}')
 
   expect(name).toHaveValue('Glenside Made-up March')
-  expect(screen.getByRole('button', { name: '2/4 march' })).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByRole('button', { name: '2/4 March' })).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('the parts stepper works out the length', async () => {
@@ -128,7 +128,7 @@ test("a tune keeps its parts and length after the type's usual length changes", 
 
   expect(await screen.findByText(/Takes about/)).toHaveTextContent('Takes about 0:48')
   expect(screen.getByRole('group', { name: 'Parts' })).toHaveTextContent('4')
-  await userEvent.click(screen.getByRole('switch', { name: 'In rotation' }))
+  await userEvent.click(screen.getByRole('switch', { name: 'In Rotation' }))
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
   await waitFor(() => expect(saves()).toHaveLength(1))
@@ -165,12 +165,12 @@ test('archiving a tune asks first in a sheet, which offers to pause it instead',
   const onClose = vi.fn()
   render(<EditTune tuneId={7} types={types} inSets={['Practice Medley']} date="2026-12-05" onClose={onClose} />)
 
-  await userEvent.click(await screen.findByRole('button', { name: 'Archive this tune' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Archive This Tune' }))
   const sheet = screen.getByRole('dialog', { name: 'Archive Reel A?' })
   expect(sheet).toHaveTextContent("It leaves your repertoire and Birl's recommendations, and you can restore it from Archived")
   expect(sheet).toHaveTextContent('Practice Medley keeps its place for it, and is played without it.')
   expect(sheet).toHaveTextContent('still count towards your streak')
-  await userEvent.click(within(sheet).getByRole('button', { name: 'Pause it instead' }))
+  await userEvent.click(within(sheet).getByRole('button', { name: 'Pause It Instead' }))
 
   await waitFor(() => expect(onClose).toHaveBeenCalledWith(true))
   expect(saves()).toEqual([{ method: 'PUT', path: '/api/tunes/7',
@@ -181,11 +181,11 @@ test('"Archive" in the sheet archives the tune; "Cancel" closes it', async () =>
   const onClose = vi.fn()
   render(<EditTune tuneId={7} types={types} date="2026-12-05" onClose={onClose} />)
 
-  await userEvent.click(await screen.findByRole('button', { name: 'Archive this tune' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Archive This Tune' }))
   await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
-  await userEvent.click(screen.getByRole('button', { name: 'Archive this tune' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Archive This Tune' }))
   await userEvent.click(screen.getByRole('button', { name: 'Archive' }))
   await waitFor(() => expect(onClose).toHaveBeenCalledWith(true))
   expect(sent.some((call) => call.method === 'POST' && call.path === '/api/archive/tunes/7')).toBe(true)
@@ -195,7 +195,7 @@ test('"Archive" in the sheet archives the tune; "Cancel" closes it', async () =>
 test("when a tune can't be archived, the app says why", async () => {
   render(<EditTune tuneId={8} types={types} date="2026-12-05" onClose={vi.fn()} />)
 
-  await userEvent.click(await screen.findByRole('button', { name: 'Archive this tune' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Archive This Tune' }))
   await userEvent.click(screen.getByRole('button', { name: 'Archive' }))
 
   expect(await screen.findByRole('alert')).toHaveTextContent('only tune left in Practice Medley')
@@ -205,7 +205,7 @@ test('with Advanced on, a tune can be made a focus tune; with it off, the switch
   const onClose = vi.fn()
   const advanced = render(<EditTune tuneId={10} types={types} date="2026-12-05" advanced onClose={onClose} />)
 
-  const focus = await screen.findByRole('switch', { name: 'Focus tune' })
+  const focus = await screen.findByRole('switch', { name: 'Focus Tune' })
   expect(focus).not.toBeChecked()
   expect(screen.getByText(/comes up about twice as often/)).toBeInTheDocument()
   await userEvent.click(focus)
@@ -217,15 +217,15 @@ test('with Advanced on, a tune can be made a focus tune; with it off, the switch
   sent = []
 
   render(<EditTune tuneId={10} types={types} date="2026-12-05" onClose={vi.fn()} />)
-  await screen.findByRole('switch', { name: 'In rotation' })
-  expect(screen.queryByRole('switch', { name: 'Focus tune' })).not.toBeInTheDocument()
+  await screen.findByRole('switch', { name: 'In Rotation' })
+  expect(screen.queryByRole('switch', { name: 'Focus Tune' })).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   // Left out, so the tune stays as it was.
   await waitFor(() => expect(saves()).toHaveLength(1))
   expect(saves()[0]?.body).not.toHaveProperty('focus')
 })
 
-test('with Tune keys on, a tune gets a key, and a suggestion brings the key pipers agree on', async () => {
+test('with Tune Keys on, a tune gets a key, and a suggestion brings the key pipers agree on', async () => {
   const onClose = vi.fn()
   render(<EditTune tuneId={null} types={types} date="2026-12-05" advanced tuneKeys onClose={onClose} />)
 
@@ -240,11 +240,11 @@ test('with Tune keys on, a tune gets a key, and a suggestion brings the key pipe
   expect(saves()[0]?.body).toMatchObject({ name: 'Glenside Made-up March', type: 'MARCH_2_4', key: 'A' })
 })
 
-test('with Tune keys off, there are no key chips and no key is sent', async () => {
+test('with Tune Keys off, there are no key chips and no key is sent', async () => {
   const onClose = vi.fn()
   render(<EditTune tuneId={10} types={types} date="2026-12-05" advanced onClose={onClose} />)
 
-  await screen.findByRole('switch', { name: 'Focus tune' })
+  await screen.findByRole('switch', { name: 'Focus Tune' })
   expect(screen.queryByRole('group', { name: 'Key' })).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(saves()).toHaveLength(1))

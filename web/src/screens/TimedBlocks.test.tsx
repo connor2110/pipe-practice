@@ -57,9 +57,9 @@ test('a warm-up is ticked done on the phone; the log has only the reel, at its o
 
 test('while playing, a warm-up counts down and moves on by itself, then the end shows it not logged', async () => {
   render(<App date="2026-12-05" />)
-  await userEvent.click(await screen.findByRole('button', { name: 'Start playing' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Start Playing' }))
 
-  const now = screen.getByRole('region', { name: 'Now playing' })
+  const now = screen.getByRole('region', { name: 'Now Playing' })
   expect(within(now).getByRole('timer')).toHaveTextContent('5:00')
   vi.useFakeTimers()
   act(() => {
@@ -75,11 +75,11 @@ test('while playing, a warm-up counts down and moves on by itself, then the end 
   vi.useRealTimers()
 
   // On to the reel; the warm-up's five minutes count as played.
-  expect(within(screen.getByRole('region', { name: 'Now playing' })).getByText('Reel A')).toBeInTheDocument()
+  expect(within(screen.getByRole('region', { name: 'Now Playing' })).getByText('Reel A')).toBeInTheDocument()
   expect(screen.getByText(/5:00 played/)).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Skip' }))
 
-  expect(screen.getByRole('heading', { name: 'Done for tonight' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Done for Tonight' })).toBeInTheDocument()
   expect(screen.getByText('0 of 1')).toBeInTheDocument()
   expect(screen.getByRole('listitem', { name: 'Doublings: done, not logged' })).toBeInTheDocument()
   expect(writes.every((write) => !write.includes('Doublings'))).toBe(true)
@@ -87,9 +87,9 @@ test('while playing, a warm-up counts down and moves on by itself, then the end 
 
 test('"Done" moves on from a warm-up early, and "Skip" leaves it not done', async () => {
   render(<App date="2026-12-05" />)
-  await userEvent.click(await screen.findByRole('button', { name: 'Start playing' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Start Playing' }))
 
   await userEvent.click(screen.getByRole('button', { name: 'Skip' }))
-  expect(within(screen.getByRole('region', { name: 'Now playing' })).getByText('Reel A')).toBeInTheDocument()
+  expect(within(screen.getByRole('region', { name: 'Now Playing' })).getByText('Reel A')).toBeInTheDocument()
   expect(screen.getByText(/0:00 played/)).toBeInTheDocument()
 })

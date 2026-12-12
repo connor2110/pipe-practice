@@ -503,7 +503,18 @@
 
 .settings-row {
   border-bottom: 1px solid var(--hairline);
-  padding-bottom: 8px;
+  /* The same room in every settings row, on every tab (builder note 62, A): 16px above its first
+     line and below its last, with the first and last things' own margins taken out so they
+     don't double up. */
+  padding: 16px 0;
+}
+
+.settings-row > :first-child {
+  margin-top: 0;
+}
+
+.settings-row > :last-child {
+  margin-bottom: 0;
 }
 
 /* A list at the foot of a settings row ends on the row's own hairline, not two. */

@@ -18,7 +18,7 @@ export function WhatsNew({ entries = WHATS_NEW }: { entries?: readonly WhatsNewE
   return (
     <main className="screen">
       <a className="link-button" href="/">Back to Birl</a>
-      <h1 className="title">What's new</h1>
+      <h1 className="title">What's New</h1>
       <p className="secondary">Changes to Birl, newest first.</p>
       <ul className="hairline-list">
         {entries.map((entry, index) => (
