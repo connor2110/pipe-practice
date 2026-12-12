@@ -11,6 +11,7 @@ import { TuneNameReview } from './TuneNameReview'
 import { readInProgress, sendLeftovers, unsaved } from './tonightInProgress'
 import { forgetThePhonesCopy } from '../phonesCopy'
 import { Failed, PlaceholderRows } from '../Waiting'
+import { DatesList } from './DatesList'
 
 // Dates here are calendar days with no time of day, so the arithmetic is all in UTC: a local time
 // read back as UTC can land on the next or previous day, far enough east or west.
@@ -27,16 +28,17 @@ export function daysBefore(date: string, days: number): string {
   return d.toISOString().slice(0, 10)
 }
 
-/**
- * Settings (DESIGN.md): the usual session length, one date to be ready for with its name, the usual
- * length of each tune type and of a short, medium and long piobaireachd (what a new tune starts
- * with), and the version. Opened from Progress.
- */
 /** Settings' three tabs (builder note 55; DESIGN.md, "Settings in three tabs"). */
 export type SettingsTab = 'practice' | 'dates' | 'account'
 
 const TABS: [SettingsTab, string][] = [['practice', 'Practice'], ['dates', 'Dates'], ['account', 'Account']]
 
+/**
+ * Settings (DESIGN.md): on Practice, the usual session length, the rest, the usual length of each
+ * tune type and of a short, medium and long piobaireachd (what a new tune starts with), Advanced
+ * and Tune keys; on Dates, the dates to be ready for (DatesList); on Account, the piper's account
+ * and the version. Opened from Progress.
+ */
 export function Settings({ date, backTo = 'Progress', onClose, initialTab = 'practice' }: {
   date: string
   /** The screen "Back" returns to: Progress, where a phone opens Settings, or the sidebar's last. */
@@ -89,8 +91,6 @@ function SettingsForm({ settings, types, date, backTo, onClose, admin, onReview,
 }) {
   const [tab, setTab] = useState<SettingsTab>(initialTab)
   const [usualMinutes, setUsualMinutes] = useState(settings.usualMinutes)
-  const [targetName, setTargetName] = useState(settings.targetName ?? '')
-  const [targetDate, setTargetDate] = useState(settings.targetDate ?? '')
   const [lengths, setLengths] = useState<Partial<Record<TuneType, number>>>(settings.usualLengths)
   const [sizes, setSizes] = useState<Partial<Record<PiobaireachdSize, number>>>(settings.piobaireachdLengths)
   const [problem, setProblem] = useState<string | null>(null)
@@ -105,13 +105,14 @@ function SettingsForm({ settings, types, date, backTo, onClose, admin, onReview,
   // Length fields whose text isn't m:ss yet: Save waits for them.
   const [unreadable, setUnreadable] = useState<ReadonlySet<string>>(new Set())
 
-  const hasDate = targetDate !== ''
   const sizesInOrder = (sizes.SHORT ?? 0) < (sizes.MEDIUM ?? 0) && (sizes.MEDIUM ?? 0) < (sizes.LONG ?? 0)
-  const ready = usualMinutes >= 5 && (hasDate === (targetName.trim() !== '')) && sizesInOrder && unreadable.size === 0
+  const ready = usualMinutes >= 5 && sizesInOrder && unreadable.size === 0
+  // The dates save themselves on the Dates tab (DatesList), so Save leaves them alone.
   const asSaved: SettingsData = {
     usualMinutes,
-    targetDate: hasDate ? targetDate : null,
-    targetName: hasDate ? targetName.trim() : null,
+    targetDate: settings.targetDate,
+    targetName: settings.targetName,
+    datesSeparately: true,
     usualLengths: lengths,
     piobaireachdLengths: sizes,
     advanced,
@@ -147,23 +148,11 @@ function SettingsForm({ settings, types, date, backTo, onClose, admin, onReview,
     }
   }
 
-  // What holds Save back on each tab. One Save covers both tabs' settings, so when it waits for
-  // something on the tab that isn't showing, the Save row says what and where (drone, #157).
-  const datesWait = hasDate === (targetName.trim() !== '') ? null
-    : hasDate ? 'Save waits for the Dates tab: the date needs a name.' : 'Save waits for the Dates tab: the date needs a day.'
-  const practiceWait = usualMinutes < 5 ? 'Save waits for the Practice tab: the usual session is at least 5 minutes.'
-    : !sizesInOrder ? 'Save waits for the Practice tab: the piobaireachd lengths are out of order.'
-      : unreadable.size > 0 ? "Save waits for the Practice tab: a length isn't minutes and seconds yet." : null
-  const elsewhere = tab === 'practice' ? datesWait : tab === 'dates' ? practiceWait : null
-
-  // Save, and what it says, under the settings it saves: on Practice, and on Dates while the one date
-  // is still saved with the rest (until the dates of builder note 54 save themselves). Saving from
-  // either saves both.
+  // Save, and what it says, under the settings it saves: on Practice only (the dates save themselves).
   const saveRow = (
     <>
       {problem && <p role="alert">{problem}</p>}
       {saved && <p role="status">Saved.</p>}
-      {elsewhere && <p className="secondary">{elsewhere}</p>}
       <button type="button" className="primary-button" disabled={saving || !ready} onClick={save}>
         {saving ? 'Saving…' : 'Save'}
       </button>
@@ -250,34 +239,12 @@ function SettingsForm({ settings, types, date, backTo, onClose, admin, onReview,
           )}
         </section>
 
-        {tab === 'practice' && saveRow}
+        {saveRow}
       </div>
 
       <div role="tabpanel" id="settings-dates" aria-labelledby="settings-tab-dates" hidden={tab !== 'dates'}>
-        <section className="settings-row" aria-label="A date to be ready for">
-          <h2 className="block-label group-heading">A date to be ready for</h2>
-          <label className="field">
-            <span className="field-label">Name</span>
-            <input className="text-input" type="text" value={targetName} placeholder="Winter competition"
-              onChange={(event) => setTargetName(event.target.value)} />
-          </label>
-          <label className="field">
-            <span className="field-label">Date</span>
-            <input className="text-input" type="date" value={targetDate} onChange={(event) => setTargetDate(event.target.value)} />
-          </label>
-          {hasDate && <DateNote date={date} target={targetDate} />}
-          {hasDate !== (targetName.trim() !== '') && (
-            <p className="secondary">{hasDate ? 'Give the date a name.' : 'Choose the date as well.'}</p>
-          )}
-          {(hasDate || targetName !== '') && (
-            <button type="button" className="link-button" onClick={() => {
-              setTargetDate('')
-              setTargetName('')
-            }}>Remove the date</button>
-          )}
-        </section>
-
-        {tab === 'dates' && saveRow}
+        {/* Read when the tab is first opened, and again each time it's opened. */}
+        {tab === 'dates' && <DatesList date={date} />}
       </div>
 
       <div role="tabpanel" id="settings-account" aria-labelledby="settings-tab-account" hidden={tab !== 'account'}>
@@ -502,7 +469,7 @@ function LengthRow({ label, name, seconds, onChange, onReadable }: {
 }
 
 /** How far away the date is, when its fortnight begins, and what it covers. */
-function DateNote({ date, target }: { date: string; target: string }) {
+export function DateNote({ date, target }: { date: string; target: string }) {
   const days = daysBetween(date, target)
   const fortnight = daysBefore(target, 13)
   if (days < 0) {

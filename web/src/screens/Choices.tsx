@@ -127,6 +127,16 @@ export function LongerNight({ recommendation, onAdd, onDecline }: {
  * The fortnight before the date to be ready for: what still needs a play and isn't in tonight's
  * plan, offered as extra items. Both buttons are outlined: "Start playing" stays the one primary.
  */
+/**
+ * The small line under the date's tag when another date falls inside the same fortnight (builder
+ * note 54): "Then Christmas concert, 3 days later". Both are calendar days, counted in UTC.
+ */
+export function thenLine(name: string, from: string, to: string): string {
+  const days = Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000)
+  if (days === 0) return `Then ${name}, the same day.`
+  return `Then ${name}, ${days} ${days === 1 ? 'day' : 'days'} later.`
+}
+
 export function DateComing({ recommendation, items, onAdd, onDecline }: {
   recommendation: Recommendation
   /** Tonight's items as answered so far: what they already have isn't offered or counted. */
@@ -147,6 +157,9 @@ export function DateComing({ recommendation, items, onAdd, onDecline }: {
   return (
     <section className="choice" aria-label="Date coming">
       <span className="tag tag-gold">{days}</span>
+      {report.nextDate && report.nextName && (
+        <p className="secondary">{thenLine(report.nextName, report.targetDate, report.nextDate)}</p>
+      )}
       {offered.length === 0 && later === 0 ? (
         <p>Everything in rotation has had a play since the fortnight began, or will tonight.</p>
       ) : (

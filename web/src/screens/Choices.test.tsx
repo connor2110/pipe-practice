@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 import { App } from '../App'
 import type { Item, Recommendation } from '../api'
-import { itemsNotIn, listNames } from './Choices'
+import { itemsNotIn, listNames, thenLine } from './Choices'
 
 // Made-up items.
 const msr = (n: number): Item => ({
@@ -119,6 +119,35 @@ test('before a date, what still needs a play is offered; "Not tonight" leaves th
 
   expect(screen.getByText('Jig B')).toBeInTheDocument()
   expect(screen.queryByRole('region', { name: 'Date coming' })).not.toBeInTheDocument()
+})
+
+// Builder note 54: another date inside the same fortnight gets one small line under the tag.
+test('a second date inside the fortnight is named under the first', async () => {
+  answer = recommendation({
+    dateReport: {
+      targetDate: '2026-12-12', targetName: 'Winter competition', daysLeft: 7, offeredAdditions: [jigs],
+      tunesStillToPlay: [], fixedSetsStillToPlay: [], fitsInTimeLeft: true,
+      nextDate: '2026-12-15', nextName: 'Christmas concert',
+    },
+  })
+  render(<App date="2026-12-05" />)
+
+  const choice = await screen.findByRole('region', { name: 'Date coming' })
+  expect(within(choice).getByText('Then Christmas concert, 3 days later.')).toBeInTheDocument()
+  expect(thenLine('Burns night', '2027-01-24', '2027-01-25')).toBe('Then Burns night, 1 day later.')
+})
+
+test('with no second date, or a copy kept from before several dates, there is no line', async () => {
+  answer = recommendation({
+    dateReport: {
+      targetDate: '2026-12-12', targetName: 'Winter competition', daysLeft: 7, offeredAdditions: [jigs],
+      tunesStillToPlay: [], fixedSetsStillToPlay: [], fitsInTimeLeft: true,
+    },
+  })
+  render(<App date="2026-12-05" />)
+
+  const choice = await screen.findByRole('region', { name: 'Date coming' })
+  expect(within(choice).queryByText(/^Then /)).not.toBeInTheDocument()
 })
 
 test('tonight\'s length can be changed, and the session is recommended again', async () => {

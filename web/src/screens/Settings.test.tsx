@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
-import type { TuneTypeInfo } from '../api'
+import type { ReadyDate, TuneTypeInfo } from '../api'
 import { daysBefore, daysBetween, Settings } from './Settings'
 
 const types: TuneTypeInfo[] = [
@@ -10,10 +10,33 @@ const types: TuneTypeInfo[] = [
 ]
 
 let saved: unknown[]
+/** The dates the made-up server keeps, and each change asked of it (method, path, body, If-Match). */
+let kept: ReadyDate[]
+let dateCalls: [string, string, unknown, string | null][]
 
 beforeEach(() => {
   saved = []
+  kept = []
+  dateCalls = []
   vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
+    if (path.startsWith('/api/dates')) {
+      const method = init?.method ?? 'GET'
+      if (method === 'GET') return Response.json(kept)
+      const body = init?.body ? JSON.parse(String(init.body)) : null
+      dateCalls.push([method, path, body, new Headers(init?.headers).get('If-Match')])
+      const id = Number(path.split('/')[3])
+      if (method === 'POST') {
+        const added = { id: 100 + kept.length, version: 0, ...body }
+        kept = [...kept, added]
+        return Response.json(added, { status: 201 })
+      }
+      if (method === 'PUT') {
+        kept = kept.map((date) => date.id === id ? { ...date, ...body, version: date.version + 1 } : date)
+        return Response.json(kept.find((date) => date.id === id))
+      }
+      kept = kept.filter((date) => date.id !== id)
+      return new Response(null, { status: 204 })
+    }
     if (path === '/api/settings' && init?.method === 'PUT') {
       saved.push(JSON.parse(String(init.body)))
       return Response.json(JSON.parse(String(init.body)))
@@ -27,23 +50,80 @@ beforeEach(() => {
   }))
 })
 
-test('a date to be ready for needs a name, and says how far off its fortnight is', async () => {
+// Builder note 54: the Dates tab is the list, soonest first, each with its days away; a date that
+// has passed isn't shown; a row opens it to change or remove; each change saves itself.
+test('the Dates tab lists the dates still to come, soonest first, with their days away', async () => {
+  kept = [
+    { id: 1, name: 'Spring competition', day: '2027-03-14', version: 0 },
+    { id: 2, name: 'Last year\'s games', day: '2026-08-01', version: 0 },
+    { id: 3, name: 'Christmas concert', day: '2026-12-06', version: 2 },
+    { id: 4, name: 'Today\'s games', day: '2026-12-05', version: 0 },
+  ]
   render(<Settings date="2026-12-05" onClose={vi.fn()} initialTab="dates" />)
 
-  const dateField = await screen.findByLabelText('Date')
-  await userEvent.type(dateField, '2026-12-12')
+  const rows = await screen.findAllByRole('button', { name: /games|concert|competition/ })
+  expect(rows.map((row) => row.textContent)).toEqual([
+    "Today's gamesSaturday 5 December, today",
+    'Christmas concertSunday 6 December, tomorrow',
+    'Spring competitionSunday 14 March, 99 days away',
+  ])
+  expect(screen.queryByText(/Last year/)).not.toBeInTheDocument()
+  // No Save on the list: each change saves itself.
+  expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
+})
+
+test('a date is added with a name and a day, and says how far off its fortnight is', async () => {
+  render(<Settings date="2026-12-05" onClose={vi.fn()} initialTab="dates" />)
+
+  expect(await screen.findByText(/None yet\./)).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Add a date' }))
+  await userEvent.type(screen.getByLabelText('Date'), '2026-12-12')
   expect(screen.getByText('Give the date a name.')).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Add the date' })).toBeDisabled()
   expect(screen.getByText(/7 days away\. Its fortnight began on Sunday 29 November\./)).toBeInTheDocument()
 
-  await userEvent.type(screen.getByLabelText('Name'), 'Winter competition')
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await userEvent.type(screen.getByLabelText('Name'), ' Winter competition ')
+  await userEvent.click(screen.getByRole('button', { name: 'Add the date' }))
 
-  await waitFor(() => expect(saved).toEqual([
-    { usualMinutes: 30, targetDate: '2026-12-12', targetName: 'Winter competition', usualLengths: { REEL: 50 },
-      piobaireachdLengths: { SHORT: 420, MEDIUM: 720, LONG: 1200 }, advanced: false, tuneKeys: false, restSeconds: 120 },
-  ]))
-  expect(screen.getByRole('status')).toHaveTextContent('Saved.')
+  expect(await screen.findByRole('button', { name: /Winter competition/ })).toHaveTextContent('7 days away')
+  expect(dateCalls).toEqual([['POST', '/api/dates', { name: 'Winter competition', day: '2026-12-12' }, null]])
+})
+
+test('a date is changed or removed from its row, with its version', async () => {
+  kept = [{ id: 3, name: 'Christmas concert', day: '2026-12-20', version: 2 }]
+  render(<Settings date="2026-12-05" onClose={vi.fn()} initialTab="dates" />)
+
+  await userEvent.click(await screen.findByRole('button', { name: /Christmas concert/ }))
+  const name = screen.getByLabelText('Name')
+  await userEvent.clear(name)
+  await userEvent.type(name, 'Christmas games')
+  await userEvent.click(screen.getByRole('button', { name: 'Save the date' }))
+  await userEvent.click(await screen.findByRole('button', { name: /Christmas games/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'Remove the date' }))
+
+  expect(await screen.findByText(/None yet\./)).toBeInTheDocument()
+  expect(dateCalls).toEqual([
+    ['PUT', '/api/dates/3', { name: 'Christmas games', day: '2026-12-20' }, '"2"'],
+    ['DELETE', '/api/dates/3', null, '"3"'],
+  ])
+})
+
+test('a change the server refuses says why and keeps the date open', async () => {
+  render(<Settings date="2026-12-05" onClose={vi.fn()} initialTab="dates" />)
+  vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
+    if (path === '/api/dates' && init?.method === 'POST') {
+      return Response.json({ detail: 'You already have Winter competition on that day' }, { status: 400 })
+    }
+    return Response.json([])
+  }))
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Add a date' }))
+  await userEvent.type(screen.getByLabelText('Name'), 'Winter competition')
+  await userEvent.type(screen.getByLabelText('Date'), '2026-12-12')
+  await userEvent.click(screen.getByRole('button', { name: 'Add the date' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('You already have Winter competition on that day')
+  expect(screen.getByLabelText('Name')).toHaveValue('Winter competition')
 })
 
 test('the usual length of a type, and of each piobaireachd size, can be changed', async () => {
@@ -60,7 +140,7 @@ test('the usual length of a type, and of each piobaireachd size, can be changed'
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
   await waitFor(() => expect(saved).toEqual([
-    { usualMinutes: 45, targetDate: null, targetName: null, usualLengths: { REEL: 55 },
+    { usualMinutes: 45, targetDate: null, targetName: null, datesSeparately: true, usualLengths: { REEL: 55 },
       piobaireachdLengths: { SHORT: 420, MEDIUM: 900, LONG: 1200 }, advanced: false, tuneKeys: false, restSeconds: 120 },
   ]))
   expect(screen.getByText(/Version \d/)).toBeInTheDocument()
@@ -211,7 +291,7 @@ test('Settings has three tabs, and a change not yet saved is kept while another 
   await userEvent.keyboard('{ArrowLeft}')
   expect(screen.getByRole('tab', { name: 'Dates' })).toHaveAttribute('aria-selected', 'true')
   expect(screen.getByRole('tab', { name: 'Dates' })).toHaveFocus()
-  expect(screen.getByRole('textbox', { name: 'Name' })).toBeInTheDocument()
+  expect(await screen.findByRole('button', { name: 'Add a date' })).toBeInTheDocument()
   await userEvent.keyboard('{Home}')
 
   expect(screen.getByRole('spinbutton', { name: 'Usual session length, in minutes' })).toHaveValue(45)
@@ -219,27 +299,18 @@ test('Settings has three tabs, and a change not yet saved is kept while another 
   await waitFor(() => expect(saved).toEqual([expect.objectContaining({ usualMinutes: 45 })]))
 })
 
-// drone's review of #157: one Save covers both tabs, so a half-filled date on Dates holds Save back
-// on Practice too, and Practice says why and where; once the date is whole, saving from Dates
-// saves the Practice change made earlier as well.
-test('Save says when it waits for the other tab, and saving from either saves both', async () => {
+// Builder note 54: the dates save themselves, so Save is on Practice alone, and a save there leaves
+// the dates alone (datesSeparately), whatever was changed on the Dates tab meanwhile.
+test('Save is on Practice alone, and saving there leaves the dates alone', async () => {
+  vi.mocked(fetch).mockImplementationOnce(async () => Response.json({ usualMinutes: 30, targetDate: '2026-12-20',
+    targetName: 'Christmas concert', usualLengths: { REEL: 50 }, piobaireachdLengths: { SHORT: 420, MEDIUM: 720, LONG: 1200 } }))
   render(<Settings date="2026-12-05" onClose={vi.fn()} initialTab="dates" />)
 
-  await userEvent.type(await screen.findByRole('textbox', { name: 'Name' }), 'Winter competition')
+  await screen.findByRole('button', { name: 'Add a date' })
+  expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('tab', { name: 'Practice' }))
-  const minutes = screen.getByRole('spinbutton', { name: 'Usual session length, in minutes' })
-  await userEvent.clear(minutes)
-  await userEvent.type(minutes, '40')
-
-  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
-  expect(screen.getByText('Save waits for the Dates tab: the date needs a day.')).toBeVisible()
-
-  await userEvent.click(screen.getByRole('tab', { name: 'Dates' }))
-  expect(screen.queryByText(/Save waits for/)).not.toBeInTheDocument()
-  await userEvent.type(screen.getByLabelText('Date'), '2027-03-14')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
   await waitFor(() => expect(saved).toEqual([expect.objectContaining({
-    usualMinutes: 40, targetName: 'Winter competition', targetDate: '2027-03-14' })]))
-  expect(await screen.findByRole('status')).toHaveTextContent('Saved.')
+    datesSeparately: true, targetDate: '2026-12-20', targetName: 'Christmas concert' })]))
 })
