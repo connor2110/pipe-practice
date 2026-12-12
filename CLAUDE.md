@@ -99,6 +99,9 @@ change once Connor has tried it.
   - On `changes`, judge each finding on its merits: fix the genuine ones, with tests. For
     one that isn't genuine, don't change the code to placate it: reply on the PR with the
     evidence and `<!-- drone-reply -->`, once per head.
+- **What's new** (builder note 59): a PR that changes something a piper would notice adds one
+  plain sentence at the top of `web/src/whats-new.ts`, in the app's voice (what they can now do,
+  not what was built), with a new `id` and the date; one that doesn't, adds none.
 - Don't invent figures or claims. If a piping rule is unclear, ask Connor, or ask him to
   ask his friend.
 - Never type passwords or enter payment details. Connor does those himself.

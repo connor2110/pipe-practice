@@ -8,10 +8,14 @@
 /** Whose the phone's copy is: the number of the account it was kept under ("42"). */
 const OWNER = 'birl.owner'
 
+/** Kept on sign-out: the phone's, not a piper's (what's new it has seen, builder note 59). */
+const THE_PHONES = new Set(['birl.whatsNew.seen'])
+
 /** Forgets everything Birl keeps on the phone, and that it was signed in. */
 export function forgetThePhonesCopy(): void {
   try {
-    Object.keys(localStorage).filter((key) => key.startsWith('birl.')).forEach((key) => localStorage.removeItem(key))
+    Object.keys(localStorage).filter((key) => key.startsWith('birl.') && !THE_PHONES.has(key))
+      .forEach((key) => localStorage.removeItem(key))
     localStorage.setItem('birl.signIn', 'signed-out')
   } catch {
     // Storage off: nothing was kept.

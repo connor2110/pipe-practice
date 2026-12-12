@@ -283,6 +283,11 @@ function SettingsForm({ settings, types, date, backTo, onClose, admin, initialTa
       <div role="tabpanel" id="settings-account" aria-labelledby="settings-tab-account" hidden={tab !== 'account'}>
         <AccountRow date={date} />
         <HomeScreen />
+        {/* Builder note 59: the list of changes, also reached from Tonight's "New in Birl". */}
+        <section className="settings-row" aria-label="What's new">
+          <a className="link-button" href="/whats-new">What's new</a>
+          <p className="secondary">Changes to Birl, newest first.</p>
+        </section>
         <p className="secondary">Version {__APP_VERSION__}</p>
       </div>
 
