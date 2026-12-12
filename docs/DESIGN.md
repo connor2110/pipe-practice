@@ -728,8 +728,8 @@ Drawn by the planning session on the design canvas (6 Dec 2026), six boards unde
   before it's saved.") and four starting points: add tunes from a file, build a
   plan, pause or unpause tunes, what haven't I played lately.
 - **The message bar.** A paperclip to attach a file, the text box, and a round send
-  button. Under it, in small grey text, the allowance: "28 of 40 messages left this
-  month". The figure 40 is a placeholder until the cost test is done.
+  button. Under it, in small grey text, the allowance: "88 of 100 messages left this
+  month". 100 a month (Connor, 11 Dec 2026).
 - **Messages.** The piper's on the right in accent with white text; the assistant's
   on the left, white with a hairline border. Plain text only. No avatars, no typing
   dots: while it works, the "playing through" loader at 56px.
