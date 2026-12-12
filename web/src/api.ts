@@ -56,6 +56,17 @@ export interface DateReport {
   tunesStillToPlay: number[]
   fixedSetsStillToPlay: number[]
   fitsInTimeLeft: boolean
+  /** The next date after this one when it falls inside the same fortnight, and its name (builder note 54). Missing from a kept copy made before several dates. */
+  nextDate?: string | null
+  nextName?: string | null
+}
+
+/** A date to be ready for (builder note 54): a name and a day, added, changed and removed one at a time. */
+export interface ReadyDate {
+  id: number
+  name: string
+  day: string
+  version: number
 }
 
 export interface TuneProgress {
@@ -242,6 +253,11 @@ export interface Settings {
   tuneKeys?: boolean
   /** The rest between every two items, 0 to 600 seconds in half minutes; 0 for none. Left out of a save, it stays. */
   restSeconds?: number
+  /**
+   * In a save: the dates are changed one at a time (/dates), so the date fields above are left alone.
+   * The app always sends it; without it, the server takes them as an app from before several dates.
+   */
+  datesSeparately?: boolean
 }
 
 export type PiobaireachdSize = 'SHORT' | 'MEDIUM' | 'LONG'
@@ -516,6 +532,12 @@ export const api = {
   changeFixedSet: (id: number, set: FixedSetChange, version?: number) =>
     call<FixedSet>(`/fixed-sets/${id}`, { method: 'PUT', body: JSON.stringify(set), headers: ifMatch(version) }),
   settings: () => call<Settings>('/settings'),
+  dates: () => call<ReadyDate[]>('/dates'),
+  addDate: (date: { name: string; day: string }) =>
+    call<ReadyDate>('/dates', { method: 'POST', body: JSON.stringify(date) }),
+  changeDate: (id: number, date: { name: string; day: string }, version?: number) =>
+    call<ReadyDate>(`/dates/${id}`, { method: 'PUT', body: JSON.stringify(date), headers: ifMatch(version) }),
+  removeDate: (id: number, version?: number) => call<null>(`/dates/${id}`, { method: 'DELETE', headers: ifMatch(version) }),
   account: () => call<Account>('/account'),
   sharedLists: () => call<SharedList[]>('/admin/shared-lists'),
   pipers: (all = false) => call<Pipers>(`/admin/pipers${all ? '?all=true' : ''}`),

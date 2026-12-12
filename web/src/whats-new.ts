@@ -14,6 +14,10 @@ export interface WhatsNewEntry {
 }
 
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
+  { id: 'several-dates', date: '2026-12-12',
+    text: 'Add every competition and performance you have coming up, and each gets its fortnight of practice.' },
+  { id: 'round-icon', date: '2026-12-12',
+    text: 'Installed on a computer, Birl now has a round icon.' },
   { id: 'whats-new', date: '2026-12-12',
     text: "Birl now tells you what's new after an update, and Settings has the full list." },
   { id: 'settings-tabs', date: '2026-12-12',
