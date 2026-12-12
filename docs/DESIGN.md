@@ -409,7 +409,7 @@ Same layouts, with the tokens swapped. Four screens are drawn as examples.
   the sheet says so; the last tune left in a set can't be archived until the set is.
 - **Archived.** Proposed by the planning session: a link "Archived" at the foot of
   Tunes opens a list of archived tunes, sets, formats and plans, each with
-  "Restore". The canvas still shows "Delete" and has no Archived list; not redrawn.
+  "Restore". Drawn on the canvas (8 Dec 2026): "Archived: restore", with the link "Archived (4)" at the foot of Repertoire.
 - **Add to tonight.** Opened by the "Add item" chip. A list of kinds (an MSR, a
   piobaireachd, a fixed set, marches, hornpipe and jig, one tune of my choosing). Each
   row shows what the app would pick, furthest behind first, and its length. Only
@@ -818,7 +818,7 @@ Drawn by the planning session on the design canvas (6 Dec 2026), six boards unde
   panel straight into the import: the piper picks a file, sees the import preview
   below, and confirms. The tunes then appear in step 1's list and count towards
   "Next". The round chat button itself still stays off first run. The link shows
-  only when the assistant is on and the piper is online. Not drawn on the canvas.
+  only when the assistant is on and the piper is online. Drawn on the canvas (8 Dec 2026).
 - **Sharing a list.** Decided by Connor (8 Dec 2026): wherever a tune list is sent (first
   run's "Add tunes from a file", or a file attached in the panel), a box "Share this list to
   help improve Birl", with a small line under it: "A copy is kept with your account so Birl's
@@ -935,6 +935,24 @@ session's design:
   privacy notice itself, stays a link.
 - Drawn on the canvas (10 Dec 2026) across 46 light screens, and on the dark Progress
   and one-at-a-time screens.
+
+## Paying for Birl (ideas, not decided; do not build)
+
+Connor raised two ideas on 10 Dec 2026. Neither is decided and nothing here is a task.
+
+- **A paid version, about £2 a month.** The planning session's suggestion: the assistant
+  is the paid feature (a small free allowance, a large paid one), since it is the only
+  feature with a running cost. Tonight, the repertoire, logging, data download and
+  account deletion stay free.
+- **A sponsor line.** Not ad-network adverts: one piping business at a time, arranged by
+  Connor, its picture served by Birl itself, with no tracking. Connor named the Piping
+  Club (pipingclub.com) as the kind of sponsor he means. Places: the "Done for tonight"
+  screen and the foot of the landing page. Never on Tonight or the one-at-a-time
+  screen. Always labelled "Sponsored".
+- Drawn on the canvas (11 Dec 2026), "Sponsor line (an idea, not decided)": two
+  sketches in the Piping Club's colours and typefaces, with its name typed, not its
+  logo. Nobody at the Piping Club has been asked.
+- Before either: re-run the ICO fee check, and the privacy notice needs a line.
 
 ## Still to design
 

@@ -75,6 +75,13 @@ it's merged after that one, and the gate only merges into an up-to-date `main`. 
 PLAN.md to match: check the diff. If the PR it depends on hasn't merged, say so in the summary,
 as a minor, not as a finding against this PR's code.
 
+## PRs that close an issue
+
+Work comes as GitHub issues (CLAUDE.md, "Work comes as GitHub issues"). A PR that says `Closes #n`
+should do what that issue asks: its "What" and "Done when", and nothing its "Not included" rules
+out. When you have the issue's text, a gap between the two is worth a finding (major if the PR
+leaves out something the issue requires, minor otherwise).
+
 ## What has been worth the most
 
 The findings that mattered most so far, to keep looking for:
