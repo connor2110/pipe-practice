@@ -55,10 +55,10 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       # The assistant (release 6): off unless the key is given. Claude Haiku 5.5, Connor's choice
-      # after the model test (6 Dec 2026); 40 messages a month per piper is still a placeholder.
+      # after the model test (6 Dec 2026); 100 messages a month per piper (Connor, 11 Dec 2026: "make this 100").
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       BIRL_ASSISTANT_MODEL: ${BIRL_ASSISTANT_MODEL:-claude-haiku-5-5}
-      BIRL_ASSISTANT_MONTHLY_MESSAGES: ${BIRL_ASSISTANT_MONTHLY_MESSAGES:-40}
+      BIRL_ASSISTANT_MONTHLY_MESSAGES: ${BIRL_ASSISTANT_MONTHLY_MESSAGES:-100}
       # The session cookie only over HTTPS.
       SERVER_SERVLET_SESSION_COOKIE_SECURE: "true"
       # The tune-name catalogue: private, so never in the repo or the image. Put the CSV in
