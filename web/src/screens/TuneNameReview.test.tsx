@@ -31,6 +31,8 @@ beforeEach(() => {
       return Response.json({ signInRequired: true, providers: ['google'], signedIn: true, provider: 'GOOGLE', email: null,
         name: null, id: 1, admin })
     }
+    // Pipers is off on this made-up server (BIRL_ADMIN_PIPERS): PipersAdmin.test has the table.
+    if (path.startsWith('/api/admin/pipers')) return Response.json({ detail: 'Not found' }, { status: 404 })
     if (path === '/api/admin/shared-lists') {
       return Response.json([{ id: 4, sharedAt: '2026-12-08T10:00:00Z', fileName: 'tunes.docx', pdf: false,
         text: 'Made-up Reel\nMade-up Jig', reply: 'I found 2 tunes.',
@@ -47,7 +49,7 @@ beforeEach(() => {
 })
 
 test('the names to review, most added first, with how often and when last', async () => {
-  render(<TuneNameReview onClose={() => {}} />)
+  render(<TuneNameReview />)
 
   expect(await screen.findAllByRole('listitem')).toHaveLength(2)
   const first = screen.getByRole('listitem', { name: 'Made-up Farewel, 2/4 march' })
@@ -58,7 +60,7 @@ test('the names to review, most added first, with how often and when last', asyn
 })
 
 test('a name is added to the catalogue spelt right and with its type, and taken off the list', async () => {
-  render(<TuneNameReview onClose={() => {}} />)
+  render(<TuneNameReview />)
   const row = await screen.findByRole('listitem', { name: 'Made-up Farewel, 2/4 march' })
 
   const name = within(row).getByRole('textbox', { name: 'Name' })
@@ -77,7 +79,7 @@ test('a name is added to the catalogue spelt right and with its type, and taken 
 
 test('a name can be dismissed; with none left, nothing to review', async () => {
   unlisted = unlisted.filter((row) => row.name === 'Not A Tune')
-  render(<TuneNameReview onClose={() => {}} />)
+  render(<TuneNameReview />)
 
   await userEvent.click(within(await screen.findByRole('listitem')).getByRole('button', { name: 'Dismiss' }))
 
@@ -85,21 +87,54 @@ test('a name can be dismissed; with none left, nothing to review', async () => {
   expect(await screen.findByText('Nothing to review.')).toBeInTheDocument()
 })
 
-test('a piper who isn\'t the admin isn\'t shown the admin\'s jobs', async () => {
-  admin = false
-  render(<Settings date="2026-12-05" onClose={() => {}} initialTab="account" />)
+/** A screen as wide as the side bar's (useWide), or a phone's. */
+function screenWide(wide: boolean) {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: wide && query === '(min-width: 900px)', addEventListener: () => {}, removeEventListener: () => {},
+  }))
+}
 
-  await screen.findByRole('heading', { name: 'Settings' })
+// Builder note 56: an Admin tab, for an admin on a wide screen alone, with the two jobs side by side;
+// the links at the foot of Settings are gone.
+test('the admin on a wide screen gets a fourth tab, Admin, with both jobs side by side', async () => {
+  screenWide(true)
+  render(<Settings date="2026-12-05" onClose={() => {}} />)
+
+  await userEvent.click(await screen.findByRole('tab', { name: 'Admin' }))
+  const panel = screen.getByRole('tabpanel', { name: 'Admin' })
+  expect(within(panel).getByRole('region', { name: 'Tune names to review' })).toBeInTheDocument()
+  expect(within(panel).getByRole('region', { name: 'Shared tune lists' })).toBeInTheDocument()
+  expect(await within(panel).findByRole('listitem', { name: 'Made-up Farewel, 2/4 march' })).toBeInTheDocument()
+  expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Practice', 'Dates', 'Account', 'Admin'])
+})
+
+test('no Admin tab for a piper who isn\'t the admin, nor for the admin on a phone', async () => {
+  screenWide(true)
+  admin = false
+  const { unmount } = render(<Settings date="2026-12-05" onClose={() => {}} initialTab="account" />)
   await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([path]) => path === '/api/account')).toBe(true))
+  await screen.findByRole('heading', { name: 'Settings' })
+  expect(screen.queryByRole('tab', { name: 'Admin' })).not.toBeInTheDocument()
+  unmount()
+
+  screenWide(false)
+  admin = true
+  render(<Settings date="2026-12-05" onClose={() => {}} initialTab="account" />)
+  await screen.findByRole('heading', { name: 'Settings' })
+  await waitFor(() => expect(vi.mocked(fetch).mock.calls.filter(([path]) => path === '/api/account').length).toBeGreaterThan(2))
+  expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Practice', 'Dates', 'Account'])
+  // The old links at the foot of Settings are gone.
   expect(screen.queryByRole('button', { name: 'Tune names to review' })).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Shared tune lists' })).not.toBeInTheDocument()
 })
 
 test('the admin reads the shared lists: the file, what the assistant said and proposed', async () => {
-  render(<Settings date="2026-12-05" onClose={() => {}} initialTab="account" />)
-  await userEvent.click(await screen.findByRole('button', { name: 'Shared tune lists' }))
+  screenWide(true)
+  render(<Settings date="2026-12-05" onClose={() => {}} />)
+  await userEvent.click(await screen.findByRole('tab', { name: 'Admin' }))
 
-  const row = await screen.findByRole('listitem')
+  const lists = screen.getByRole('region', { name: 'Shared tune lists' })
+  const row = await within(lists).findByRole('listitem')
   expect(within(row).getByText('tunes.docx')).toBeInTheDocument()
   expect(within(row).getByText('I found 2 tunes.')).toBeInTheDocument()
   expect(within(row).getByText('2 tunes: Made-up Reel (REEL), Made-up Jig (no type)')).toBeInTheDocument()
@@ -108,19 +143,10 @@ test('the admin reads the shared lists: the file, what the assistant said and pr
   expect(within(row).getByText(/Made-up Reel\s+Made-up Jig/)).toBeInTheDocument()
 })
 
-test('Settings opens the review, and the review goes back to Settings', async () => {
-  render(<Settings date="2026-12-05" onClose={() => {}} initialTab="account" />)
-  await userEvent.click(await screen.findByRole('button', { name: 'Tune names to review' }))
-  expect(await screen.findByRole('heading', { name: 'Tune names to review' })).toBeInTheDocument()
-
-  await userEvent.click(screen.getByRole('button', { name: 'Back to Settings' }))
-  expect(await screen.findByRole('heading', { name: 'Settings' })).toBeInTheDocument()
-})
-
 test('a name the catalogue has under another type says so, and its type can win, or join it', async () => {
   // Connor, 11 Dec 2026: "If someone changes the type on review screen then that should win".
   unlisted = [{ name: 'Made-up Jig Tune', type: 'MARCH_6_8', times: 2, lastAdded: '2026-12-05', catalogueTypes: ['JIG_6_8'] }]
-  render(<TuneNameReview onClose={vi.fn()} />)
+  render(<TuneNameReview />)
 
   const row = await screen.findByRole('listitem', { name: 'Made-up Jig Tune, 6/8 march' })
   expect(within(row).getByText('In the catalogue as jig.')).toBeInTheDocument()

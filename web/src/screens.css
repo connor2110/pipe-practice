@@ -1501,6 +1501,56 @@
   color: var(--text);
 }
 
+/* Settings' Admin tab (builder notes 56 and 57), on a wide screen only: Pipers across the top, then
+   the two jobs side by side, each long list scrolling inside its own column. */
+.screen-admin {
+  max-width: 1100px;
+}
+
+.admin-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 32px;
+  margin-top: 24px;
+}
+
+.admin-column {
+  max-height: 70vh;
+  overflow-y: auto;
+  padding-right: 8px;
+}
+
+.admin-total {
+  margin-left: 8px;
+}
+
+.admin-table-scroll {
+  overflow-x: auto;
+}
+
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.admin-table th,
+.admin-table td {
+  padding: 8px 12px 8px 0;
+  border-bottom: 1px solid var(--hairline);
+  text-align: left;
+  vertical-align: top;
+}
+
+.admin-table th {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.admin-table th.figures,
+.admin-table td.figures {
+  white-space: nowrap;
+}
+
 /* What's new (builder note 59): each entry its date over its sentence; the newest marked "New". */
 .whats-new-entry {
   padding: 12px 0;
