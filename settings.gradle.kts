@@ -15,3 +15,10 @@ plugins {
 rootProject.name = "pipe-practice"
 
 include("engine", "cli", "api")
+
+// The load test's test-only sign-in (deploy/loadtest/README.md): built and tested with the rest, but
+// never part of the API's image. The image's build copies only engine, cli and api, so there it isn't
+// included at all.
+if (file("loadtest").isDirectory) {
+    include("loadtest")
+}

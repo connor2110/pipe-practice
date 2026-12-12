@@ -678,6 +678,29 @@ Decided by Connor on 5 Dec 2026, going through the builder's questions:
   above about 80% or CPU pinned in the evenings, the 4 GB server; pipers paying, the
   database to RDS; downtime at deploys mattering, Fargate with a load balancer.
   Connor does the AWS account, billing and the Google and Apple sign-in set-up himself.
+- **The load test** (builder note 64): `deploy/loadtest/run.sh`, one command on a machine with
+  Docker (the main PC), never the server; `deploy/loadtest/README.md` says what it does. It runs
+  `compose.prod.yaml` with its memory limits (db 512m, api 768m, web 64m, caddy 128m), the four
+  containers sharing two CPUs, behind Caddy over HTTPS. Each virtual piper is their own seeded
+  account (30 to 60 made-up tunes, 3 sets, 3 plans, a year of sessions) signed in through a
+  test-only way in that isn't in the production image, and plays nights as the app does: Tonight,
+  a tick per tune, save, Progress, Repertoire; no assistant. Time is compressed (a tick every 10 to
+  30 seconds rather than 1 to 2 minutes), so read Req/s as the load and Pipers as an upper bound on
+  real pipers at once. Stops at the first step with p95 over 1 second or any error.
+  **Result: not run yet.** For the planning session to run and fill in:
+
+  Run: (date), commit (…), machine (…), Docker CPUs (…), 5 minutes a step.
+
+  | Pipers | Req/s | Req/min per piper | p50 ms | p95 ms | p99 ms | Recommend p95 ms | Errors | 429s | 5xx | API memory peak MiB (of 768) | API CPU avg / peak % | DB memory peak MiB (of 512) | DB connections busy / open, peak | API pool busy / waiting, peak |
+  | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+  | 10 | | | | | | | | | | | | | | |
+  | 25 | | | | | | | | | | | | | | |
+  | 50 | | | | | | | | | | | | | | |
+  | 100 | | | | | | | | | | | | | | |
+  | 200 | | | | | | | | | | | | | | |
+
+  Stopped at: (the step, and why). Rate limit tripped for normal use: (yes or no). What it means
+  for the one 2 GB server: (…).
 - **Geist throughout** (Connor, 5 Dec 2026), weights 400 to 700, replacing Fraunces and
   Instrument Sans: tune names 600, screen titles and large figures 700.
 - **Loading and waiting** (DESIGN.md, signed off 5 Dec 2026): the "playing through"
