@@ -92,7 +92,6 @@ class PackageRulesTest {
             "session.PracticeData -> tune.TuneEntity",
             "session.PracticeData -> tune.TuneRepository",
             "session.PracticeData$Snapshot -> settings.SettingsEntity",
-            "session.RecommendController -> settings.SettingsEntity",
             "session.SessionLog -> fixedset.FixedSetRepository",
             "session.SessionLog -> tune.TuneEntity",
             "session.SessionLog -> tune.TuneRepository",

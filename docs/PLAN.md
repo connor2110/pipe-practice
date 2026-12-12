@@ -798,6 +798,14 @@ Decided by Connor on 5 Dec 2026, going through the builder's questions:
   date's fortnight has already begun, so plays since then count and nothing is asked for
   twice. Not decided, so not built: a date with its own tunes, practices counting, photos of a
   calendar (DESIGN.md, "Several dates to be ready for"; builder note 54).
+  The engine came first (`Settings.dates`, `inCharge`, `DateReport.nextDate`). Then the dates
+  themselves (V27): a `ready_date` table per account, with each account's one date moved in;
+  `/dates` to list, add, change and remove one at a time; at most 50 still to come; the same day
+  and the same name bar case and spaces is refused as a second copy. Tonight's report names the
+  date in charge and the next one inside its fortnight. `settings.target_date` and `target_name`
+  stay, filled with the date in charge (today, UK time), so the release before keeps working: a
+  settings save from it with another date changes the date in charge, with none removes it, and
+  with none in charge adds it. They go in a later release.
 
 ## 10. Open questions
 

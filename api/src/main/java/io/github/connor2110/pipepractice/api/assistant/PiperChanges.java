@@ -264,7 +264,7 @@ public class PiperChanges {
         boolean advanced = Boolean.TRUE.equals(either(asked.advanced(), before.advanced()));
         boolean keys = Boolean.TRUE.equals(either(asked.tuneKeys(), before.tuneKeys()));
         SettingsBody after = new SettingsBody(minutes, date, name == null ? null : name.strip(), lengths,
-                before.piobaireachdLengths(), advanced, keys && advanced, rest, null);
+                before.piobaireachdLengths(), advanced, keys && advanced, rest, null, null);
         List<Line> lines = settingsLines(before, after);
         if (lines.isEmpty()) {
             throw new IllegalArgumentException("The settings are like that already");
@@ -419,6 +419,6 @@ public class PiperChanges {
     /** The settings without their version, to compare what they hold. */
     private static SettingsBody unversioned(SettingsBody body) {
         return new SettingsBody(body.usualMinutes(), body.targetDate(), body.targetName(), body.usualLengths(),
-                body.piobaireachdLengths(), body.advanced(), body.tuneKeys(), body.restSeconds(), null);
+                body.piobaireachdLengths(), body.advanced(), body.tuneKeys(), body.restSeconds(), null, null);
     }
 }

@@ -112,6 +112,31 @@ class MigrationsDatabaseTest {
                 .isEqualTo("{\"type\":\"JIG_6_8\",\"name\":\"JIGGER\"}");
     }
 
+    @Test
+    void eachAccountsOneDateBecomesTheFirstInItsList() {
+        JdbcTemplate jdbc = new JdbcTemplate(dataSource);
+        jdbc.execute("DROP SCHEMA IF EXISTS before_dates CASCADE");
+        migrate("before_dates", "26");
+        jdbc.update("INSERT INTO before_dates.account (provider, subject) VALUES ('GOOGLE', 'made-up-2'), "
+                + "('GOOGLE', 'made-up-3')");
+        jdbc.update("UPDATE before_dates.settings SET target_date = DATE '2027-03-14', target_name = 'Winter competition'");
+        // Account 2 had a date with a blank name; account 3 had none.
+        jdbc.update("INSERT INTO before_dates.settings (usual_minutes, account_id, target_date, target_name) "
+                + "VALUES (30, 2, DATE '2027-05-01', '  '), (30, 3, NULL, NULL)");
+
+        migrate("before_dates", "27");
+
+        assertThat(jdbc.queryForList("SELECT account_id, name, day FROM before_dates.ready_date ORDER BY account_id"))
+                .extracting(row -> row.get("account_id") + " " + row.get("name") + " " + row.get("day"))
+                .containsExactly("1 Winter competition 2027-03-14", "2 Date to be ready for 2027-05-01");
+        // The old columns stay, for the release before (CLAUDE.md, "Migrations only add").
+        assertThat(jdbc.queryForObject("SELECT target_name FROM before_dates.settings WHERE account_id = 1", String.class))
+                .isEqualTo("Winter competition");
+        // A date goes with its account.
+        jdbc.update("DELETE FROM before_dates.account WHERE id = 2");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM before_dates.ready_date", Integer.class)).isEqualTo(1);
+    }
+
     private void migrate(String schema, String target) {
         Flyway.configure().dataSource(dataSource).schemas(schema).target(target).load().migrate();
     }
