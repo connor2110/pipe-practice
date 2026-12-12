@@ -64,10 +64,7 @@ public class DatesService {
         LocalDate day = day(asked.day());
         List<ReadyDateEntity> kept = dates.findAllByOrderByDayAscNameAscIdAsc();
         refuseTheSame(kept, null, name, day);
-        LocalDate today = today();
-        if (kept.stream().filter(date -> !date.getDay().isBefore(today)).count() >= MAX_DATES) {
-            throw new IllegalArgumentException("That's " + MAX_DATES + " dates to come already: remove one first");
-        }
+        refuseMoreThanTheMost(kept, null, day);
         ReadyDateEntity date = dates.saveAndFlush(new ReadyDateEntity(name, day));
         fillOldColumns();
         return body(date);
@@ -80,7 +77,9 @@ public class DatesService {
         Versions.check(expected, date.getVersion());
         String name = name(asked.name());
         LocalDate day = day(asked.day());
-        refuseTheSame(dates.findAllByOrderByDayAscNameAscIdAsc(), date.getId(), name, day);
+        List<ReadyDateEntity> kept = dates.findAllByOrderByDayAscNameAscIdAsc();
+        refuseTheSame(kept, date.getId(), name, day);
+        refuseMoreThanTheMost(kept, date.getId(), day);
         date.change(name, day);
         dates.saveAndFlush(date);
         fillOldColumns();
@@ -111,16 +110,26 @@ public class DatesService {
     }
 
     /**
-     * The one-date change an app from before several dates makes with its settings, and the
-     * assistant's settings change until it has tools of its own: it changes the date in charge
-     * (removes it, given no day), or adds one when none is in charge. Nothing, if it's the same.
+     * The one-date change made with the settings: by an app from before several dates, and by the
+     * assistant until it has date tools of its own. Nothing, if it's the date in charge already or
+     * one the piper has; with none in charge, the date is added.
+     *
+     * @param mayMove whether it may change or remove the date in charge. The assistant may: its card
+     *     showed the piper the date before and after, and they confirmed it. An app from before
+     *     several dates may not: its date may be one changed or removed on another device since it
+     *     loaded, and the settings' version no longer moves with the dates, so it's refused as
+     *     "changed on another device" (a 409) and the piper reloads into this release (drone's
+     *     review of #171).
      */
     @Transactional
-    public void setInCharge(LocalDate day, String name) {
+    public void setInCharge(LocalDate day, String name, boolean mayMove) {
         Optional<ReadyDateEntity> current = inChargeToday();
         if (day == null) {
             if (name != null && !name.isBlank()) {
                 throw new IllegalArgumentException("A date to be ready for needs a name, and a name needs a date");
+            }
+            if (current.isPresent() && !mayMove) {
+                throw new io.github.connor2110.pipepractice.api.ConflictException(Versions.CHANGED);
             }
             current.ifPresent(date -> remove(date.getId(), null));
             return;
@@ -138,6 +147,9 @@ public class DatesService {
             return;
         }
         DateBody asked = new DateBody(null, stripped, day, null);
+        if (current.isPresent() && !mayMove) {
+            throw new io.github.connor2110.pipepractice.api.ConflictException(Versions.CHANGED);
+        }
         if (current.isPresent()) {
             change(current.get().getId(), asked, null);
         } else {
@@ -177,6 +189,21 @@ public class DatesService {
             throw new IllegalArgumentException("Choose the date as well");
         }
         return asked;
+    }
+
+    /**
+     * At most MAX_DATES still to come, counting this one at its new day (a past date moved to come
+     * counts too: drone's review of #171). Past ones don't count.
+     */
+    private void refuseMoreThanTheMost(List<ReadyDateEntity> kept, Long except, LocalDate day) {
+        LocalDate today = today();
+        if (day.isBefore(today)) {
+            return;
+        }
+        long others = kept.stream().filter(date -> !date.getId().equals(except) && !date.getDay().isBefore(today)).count();
+        if (others >= MAX_DATES) {
+            throw new IllegalArgumentException("That's " + MAX_DATES + " dates to come already: remove one first");
+        }
     }
 
     /** The same date twice: the same day, and the same name bar case and spaces (builder note 54). */
