@@ -208,7 +208,7 @@ test('Settings shows who is signed in, and Sign out clears the phone and goes ba
   vi.stubGlobal('location', { ...window.location, assign })
   localStorage.setItem('birl.recommendation', '{}')
   localStorage.setItem('other.app', 'kept')
-  render(<Settings date="2026-12-05" onClose={vi.fn()} />)
+  render(<Settings date="2026-12-05" onClose={vi.fn()} initialTab="account" />)
 
   const row = await screen.findByRole('region', { name: 'Account' })
   expect(row).toHaveTextContent('A Piper')
@@ -236,7 +236,7 @@ test("Sign out sends practice still on the phone first, and warns if it still ca
   vi.stubGlobal('location', { ...window.location, assign })
   anUnsentNight()
   sessions = 503
-  render(<Settings date="2026-12-05" onClose={vi.fn()} />)
+  render(<Settings date="2026-12-05" onClose={vi.fn()} initialTab="account" />)
 
   const row = await screen.findByRole('region', { name: 'Account' })
   await userEvent.click(within(row).getByRole('button', { name: 'Sign out' }))
@@ -258,7 +258,7 @@ test('"Sign out anyway" signs out with practice still unsent', async () => {
   vi.stubGlobal('location', { ...window.location, assign })
   anUnsentNight()
   sessions = 503
-  render(<Settings date="2026-12-05" onClose={vi.fn()} />)
+  render(<Settings date="2026-12-05" onClose={vi.fn()} initialTab="account" />)
   const row = await screen.findByRole('region', { name: 'Account' })
   await userEvent.click(within(row).getByRole('button', { name: 'Sign out' }))
   await userEvent.click(await within(row).findByRole('button', { name: 'Sign out anyway' }))
@@ -278,6 +278,9 @@ test('with sign-in off the app is as before: no sign-in screen, no Account row, 
 
   render(<Settings date="2026-12-05" onClose={vi.fn()} />)
   await screen.findByRole('region', { name: 'Rest between items' })
+  // On the Account tab, with sign-in off there's no Account row.
+  await userEvent.click(screen.getByRole('tab', { name: 'Account' }))
+  expect(screen.getByRole('tab', { name: 'Account' })).toHaveAttribute('aria-selected', 'true')
   expect(screen.queryByRole('region', { name: 'Account' })).not.toBeInTheDocument()
 })
 
@@ -340,7 +343,7 @@ test("the same account keeps what the phone holds even with a new email, and two
 
 test('a piper who shared tune lists can delete them from Settings; with none shared, no link', async () => {
   sharedLists = 2
-  render(<Settings date="2026-12-05" onClose={vi.fn()} />)
+  render(<Settings date="2026-12-05" onClose={vi.fn()} initialTab="account" />)
 
   const row = await screen.findByRole('region', { name: 'Account' })
   await userEvent.click(await within(row).findByRole('button', { name: "Delete the tune lists I've shared (2)" }))
@@ -350,7 +353,7 @@ test('a piper who shared tune lists can delete them from Settings; with none sha
 })
 
 test('with no tune lists shared, Settings offers nothing to delete', async () => {
-  render(<Settings date="2026-12-05" onClose={vi.fn()} />)
+  render(<Settings date="2026-12-05" onClose={vi.fn()} initialTab="account" />)
 
   const row = await screen.findByRole('region', { name: 'Account' })
   await waitFor(() => expect(requests.some((r) => r.path === '/api/assistant')).toBe(true))
@@ -361,7 +364,7 @@ test('Settings offers the piper their data, and deleting the account asks first,
   const assign = vi.fn()
   vi.stubGlobal('location', { ...window.location, assign })
   localStorage.setItem('birl.recommendation', '{}')
-  render(<Settings date="2026-12-05" onClose={vi.fn()} />)
+  render(<Settings date="2026-12-05" onClose={vi.fn()} initialTab="account" />)
 
   const row = await screen.findByRole('region', { name: 'Account' })
   expect(within(row).getByRole('link', { name: 'Download my data' })).toHaveAttribute('href', '/api/account/data')

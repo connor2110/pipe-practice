@@ -87,7 +87,7 @@ test('a name can be dismissed; with none left, nothing to review', async () => {
 
 test('a piper who isn\'t the admin isn\'t shown the admin\'s jobs', async () => {
   admin = false
-  render(<Settings date="2026-12-05" onClose={() => {}} />)
+  render(<Settings date="2026-12-05" onClose={() => {}} initialTab="account" />)
 
   await screen.findByRole('heading', { name: 'Settings' })
   await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([path]) => path === '/api/account')).toBe(true))
@@ -96,7 +96,7 @@ test('a piper who isn\'t the admin isn\'t shown the admin\'s jobs', async () => 
 })
 
 test('the admin reads the shared lists: the file, what the assistant said and proposed', async () => {
-  render(<Settings date="2026-12-05" onClose={() => {}} />)
+  render(<Settings date="2026-12-05" onClose={() => {}} initialTab="account" />)
   await userEvent.click(await screen.findByRole('button', { name: 'Shared tune lists' }))
 
   const row = await screen.findByRole('listitem')
@@ -109,7 +109,7 @@ test('the admin reads the shared lists: the file, what the assistant said and pr
 })
 
 test('Settings opens the review, and the review goes back to Settings', async () => {
-  render(<Settings date="2026-12-05" onClose={() => {}} />)
+  render(<Settings date="2026-12-05" onClose={() => {}} initialTab="account" />)
   await userEvent.click(await screen.findByRole('button', { name: 'Tune names to review' }))
   expect(await screen.findByRole('heading', { name: 'Tune names to review' })).toBeInTheDocument()
 

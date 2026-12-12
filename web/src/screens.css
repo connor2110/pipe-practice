@@ -1474,3 +1474,29 @@
   justify-content: center;
   text-decoration: none;
 }
+
+/* Settings' tabs (builder note 55): three words in a row under the title, a line under the one
+   showing. Plain, unlike the bottom bar's icons. */
+.settings-tabs {
+  display: flex;
+  margin: 4px 0 20px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.settings-tab {
+  flex: 1;
+  min-height: var(--tap);
+  border: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.settings-tab[aria-selected='true'] {
+  border-bottom-color: var(--accent);
+  color: var(--text);
+}
