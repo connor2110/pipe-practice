@@ -61,6 +61,8 @@ export function Settings({ date, backTo = 'Progress', onClose, initialTab = 'pra
   const account = useLoad(() => api.account().catch(() => null), 'settings-admin')
   const wide = useWide()
   const admin = wide && account.state === 'ready' && account.value?.admin === true
+  // Send Feedback only where the server has it on (builder note 63; BIRL_FEEDBACK).
+  const feedback = account.state === 'ready' && account.value?.feedback === true
   if (loaded.state === 'loading') {
     return <main className="screen" aria-busy="true"><h1 className="title main-title">Settings</h1><PlaceholderRows rows={4} /></main>
   }
@@ -74,10 +76,10 @@ export function Settings({ date, backTo = 'Progress', onClose, initialTab = 'pra
   }
   const [settings, types] = loaded.value
   return <SettingsForm settings={settings} types={types} date={date} backTo={backTo} onClose={onClose}
-    admin={admin} initialTab={initialTab} />
+    admin={admin} feedback={feedback} initialTab={initialTab} />
 }
 
-function SettingsForm({ settings, types, date, backTo, onClose, admin, initialTab }: {
+function SettingsForm({ settings, types, date, backTo, onClose, admin, feedback, initialTab }: {
   settings: SettingsData
   types: TuneTypeInfo[]
   date: string
@@ -85,6 +87,8 @@ function SettingsForm({ settings, types, date, backTo, onClose, admin, initialTa
   onClose: () => void
   /** Whether the Admin tab is shown: an admin, on a wide screen. */
   admin: boolean
+  /** Whether Send Feedback is on here. */
+  feedback: boolean
   initialTab: SettingsTab
 }) {
   const [chosen, setTab] = useState<SettingsTab>(initialTab)
@@ -268,12 +272,14 @@ function SettingsForm({ settings, types, date, backTo, onClose, admin, initialTa
           <h2 className="block-label group-heading">Birl</h2>
           <ul className="action-rows">
             {/* Builder note 63: words to Connor, read in the Admin tab. */}
-            <ActionRow title="Send Feedback" detail="Tell Connor what works and what doesn't.">
-              <button type="button" className="chip" aria-label="Write Feedback" onClick={() => {
-                setThanked(false)
-                setWriting(true)
-              }}>Write</button>
-            </ActionRow>
+            {feedback && (
+              <ActionRow title="Send Feedback" detail="Tell Connor what works and what doesn't.">
+                <button type="button" className="chip" aria-label="Write Feedback" onClick={() => {
+                  setThanked(false)
+                  setWriting(true)
+                }}>Write</button>
+              </ActionRow>
+            )}
             <HomeScreen />
             {/* Builder note 59: the list of changes, also reached from Tonight's "New in Birl". */}
             <ActionRow title="What's New" detail="Changes to Birl, newest first.">
@@ -290,7 +296,7 @@ function SettingsForm({ settings, types, date, backTo, onClose, admin, initialTa
           {tab === 'admin' && (
             <>
               <PipersAdmin />
-              <FeedbackAdmin />
+              {feedback && <FeedbackAdmin />}
               <div className="admin-columns">
                 <TuneNameReview />
                 <SharedListsReview />

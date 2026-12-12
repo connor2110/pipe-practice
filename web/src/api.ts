@@ -336,9 +336,10 @@ export interface Account {
   id?: number | null
   /** Whether this piper may do an admin's jobs: the tune-name review and shared lists. */
   admin?: boolean
+  /** Whether Send Feedback is on here (builder note 63): off until the privacy notice covers it. */
+  feedback?: boolean
 }
 
-/** A tune list a piper shared (the admin's view): the list, and what the assistant made of it. */
 /** Feedback still to read, for the admin (builder note 63): who sent it, to reply, and the words. */
 export interface FeedbackList {
   unread: number
@@ -369,6 +370,7 @@ export interface Piper {
   assistantMessages: number
 }
 
+/** A tune list a piper shared (the admin's view): the list, and what the assistant made of it. */
 export interface SharedList {
   id: number
   sharedAt: string

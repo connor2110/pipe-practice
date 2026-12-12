@@ -43,7 +43,8 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
  * can't be forgotten. All data is made up.
  */
 @DatabaseTest
-@TestPropertySource(properties = {"GOOGLE_CLIENT_ID=made-up-client", "GOOGLE_CLIENT_SECRET=made-up-secret"})
+@TestPropertySource(properties = {"GOOGLE_CLIENT_ID=made-up-client", "GOOGLE_CLIENT_SECRET=made-up-secret",
+    "BIRL_FEEDBACK=true"})
 class AccountSeparationDatabaseTest {
 
     /** In every name of A's, so anything of A's that reaches B is seen. */

@@ -26,7 +26,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
  */
 @DatabaseTest
 @TestPropertySource(properties = {"GOOGLE_CLIENT_ID=made-up-client", "GOOGLE_CLIENT_SECRET=made-up-secret",
-    "BIRL_ADMIN_ACCOUNTS=1"})
+    "BIRL_ADMIN_ACCOUNTS=1", "BIRL_FEEDBACK=true"})
 class FeedbackDatabaseTest {
 
     private static final ClientRegistration GOOGLE = CommonOAuth2Provider.GOOGLE.getBuilder("google")
@@ -108,6 +108,12 @@ class FeedbackDatabaseTest {
         assertThat(mvc.post().uri("/feedback").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"words\": \"Anonymous\"}").exchange()).hasStatus(HttpStatus.UNAUTHORIZED);
         assertThat(jdbc.queryForList("SELECT words FROM feedback", String.class)).containsExactly("Hello");
+    }
+
+    @Test
+    void theAppIsToldItsOn() {
+        assertThat(mvc.get().uri("/account").with(as("made-up-a")).exchange()).bodyJson()
+                .extractingPath("$.feedback").isEqualTo(true);
     }
 
     @Test

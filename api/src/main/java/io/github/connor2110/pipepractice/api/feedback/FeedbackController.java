@@ -2,6 +2,7 @@ package io.github.connor2110.pipepractice.api.feedback;
 
 import io.github.connor2110.pipepractice.api.NotFoundException;
 import io.github.connor2110.pipepractice.api.account.Admins;
+import io.github.connor2110.pipepractice.api.account.CurrentAccount;
 import java.net.URI;
 import java.time.Clock;
 import java.time.Instant;
@@ -9,6 +10,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -26,6 +28,10 @@ import org.springframework.web.server.ResponseStatusException;
  * app's version, and nothing from their tunes or log. Nothing goes to the assistant or anywhere
  * outside Birl, and no email is sent: Connor reads it in the Admin tab and marks each one done.
  * The words are only ever shown as plain text.
+ *
+ * <p>It keeps something new about a piper, so it's off (a 404) unless BIRL_FEEDBACK is set, and isn't
+ * to be set on the live site until the privacy notice says Birl keeps it (builder note 63), as with
+ * the Admin tab's pipers (BIRL_ADMIN_PIPERS).
  */
 @RestController
 class FeedbackController {
@@ -57,23 +63,37 @@ class FeedbackController {
     private final FeedbackRepository feedback;
     private final JdbcTemplate jdbc;
     private final Admins admins;
+    private final CurrentAccount current;
+    private final boolean on;
     private final Clock clock;
 
     @Autowired
-    FeedbackController(FeedbackRepository feedback, JdbcTemplate jdbc, Admins admins) {
-        this(feedback, jdbc, admins, Clock.system(UK));
+    FeedbackController(FeedbackRepository feedback, JdbcTemplate jdbc, Admins admins, CurrentAccount current,
+            @Value("${BIRL_FEEDBACK:false}") boolean on) {
+        this(feedback, jdbc, admins, current, on, Clock.system(UK));
     }
 
-    FeedbackController(FeedbackRepository feedback, JdbcTemplate jdbc, Admins admins, Clock clock) {
+    FeedbackController(FeedbackRepository feedback, JdbcTemplate jdbc, Admins admins, CurrentAccount current, boolean on,
+            Clock clock) {
         this.feedback = feedback;
         this.jdbc = jdbc;
         this.admins = admins;
+        this.current = current;
+        this.on = on;
         this.clock = clock;
+    }
+
+    /** Off unless BIRL_FEEDBACK is set: as if it weren't there. */
+    private void requireOn() {
+        if (!on) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
     }
 
     @PostMapping("/feedback")
     @Transactional
     ResponseEntity<Sent> send(@RequestBody FeedbackRequest request) {
+        requireOn();
         String words = request.words() == null ? "" : request.words().strip();
         if (words.isEmpty()) {
             throw new IllegalArgumentException("Write something to send");
@@ -81,6 +101,9 @@ class FeedbackController {
         if (words.length() > MAX_WORDS) {
             throw new IllegalArgumentException("Feedback can be at most " + MAX_WORDS + " characters");
         }
+        // One send at a time for this piper, so two at once can't both pass the day's count (drone's
+        // review of #187): their account's row is locked until this transaction ends.
+        jdbc.queryForList("SELECT id FROM account WHERE id = ? FOR UPDATE", Long.class, current.id());
         Instant startOfToday = LocalDate.now(clock).atStartOfDay(UK).toInstant();
         if (feedback.countBySentAtGreaterThanEqual(startOfToday) >= PER_DAY) {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
@@ -95,6 +118,7 @@ class FeedbackController {
     /** The admin's: what's still to read, from every piper, newest first. Plain SQL across accounts. */
     @GetMapping("/admin/feedback")
     FeedbackList toRead() {
+        requireOn();
         admins.require();
         List<FeedbackRow> rows = jdbc.query("""
                 SELECT f.id, a.name, a.email, f.sent_at, f.app_version, f.words
@@ -109,6 +133,7 @@ class FeedbackController {
     /** The admin's: off the list, kept and marked read. */
     @PostMapping("/admin/feedback/{id}/done")
     ResponseEntity<Void> done(@PathVariable long id) {
+        requireOn();
         admins.require();
         int marked = jdbc.update("UPDATE feedback SET read_at = now() WHERE id = ? AND read_at IS NULL", id);
         if (marked == 0 && jdbc.queryForObject("SELECT count(*) FROM feedback WHERE id = ?", Integer.class, id) == 0) {

@@ -8,10 +8,13 @@ import { Settings } from './Settings'
 
 let sent: unknown[]
 let failing: boolean
+/** Whether the made-up server has Send Feedback on (BIRL_FEEDBACK). */
+let on: boolean
 
 beforeEach(() => {
   sent = []
   failing = false
+  on = true
   vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
     if (path === '/api/feedback') {
       if (failing) return Response.json({ detail: "That's 5 today. Send more tomorrow." }, { status: 429 })
@@ -23,6 +26,10 @@ beforeEach(() => {
         piobaireachdLengths: { SHORT: 420, MEDIUM: 720, LONG: 1200 } })
     }
     if (path === '/api/tune-types') return Response.json([])
+    if (path === '/api/account') {
+      return Response.json({ signInRequired: false, providers: [], signedIn: true, provider: null, email: null, name: null,
+        feedback: on })
+    }
     return Response.json(null, { status: 404 })
   }))
 })
@@ -83,6 +90,16 @@ test('from the Account tab: Write opens it, and once sent the tab says thanks', 
 
   expect(await screen.findByRole('status')).toHaveTextContent('Thanks. Your feedback is sent.')
   expect(screen.getByRole('tab', { name: 'Account' })).toHaveAttribute('aria-selected', 'true')
+})
+
+// drone's review of #187: off until the privacy notice covers it, so no row at all.
+test('where the server has it off, there is no Send Feedback row', async () => {
+  on = false
+  render(<Settings date="2026-12-05" onClose={vi.fn()} initialTab="account" />)
+
+  const birl = await screen.findByRole('region', { name: 'Birl' })
+  await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([path]) => path === '/api/account')).toBe(true))
+  expect(within(birl).queryByRole('button', { name: 'Write Feedback' })).not.toBeInTheDocument()
 })
 
 test('Connor reads it newest first as plain text, and Done takes it off the list', async () => {

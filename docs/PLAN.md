@@ -796,8 +796,10 @@ Decided by Connor on 5 Dec 2026, going through the builder's questions:
   their name and email and can reply, and the app's version, and nothing from their tunes or log.
   At most 5 a day. Kept in `feedback` (V28): in the data download, gone with the account. Connor
   reads it in the Admin tab, newest first, as plain text, and marks each done (kept, read). Nothing
-  goes to the assistant or out of Birl, and no email is sent. Not live until the privacy notice
-  says Birl keeps it (Connor's words awaited).
+  goes to the assistant or out of Birl, and no email is sent. Off (a 404, and no row in the app)
+  unless BIRL_FEEDBACK is set, as the Admin tab's pipers were; not to be set on the live site until
+  the privacy notice says Birl keeps it (Connor's words awaited). Its What's New entry goes in when
+  it's switched on.
 - **Several dates to be ready for** (Connor, 11 Dec 2026: pipers "should be able to upload a
   calendar to the agent where it's all of the events they're building towards and it'll make
   sure they play everything in the two weeks leading up to each of these. rather than building

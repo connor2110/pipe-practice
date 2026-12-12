@@ -29,7 +29,7 @@ beforeEach(() => {
     if (path.startsWith('/api/tune-names/unlisted')) return Response.json(unlisted)
     if (path === '/api/account') {
       return Response.json({ signInRequired: true, providers: ['google'], signedIn: true, provider: 'GOOGLE', email: null,
-        name: null, id: 1, admin })
+        name: null, id: 1, admin, feedback: true })
     }
     // Pipers is off on this made-up server (BIRL_ADMIN_PIPERS): PipersAdmin.test has the table.
     if (path.startsWith('/api/admin/pipers')) return Response.json({ detail: 'Not found' }, { status: 404 })

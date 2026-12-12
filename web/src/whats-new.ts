@@ -14,8 +14,6 @@ export interface WhatsNewEntry {
 }
 
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
-  { id: 'send-feedback', date: '2026-12-12',
-    text: "Tell Connor what works and what doesn't: Send Feedback is in Settings, on the Account tab." },
   { id: 'capitals', date: '2026-12-12',
     text: 'Titles, settings and buttons now take a capital on each word, and tune types read "2/4 March".' },
   { id: 'gold-accent', date: '2026-12-12',

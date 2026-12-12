@@ -72,6 +72,9 @@ services:
       # them; and the demo account's number, which isn't counted.
       BIRL_ADMIN_PIPERS: ${BIRL_ADMIN_PIPERS:-false}
       BIRL_DEMO_ACCOUNTS: ${BIRL_DEMO_ACCOUNTS:-}
+      # Send Feedback (builder note 63): off until the privacy notice says Birl keeps what a piper
+      # writes; then BIRL_FEEDBACK=true in .env.
+      BIRL_FEEDBACK: ${BIRL_FEEDBACK:-false}
     volumes:
       - ./tune-names:/tune-names:ro
     depends_on:
