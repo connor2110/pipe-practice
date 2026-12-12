@@ -39,6 +39,6 @@ test('the page shows the notice, its headings and who runs Birl, with a way back
   expect(screen.getByRole('heading', { level: 1, name: 'Privacy notice' })).toBeInTheDocument()
   expect(screen.getByRole('heading', { level: 2, name: 'Who runs Birl' })).toBeInTheDocument()
   expect(screen.getByText(/Birl is run by Connor Jardine/)).toBeInTheDocument()
-  expect(screen.getByText('Last updated: 11 December 2026')).toBeInTheDocument()
+  expect(screen.getByText('Last updated: 12 December 2026')).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Back to Birl' })).toHaveAttribute('href', '/')
 })
