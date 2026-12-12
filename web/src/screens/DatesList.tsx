@@ -136,11 +136,13 @@ function DateEditor({ date, editing, onDone, onCancel }: {
         onClick={() => run(() => editing === null ? api.addDate(asked) : api.changeDate(editing.id, asked, editing.version))}>
         {saving ? 'Saving…' : editing === null ? 'Add the date' : 'Save the date'}
       </button>
-      {editing !== null && (
-        <button type="button" className="link-button" disabled={saving}
-          onClick={() => run(() => api.removeDate(editing.id, editing.version))}>Remove the date</button>
-      )}
-      <button type="button" className="link-button" disabled={saving} onClick={onCancel}>Cancel</button>
+      <div className="button-row">
+        {editing !== null && (
+          <button type="button" className="link-button" disabled={saving}
+            onClick={() => run(() => api.removeDate(editing.id, editing.version))}>Remove the date</button>
+        )}
+        <button type="button" className="link-button" disabled={saving} onClick={onCancel}>Cancel</button>
+      </div>
     </section>
   )
 }

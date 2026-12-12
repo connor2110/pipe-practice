@@ -42,14 +42,15 @@ export function SharedListsReview() {
               <p className="secondary">{new Date(list.sharedAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</p>
               <p><span className="block-label">The assistant said</span><br />{list.reply}</p>
               <p><span className="block-label">It proposed</span><br />{proposedLine(list.proposals)}</p>
-              <a className="link-button" href={`/api/admin/shared-lists/${list.id}/file`} download>Download the file</a>
-              {!list.pdf && (open.has(list.id) ? (
-                <pre className="shared-text">{list.text}</pre>
-              ) : (
-                <button type="button" className="link-button" onClick={() => setOpen(new Set([...open, list.id]))}>
-                  Show the list
-                </button>
-              ))}
+              <div className="button-row">
+                <a className="link-button" href={`/api/admin/shared-lists/${list.id}/file`} download>Download the file</a>
+                {!list.pdf && !open.has(list.id) && (
+                  <button type="button" className="link-button" onClick={() => setOpen(new Set([...open, list.id]))}>
+                    Show the list
+                  </button>
+                )}
+              </div>
+              {!list.pdf && open.has(list.id) && <pre className="shared-text">{list.text}</pre>}
             </li>
           ))}
         </ul>

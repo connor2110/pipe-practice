@@ -368,8 +368,18 @@ test('Settings offers the piper their data, and deleting the account asks first,
 
   const row = await screen.findByRole('region', { name: 'Account' })
   expect(within(row).getByRole('link', { name: 'Download my data' })).toHaveAttribute('href', '/api/account/data')
-  expect(within(row).getByRole('link', { name: 'Privacy notice' })).toHaveAttribute('href', '/privacy')
-  expect(within(row).getByRole('link', { name: 'About Birl' })).toHaveAttribute('href', '/about?from=app')
+  expect(within(row).getByRole('link', { name: 'Read the privacy notice' })).toHaveAttribute('href', '/privacy')
+  expect(within(row).getByRole('link', { name: 'Read about Birl' })).toHaveAttribute('href', '/about?from=app')
+  // Builder note 60: one action a row, its words on the left and one button on the right.
+  const rows: [string, string][] = [['Download my data', 'Download my data'], ['Privacy notice', 'Read the privacy notice'],
+    ['About Birl', 'Read about Birl'], ['Delete my account', 'Delete my account']]
+  for (const [words, name] of rows) {
+    const item = within(row).getByText(words, { selector: '.action-words > span' }).closest('li')
+    expect(item).not.toBeNull()
+    const tappable = item?.querySelectorAll('a, button') ?? []
+    expect(tappable).toHaveLength(1)
+    expect(tappable[0]).toHaveAccessibleName(name)
+  }
   await userEvent.click(within(row).getByRole('button', { name: 'Delete my account' }))
 
   const sheet = screen.getByRole('dialog', { name: 'Delete your account?' })

@@ -258,7 +258,8 @@
   justify-content: center;
   width: 100%;
   min-height: 48px;
-  margin-top: 8px;
+  /* Never less than 12px between two things that can be tapped (builder note 60). */
+  margin-top: 12px;
   border: 1px solid var(--border-strong);
   border-radius: 12px;
   background: none;
@@ -303,7 +304,8 @@
 .outlined-pair {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  /* Never less than 12px between two things that can be tapped (builder note 60). */
+  gap: 12px;
   margin-top: 8px;
 }
 
@@ -1384,7 +1386,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 12px;
 }
 
 .landing-foot {
@@ -1574,4 +1576,59 @@
 
 .date-tick .figures {
   margin-left: auto;
+}
+
+/* Settings' Account tab (builder note 60; the canvas's SettingsAccount): one row per action, its
+   words on the left and one outlined button on the right, a hairline between rows, 60px tall at
+   least. Never two buttons side by side. */
+.action-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.action-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 60px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.action-row:last-child {
+  border-bottom: none;
+}
+
+.action-words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.action-detail {
+  font-size: 14px;
+}
+
+.action-row .chip {
+  flex: none;
+  justify-content: center;
+  min-width: 88px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.action-confirm {
+  padding: 8px 0 16px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+/* Buttons side by side that would otherwise touch (builder note 60): 12px apart, wrapping. */
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
 }

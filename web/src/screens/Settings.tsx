@@ -248,14 +248,20 @@ function SettingsForm({ settings, types, date, backTo, onClose, admin, initialTa
       </div>
 
       <div role="tabpanel" id="settings-account" aria-labelledby="settings-tab-account" hidden={tab !== 'account'}>
+        {/* Builder note 60: one row per action, its words on the left and one outlined button on the
+            right, a hairline between rows; never two buttons side by side. */}
         <AccountRow date={date} />
-        <HomeScreen />
-        {/* Builder note 59: the list of changes, also reached from Tonight's "New in Birl". */}
-        <section className="settings-row" aria-label="What's new">
-          <a className="link-button" href="/whats-new">What's new</a>
-          <p className="secondary">Changes to Birl, newest first.</p>
+        <section className="settings-row" aria-label="This phone">
+          <h2 className="block-label group-heading">This phone</h2>
+          <ul className="action-rows">
+            <HomeScreen />
+            {/* Builder note 59: the list of changes, also reached from Tonight's "New in Birl". */}
+            <ActionRow title="What's new" detail="Changes to Birl, newest first.">
+              <a className="chip" href="/whats-new" aria-label="See what's new">See</a>
+            </ActionRow>
+            <ActionRow title={`Version ${__APP_VERSION__}`} />
+          </ul>
         </section>
-        <p className="secondary">Version {__APP_VERSION__}</p>
       </div>
 
       {admin && (
@@ -367,29 +373,41 @@ function AccountRow({ date }: { date: string }) {
   return (
     <section className="settings-row" aria-label="Account">
       <h2 className="block-label group-heading">Account</h2>
-      <p>
-        {name && <>{name}<br /></>}
-        <span className="secondary">{email ?? 'No email'}, with {SERVICES[provider ?? ''] ?? 'a service'}</span>
-      </p>
       {problem && <p role="alert">{problem}</p>}
-      {waiting ? (
-        <div role="group" aria-label="Sign out?">
-          <p role="alert">Some practice on this phone hasn't reached Birl yet. Signing out now loses it.</p>
-          <div className="outlined-pair">
-            <button type="button" className="chip" disabled={signingOut} onClick={() => void signOut(true)}>Sign out anyway</button>
-            <button type="button" className="chip" onClick={() => setWaiting(false)}>Not yet</button>
-          </div>
-        </div>
-      ) : (
-        <button type="button" className="chip" disabled={signingOut} onClick={() => void signOut(false)}>
-          {signingOut ? 'Signing out…' : 'Sign out'}
-        </button>
-      )}
-      <a className="link-button" href={DOWNLOAD} download>Download my data</a>
-      <a className="link-button" href="/privacy">Privacy notice</a>
-      <a className="link-button" href="/about?from=app">About Birl</a>
-      <SharedLists />
-      <button type="button" className="link-button delete-link" onClick={() => setDeleting(true)}>Delete my account</button>
+      <ul className="action-rows">
+        <ActionRow title={name ?? email ?? 'Signed in'}
+          detail={`${name ? `${email ?? 'No email'}, with ` : 'With '}${SERVICES[provider ?? ''] ?? 'a service'}`}>
+          {!waiting && (
+            <button type="button" className="chip" disabled={signingOut} onClick={() => void signOut(false)}>
+              {signingOut ? 'Signing out…' : 'Sign out'}
+            </button>
+          )}
+        </ActionRow>
+        {waiting && (
+          <li className="action-confirm" role="group" aria-label="Sign out?">
+            <p role="alert">Some practice on this phone hasn't reached Birl yet. Signing out now loses it.</p>
+            <div className="outlined-pair">
+              <button type="button" className="chip" disabled={signingOut} onClick={() => void signOut(true)}>Sign out anyway</button>
+              <button type="button" className="chip" onClick={() => setWaiting(false)}>Not yet</button>
+            </div>
+          </li>
+        )}
+        <ActionRow title="Download my data" detail="Everything Birl keeps, as a file.">
+          <a className="chip" href={DOWNLOAD} download aria-label="Download my data">Download</a>
+        </ActionRow>
+        <ActionRow title="Privacy notice" detail="What Birl keeps, why, and what you can do about it.">
+          <a className="chip" href="/privacy" aria-label="Read the privacy notice">Read</a>
+        </ActionRow>
+        <ActionRow title="About Birl" detail="What it is, and who it's for.">
+          <a className="chip" href="/about?from=app" aria-label="Read about Birl">Read</a>
+        </ActionRow>
+        <SharedLists />
+        <ActionRow title="Delete my account" detail="Everything, for good.">
+          <button type="button" className="chip delete-chip" aria-label="Delete my account" onClick={() => setDeleting(true)}>
+            Delete
+          </button>
+        </ActionRow>
+      </ul>
       {deleting && (
         <Sheet title="Delete your account?" onClose={() => setDeleting(false)}>
           <p>Everything is removed from Birl's servers and from this phone: your tunes, sets, plans and practice log.
@@ -416,7 +434,7 @@ function SharedLists() {
   const status = useLoad(() => api.assistant().catch(() => null), 'settings-shared-lists')
   const [deleted, setDeleted] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
-  if (deleted) return <p className="secondary">Your shared tune lists are deleted.</p>
+  if (deleted) return <ActionRow title="Shared tune lists" detail="Your shared tune lists are deleted." />
   const count = status.state === 'ready' ? status.value?.sharedLists ?? 0 : 0
   if (count === 0) return null
 
@@ -431,26 +449,42 @@ function SharedLists() {
   }
 
   return (
-    <>
-      <button type="button" className="link-button" onClick={() => void remove()}>
-        Delete the tune {count === 1 ? 'list' : 'lists'} I've shared ({count})
-      </button>
-      {problem && <p role="alert">{problem}</p>}
-    </>
+    <ActionRow title="Shared tune lists"
+      detail={problem ?? `${count} you've shared to help improve Birl.`}>
+      <button type="button" className="chip" onClick={() => void remove()}
+        aria-label={`Delete the tune ${count === 1 ? 'list' : 'lists'} I've shared (${count})`}>Delete</button>
+    </ActionRow>
+  )
+}
+
+/**
+ * One row of the Account tab (builder note 60; the canvas's SettingsAccount): its words on the
+ * left, with a small grey line under where there is one, and at most one outlined button on the
+ * right. Rows sit on hairlines, at least 60px tall, so nothing that can be tapped touches.
+ */
+function ActionRow({ title, detail, children }: { title: string; detail?: string; children?: React.ReactNode }) {
+  return (
+    <li className="action-row">
+      <span className="action-words">
+        <span>{title}</span>
+        {detail && <span className="secondary action-detail">{detail}</span>}
+      </span>
+      {children}
+    </li>
   )
 }
 
 /** Everything kept for the piper, as a file (the API names it birl-data-<day>.json). */
 const DOWNLOAD = '/api/account/data'
 
-/** The install prompt stays here after "Not now" (DESIGN.md); nothing once Birl is installed. */
+/** The install prompt stays here after "Not now" (DESIGN.md), as a row; nothing once Birl is installed. */
 function HomeScreen() {
   const install = useInstall()
   if (install.way === null) return null
   return (
-    <section className="settings-row" aria-label="Home screen">
-      <AddToHomeScreen />
-    </section>
+    <li className="action-row" aria-label="Home screen">
+      <AddToHomeScreen asRow />
+    </li>
   )
 }
 
