@@ -582,10 +582,10 @@ Decided by Connor on 5 Dec 2026, going through the builder's questions:
 - **A tune remembers its parts,** so Edit tune shows them again. A new tune starts with its
   type's usual parts (nearly every 6/8 march has four).
 - **"Behind" is tagged from two plays short.** See §5.
-- **Starter plans** on the first run: "3/4s, 6/8s, MSRs and a piobaireachd"
+- **Starter plans** on the first run: "3/4s, 6/8s, MSRs and a Piobaireachd"
   (three 3/4 marches, three 6/8 marches, two MSRs, a piobaireachd), "MSRs and a
-  piobaireachd" (three 3/4 marches, an MSR, a piobaireachd) and "Light music" (three 6/8
-  marches, a hornpipe & jig, two MSRs).
+  Piobaireachd" (three 3/4 marches, an MSR, a piobaireachd) and "Light Music" (three 6/8
+  marches, a hornpipe & jig, two MSRs). Their names take capitals (see "Capitals" below).
 - **Confirmed by Connor:** pairings count over the same 4 weeks as plays; "won't make it"
   before a date assumes one session a day; a date's extra items are offered as one group
   per type; a replacement is the same kind of item and avoids the removed tunes; no tune
@@ -791,6 +791,14 @@ Decided by Connor on 5 Dec 2026, going through the builder's questions:
   assistant message at a time for each piper: another sent while one is being answered is
   refused, and takes nothing from the month's allowance. Kept in the API's memory, which is right
   while there's one API container. Only with sign-in on, as on the server.
+- **Capitals** (Connor, 12 Dec 2026, from using the live app; builder note 62; and on buttons,
+  "Yes, buttons too"). A title, heading, setting name, button or chip has a capital on every word
+  ("Rest Between Items", "Start Playing"), except the small joining words (a, an, the, and, or, of,
+  to, in, on, for, by, at, with) unless first or last. Tune types standing alone take capitals
+  ("2/4 March", "Slow Air"), and stay lower case inside a sentence. Sentences, questions, helper
+  text and a piper's own words (tunes, sets, plans, dates, labels) are never changed. The rule is
+  `titleCase` in web/src/format.ts and in PiperChanges for the assistant's cards; DESIGN.md,
+  "Capitals".
 - **Several dates to be ready for** (Connor, 11 Dec 2026: pipers "should be able to upload a
   calendar to the agent where it's all of the events they're building towards and it'll make
   sure they play everything in the two weeks leading up to each of these. rather than building
