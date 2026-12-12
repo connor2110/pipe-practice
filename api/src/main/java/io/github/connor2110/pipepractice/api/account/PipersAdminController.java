@@ -45,7 +45,7 @@ class PipersAdminController {
      *     demo account, which isn't a piper's), comma-separated; unset, none
      */
     PipersAdminController(JdbcTemplate jdbc, Admins admins,
-            @Value("${BIRL_ASSISTANT_MONTHLY_MESSAGES:40}") int allowance, @Value("${BIRL_DEMO_ACCOUNTS:}") String demo,
+            @Value("${BIRL_ASSISTANT_MONTHLY_MESSAGES:100}") int allowance, @Value("${BIRL_DEMO_ACCOUNTS:}") String demo,
             @Value("${BIRL_ADMIN_PIPERS:false}") boolean on) {
         this.on = on;
         this.jdbc = jdbc;

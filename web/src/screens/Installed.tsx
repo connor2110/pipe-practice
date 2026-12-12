@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { notNow, promptDue, useInstall } from '../install'
 import { Sheet } from '../Sheet'
 import { useUpdate } from '../update'
+import { markSeen, unseen } from '../whats-new'
 
 /**
  * The installed-app blocks at the top of the Tonight overview (DESIGN.md, "Installed on a
@@ -9,11 +10,41 @@ import { useUpdate } from '../update'
  * appears on the playing screen or mid-session.
  */
 export function InstalledBlocks() {
+  const update = useUpdate()
   return (
     <>
       <UpdateReady />
+      {/* Never with the new-version block: that one first, this one after the reload (builder note 59). */}
+      {!update.ready && <NewInBirl />}
       <InstallPrompt />
     </>
+  )
+}
+
+/**
+ * "New in Birl" (builder note 59; DESIGN.md, "What's new"): after the app loads a version whose
+ * newest entry this phone hasn't seen, that entry's sentence, "See what's new" and "OK". Either
+ * counts as seen, for good. Only the newest is shown, however many were missed: the list has the
+ * rest. A piper's first time on a phone sees nothing.
+ */
+function NewInBirl() {
+  const [entry, setEntry] = useState(() => unseen())
+  if (entry === null) return null
+  return (
+    <section className="choice" aria-label="New in Birl">
+      <p className="accent-line">New in Birl</p>
+      <p>{entry.text}</p>
+      <div className="outlined-pair">
+        <button type="button" className="chip" onClick={() => {
+          markSeen()
+          window.location.assign('/whats-new')
+        }}>See what's new</button>
+        <button type="button" className="chip" onClick={() => {
+          markSeen()
+          setEntry(null)
+        }}>OK</button>
+      </div>
+    </section>
   )
 }
 

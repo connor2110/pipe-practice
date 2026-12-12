@@ -294,6 +294,14 @@ left, "Shared tune lists" on the right, each as its own screen is today. The two
 links at the foot of Settings go. Above them, full width, "Pipers": one plain sentence of totals (no row of figure boxes, here or on any screen) and a table of
 who signed up and how much they use Birl (counts and days only, never which tunes or what
 was played).
+
+## What's new (11 Dec 2026)
+
+After an update, Tonight's overview shows one block, styled like "A new version of Birl is
+ready": "New in Birl", one plain sentence, "See what's new" and "OK". Shown once, gone after
+OK, never on the playing screen. The full list is a screen of dated sentences, newest first,
+also reached from the Account tab. Canvas screens: `TonightNew`, `WhatsNew`.
+
 ## Empty and odd states
 
 The tone is plain and never scolds. None of these use gold.
@@ -794,8 +802,8 @@ Drawn by the planning session on the design canvas (6 Dec 2026), six boards unde
   before it's saved.") and four starting points: add tunes from a file, build a
   plan, pause or unpause tunes, what haven't I played lately.
 - **The message bar.** A paperclip to attach a file, the text box, and a round send
-  button. Under it, in small grey text, the allowance: "28 of 40 messages left this
-  month". The figure 40 is a placeholder until the cost test is done.
+  button. Under it, in small grey text, the allowance: "88 of 100 messages left this
+  month". 100 a month (Connor, 11 Dec 2026).
 - **Messages.** The piper's on the right in accent with white text; the assistant's
   on the left, white with a hairline border. Plain text only. No avatars, no typing
   dots: while it works, the "playing through" loader at 56px.
