@@ -101,6 +101,7 @@ class AccountSeparationDatabaseTest {
             "PATCH /sessions/{id}/items/{item}/tunes/{tune}", "DELETE /sessions/{id}",
             "GET /settings", "PUT /settings",
             "GET /dates", "POST /dates", "PUT /dates/{id}", "DELETE /dates/{id}",
+            "POST /feedback", "GET /admin/feedback", "POST /admin/feedback/{id}/done",
             "GET /tunes", "GET /tunes/{id}", "POST /tunes", "PUT /tunes/{id}",
             "GET /tune-types");
 
@@ -158,6 +159,7 @@ class AccountSeparationDatabaseTest {
                 .formatted(aSet, aFormat)));
         send("PUT", "/settings", "{\"usualMinutes\": 45}");
         long aDate = id(send("POST", "/dates", "{\"name\": \"Alpha Competition\", \"day\": \"2027-03-14\"}"));
+        long aFeedback = id(send("POST", "/feedback", "{\"words\": \"Alpha feedback\"}"));
         long aSession = id(send("POST", "/sessions", """
                 {"date": "%s", "lengthMinutes": 45, "items": [{"tunes": [{"tuneId": %d, "played": true}]}]}"""
                 .formatted(DATE, aTune)));
@@ -257,6 +259,9 @@ class AccountSeparationDatabaseTest {
         open("POST", "/dates", "{\"name\": \"Bravo Competition\", \"day\": \"2027-03-14\"}");
         notFound("PUT", "/dates/" + aDate, "{\"name\": \"Taken\", \"day\": \"2027-04-01\"}");
         notFound("DELETE", "/dates/" + aDate, "");
+        open("POST", "/feedback", "{\"words\": \"Bravo feedback\"}");
+        refused("GET", "/admin/feedback", "");
+        refused("POST", "/admin/feedback/" + aFeedback + "/done", "");
         open("GET", "/tunes", "");
         notFound("GET", "/tunes/" + aTune, "");
         open("POST", "/tunes", "{\"name\": \"Bravo Jig\", \"type\": \"JIG_6_8\"}");
