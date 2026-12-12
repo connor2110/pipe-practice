@@ -2,7 +2,7 @@ import { ArrowLeftRight } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { api, type Item, type ItemTune, type LoggedSession, type Progress, type Recommendation, type Tune, type TonightAsk } from '../api'
 import { AddItem } from './AddItem'
-import { longDate, minutesAndSeconds, nightsInARow } from '../format'
+import { itemName, longDate, minutesAndSeconds, nightsInARow } from '../format'
 import { useLoad } from '../useLoad'
 import { DateComing, extrasNotIn, itemsNotIn, LongerNight, ShorterNight } from './Choices'
 import { Done } from './Done'
@@ -119,12 +119,12 @@ function AlreadyPlayed({ date, sessions, tunes, nextPlan, onAnother }: {
   return (
     <main className="screen">
       <header className="tonight-header"><span className="secondary">{longDate(date)}</span></header>
-      <h1 className="title main-title">Done for tonight</h1>
+      <h1 className="title main-title">Done for Tonight</h1>
       <p className="figures">
         {played.length} {played.length === 1 ? 'tune' : 'tunes'} played{seconds > 0 && `, ${minutesAndSeconds(seconds)}`}.
       </p>
       {nextPlan && <p className="secondary">Next time: {nextPlan}</p>}
-      <button type="button" className="chip wide-chip" onClick={onAnother}>Play another session</button>
+      <button type="button" className="chip wide-chip" onClick={onAnother}>Play Another Session</button>
     </main>
   )
 }
@@ -421,7 +421,7 @@ function TonightSession({ date, recommendation, items: planned, keys, dropped, c
           onClick={() => setChoosingLength(!choosingLength)}>
           {minutesAndSeconds(recommendation.lengthSeconds)}
         </button>
-        <button type="button" className="chip" aria-expanded={adding} onClick={() => setAdding(!adding)}>Add item</button>
+        <button type="button" className="chip" aria-expanded={adding} onClick={() => setAdding(!adding)}>Add Item</button>
       </div>
       {adding && (
         <AddItem date={date} items={items} onCancel={() => setAdding(false)} onAdd={(item) => {
@@ -470,7 +470,7 @@ function TonightSession({ date, recommendation, items: planned, keys, dropped, c
       )}
         {items.length > 0 && upNext >= 0 && (
           <button type="button" className={primaryTaken ? 'chip wide-chip' : 'primary-button'} onClick={startPlaying}>
-            Start playing
+            Start Playing
           </button>
         )}
       </div>
@@ -515,13 +515,13 @@ function ItemBlock({ item, index, log, upNext, dropped, repeats, onToggleDrop, r
     <li className={`item-block${dropped ? ' dropped' : ''}`}>
       {restBefore > 0 && <p className="rest-line secondary figures">Rest {minutesAndSeconds(restBefore)}</p>}
       <div className="item-heading">
-        <span className="block-label type-heading">{item.name}</span>
-        {upNext && <span className="tag tag-gold">Up next</span>}
+        <span className="block-label type-heading">{itemName(item)}</span>
+        {upNext && <span className="tag tag-gold">Up Next</span>}
         {dropped && <span className="visually-hidden">(suggested for dropping)</span>}
         <span className="secondary figures item-time">{minutesAndSeconds(item.lengthSeconds)}</span>
         {onToggleDrop && (
           <button type="button" className="chip" aria-pressed={dropped} onClick={onToggleDrop}
-            aria-label={`${dropped ? 'Keep' : 'Drop'} ${item.name}`}>{dropped ? 'Keep' : 'Drop'}</button>
+            aria-label={`${dropped ? 'Keep' : 'Drop'} ${itemName(item)}`}>{dropped ? 'Keep' : 'Drop'}</button>
         )}
       </div>
       <ul className="hairline-list">

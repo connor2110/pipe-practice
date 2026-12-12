@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, type Item } from '../api'
-import { minutesAndSeconds } from '../format'
+import { itemName, minutesAndSeconds, titleCase } from '../format'
 import { noteFinished } from '../install'
 import { keepNextNight } from './keptRecommendation'
 import { useLoad } from '../useLoad'
@@ -44,7 +44,7 @@ export function Done({ date, items, log, onBack, onFinish }: {
 
   return (
     <main className="screen">
-      <h1 className="title">Done for tonight</h1>
+      <h1 className="title">Done for Tonight</h1>
       <div className="streak-figures done-figures">
         <Figure value={progress.state === 'ready' ? String(progress.value.streaks.current) : '…'}
           label="nights in a row" accent />
@@ -52,7 +52,7 @@ export function Done({ date, items, log, onBack, onFinish }: {
         <Figure value={`${tunesPlayed} of ${planned}`} label="tunes" />
       </div>
 
-      <h2 className="block-label group-heading">What was logged</h2>
+      <h2 className="block-label group-heading">What Was Logged</h2>
       <ul className="hairline-list">
         {items.map((item, i) => {
           const flags = log.played[i] ?? []
@@ -73,10 +73,10 @@ export function Done({ date, items, log, onBack, onFinish }: {
           return (
             <li key={i}>
               <button type="button" className="logged-row" onClick={() => setCorrecting(i)}
-                aria-label={`${item.name}: ${state === 'part' ? 'part played' : state}. Tap to change`}>
+                aria-label={`${itemName(item)}: ${state === 'part' ? 'part played' : state}. Tap to change`}>
                 <ItemTick state={state} />
                 <span className="logged-text">
-                  <span>{item.name}</span>
+                  <span>{itemName(item)}</span>
                   {state === 'part' && (
                     <span className="secondary logged-detail">
                       Played {item.tunes.filter((_, t) => flags[t]).map((tune) => tune.name).join(', ')}; not{' '}
@@ -102,7 +102,7 @@ export function Done({ date, items, log, onBack, onFinish }: {
       )}
 
       <button type="button" className="primary-button" onClick={onFinish}>Done</button>
-      <button type="button" className="link-button back-link" onClick={onBack}>Back to the session</button>
+      <button type="button" className="link-button back-link" onClick={onBack}>Back to the Session</button>
     </main>
   )
 }
@@ -134,12 +134,12 @@ function CorrectRow({ item, index, log, onClose }: {
     if ((flags[t] ?? false) !== played) log.mark(index, t, played)
   })
   const all = item.tunes.length === 1 ? 'Played'
-    : item.tunes.length === 2 ? 'Both' : `All ${COUNT_WORDS[item.tunes.length] ?? item.tunes.length}`
+    : item.tunes.length === 2 ? 'Both' : `All ${titleCase(COUNT_WORDS[item.tunes.length] ?? String(item.tunes.length))}`
   const logged = count === flags.length ? 'Logged as played.'
     : count === 0 ? 'Logged as not played.'
     : "Logged as part played: the tunes ticked count as played, the others don't."
   return (
-    <Sheet title={item.name} onClose={onClose}>
+    <Sheet title={itemName(item)} onClose={onClose}>
       <ul className="hairline-list">
         {item.tunes.map((tune, t) => (
           <li key={`${tune.id}-${t}`} className="tune-row">
@@ -153,7 +153,7 @@ function CorrectRow({ item, index, log, onClose }: {
       <p className="secondary" role="status">{logged}</p>
       <div className="outlined-pair">
         <button type="button" className="chip" onClick={() => markAll(true)}>{all}</button>
-        <button type="button" className="chip" onClick={() => markAll(false)}>None of it</button>
+        <button type="button" className="chip" onClick={() => markAll(false)}>None of It</button>
       </div>
       <button type="button" className="primary-button" onClick={onClose}>Done</button>
     </Sheet>

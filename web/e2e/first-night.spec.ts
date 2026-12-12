@@ -8,10 +8,10 @@ test('first run, then tonight\'s session played through, then the streak', async
   await page.goto('/')
 
   // First run, step 1: add tunes.
-  await expect(page.getByRole('heading', { name: 'Add your tunes' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Add Your Tunes' })).toBeVisible()
   const tunes: [string, string][] = [
-    ['3/4 march', '3/4 March A'], ['3/4 march', '3/4 March B'], ['3/4 march', '3/4 March C'],
-    ['2/4 march', '2/4 March A'], ['Strathspey', 'Strathspey A'], ['Reel', 'Reel A'],
+    ['3/4 March', '3/4 March A'], ['3/4 March', '3/4 March B'], ['3/4 March', '3/4 March C'],
+    ['2/4 March', '2/4 March A'], ['Strathspey', 'Strathspey A'], ['Reel', 'Reel A'],
     ['Piobaireachd', 'Piobaireachd A'],
   ]
   for (const [type, name] of tunes) {
@@ -23,30 +23,30 @@ test('first run, then tonight\'s session played through, then the streak', async
   await page.getByRole('button', { name: 'Next' }).click()
 
   // Step 2: a starter plan.
-  await page.getByRole('radio', { name: 'MSRs and a piobaireachd', exact: true }).check()
+  await page.getByRole('radio', { name: 'MSRs and a Piobaireachd', exact: true }).check()
   await page.getByRole('button', { name: 'Next' }).click()
 
   // Step 3: the usual length.
   await page.getByRole('button', { name: '30 min' }).click()
-  await page.getByRole('button', { name: "Make tonight's session" }).click()
+  await page.getByRole('button', { name: "Make Tonight's Session" }).click()
 
   // Tonight: three 3/4 marches, an MSR and the piobaireachd.
   await expect(page.getByRole('heading', { name: 'Tonight' })).toBeVisible()
-  await expect(page.getByText('MSRs and a piobaireachd')).toBeVisible()
+  await expect(page.getByText('MSRs and a Piobaireachd')).toBeVisible()
   await expect(page.getByText('Piobaireachd A')).toBeVisible()
   // A thin rest line between items (2:00, as Settings starts).
   await expect(page.getByText('Rest 2:00').first()).toBeVisible()
-  await page.getByRole('button', { name: 'Start playing' }).click()
+  await page.getByRole('button', { name: 'Start Playing' }).click()
 
   // Playing: each item played in turn, with the usual 2-minute rest between them, skipped.
   for (let item = 0; item < 3; item++) {
     if (item > 0) await skipRest(page)
-    await expect(page.getByRole('region', { name: 'Now playing' })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Now Playing' })).toBeVisible()
     await page.getByRole('button', { name: 'Played', exact: true }).click()
   }
 
-  // Done for tonight: everything logged, and tonight counts towards the streak.
-  await expect(page.getByRole('heading', { name: 'Done for tonight' })).toBeVisible()
+  // Done for Tonight: everything logged, and tonight counts towards the streak.
+  await expect(page.getByRole('heading', { name: 'Done for Tonight' })).toBeVisible()
   await expect(page.getByText('7 of 7')).toBeVisible()
   await expect(page.locator('.streak-figures .big-figure').first()).toHaveText('1')
   // The three figures sit side by side across the phone, and none breaks over two lines.
@@ -67,16 +67,16 @@ test('first run, then tonight\'s session played through, then the streak', async
 })
 
 // Release 2's Advanced, through the real app, API and database, after the first night: Settings
-// keeps Advanced and Tune keys, a tune keeps its key, a plan takes a warm-up, and the warm-up comes
+// keeps Advanced and Tune Keys, a tune keeps its key, a plan takes a warm-up, and the warm-up comes
 // up in another session tonight without being logged.
 test('Advanced: tune keys kept, a warm-up in the plan, played but not logged', async ({ page }) => {
   await page.goto('/')
 
-  // Settings, from Progress: Advanced, then Tune keys under it.
+  // Settings, from Progress: Advanced, then Tune Keys under it.
   await page.getByRole('button', { name: 'Progress' }).click()
   await page.getByRole('button', { name: 'Settings' }).first().click()
   await page.getByRole('switch', { name: 'Advanced' }).check()
-  await page.getByRole('switch', { name: 'Tune keys' }).check()
+  await page.getByRole('switch', { name: 'Tune Keys' }).check()
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('status')).toHaveText('Saved.')
 
@@ -92,9 +92,9 @@ test('Advanced: tune keys kept, a warm-up in the plan, played but not logged', a
 
   // A five-minute warm-up added to the plan.
   await page.getByRole('button', { name: 'Plans' }).click()
-  const plan = page.getByRole('region', { name: 'MSRs and a piobaireachd' })
-  await plan.getByRole('button', { name: 'Add block' }).click()
-  const timed = page.getByRole('dialog', { name: 'Add a block' }).getByRole('region', { name: 'A timed block' })
+  const plan = page.getByRole('region', { name: 'MSRs and a Piobaireachd' })
+  await plan.getByRole('button', { name: 'Add Block' }).click()
+  const timed = page.getByRole('dialog', { name: 'Add a Block' }).getByRole('region', { name: 'A Timed Block' })
   await timed.getByRole('textbox', { name: 'Name' }).fill('Doublings')
   await timed.getByRole('button', { name: 'Add Doublings, 5 min' }).click()
   await expect(plan.getByText('5 min, not logged')).toBeVisible()
@@ -106,13 +106,13 @@ test('Advanced: tune keys kept, a warm-up in the plan, played but not logged', a
 
   // Another session tonight: the warm-up is in it, skipped, and the rest played.
   await page.getByRole('button', { name: 'Tonight' }).click()
-  await page.getByRole('button', { name: 'Play another session' }).click()
+  await page.getByRole('button', { name: 'Play Another Session' }).click()
   await expect(page.getByText('Doublings').first()).toBeVisible()
-  await page.getByRole('button', { name: 'Start playing' }).click()
+  await page.getByRole('button', { name: 'Start Playing' }).click()
   // The warm-up is wherever the plan put it: skip it when it comes, play everything else.
   for (let item = 0; item < 4; item++) {
     if (item > 0) await skipRest(page)
-    const now = page.getByRole('region', { name: 'Now playing' })
+    const now = page.getByRole('region', { name: 'Now Playing' })
     await expect(now).toBeVisible()
     if (await now.getByRole('timer').count() > 0) {
       await page.getByRole('button', { name: 'Skip', exact: true }).click()
@@ -121,7 +121,7 @@ test('Advanced: tune keys kept, a warm-up in the plan, played but not logged', a
     }
   }
 
-  await expect(page.getByRole('heading', { name: 'Done for tonight' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Done for Tonight' })).toBeVisible()
   await expect(page.getByText('7 of 7')).toBeVisible()
   await expect(page.getByRole('listitem', { name: 'Doublings: skipped, not logged' })).toBeVisible()
 })
@@ -140,8 +140,8 @@ test('the Account tab: one button a row, none touching', async ({ page }) => {
   await page.getByRole('tab', { name: 'Account' }).click()
 
   const panel = page.getByRole('tabpanel', { name: 'Account' })
-  await expect(panel.getByRole('button', { name: 'Delete my account' })).toBeVisible()
-  await expect(panel.getByRole('button', { name: /Delete the tune lists I've shared/ })).toBeVisible()
+  await expect(panel.getByRole('button', { name: 'Delete My Account' })).toBeVisible()
+  await expect(panel.getByRole('button', { name: /Delete the Tune Lists I've Shared/ })).toBeVisible()
   const boxes = await panel.locator('a, button').evaluateAll((all) => all
     .filter((one) => (one as HTMLElement).offsetParent !== null)
     .map((one) => {
@@ -161,9 +161,9 @@ test('the Account tab: one button a row, none touching', async ({ page }) => {
   }
 })
 
-/** Between items, the rest from Settings (2:00 unless changed): it shows, and "Skip rest" moves on. */
+/** Between items, the rest from Settings (2:00 unless changed): it shows, and "Skip Rest" moves on. */
 async function skipRest(page: Page) {
   const rest = page.getByRole('region', { name: 'Rest' })
   await expect(rest.getByRole('timer')).toBeVisible()
-  await page.getByRole('button', { name: 'Skip rest' }).click()
+  await page.getByRole('button', { name: 'Skip Rest' }).click()
 }

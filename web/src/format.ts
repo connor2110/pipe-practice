@@ -77,6 +77,15 @@ export function typeChip(type: { name: string }): string {
   return titleCase(type.name)
 }
 
+/**
+ * An item's name standing alone (a group heading, a row): a TYPE item's name is the app's own
+ * ("3/4 marches" → "3/4 Marches"); a set's or a format's may be the piper's, and a timed block's
+ * label is, so those are left as they are (builder note 62). Inside a sentence, use `item.name`.
+ */
+export function itemName(item: { kind: string; name: string }): string {
+  return item.kind === 'TYPE' ? titleCase(item.name) : item.name
+}
+
 /** A tune type heading a group: "2/4 Marches", "Strathspeys" (builder note 62). */
 export function typeHeading(type: { name: string }): string {
   return titleCase(pluralOf(type.name))

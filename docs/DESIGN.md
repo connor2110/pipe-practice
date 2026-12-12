@@ -315,6 +315,14 @@ and their dark versions.
 - Never gold words on a light background. Main buttons keep their colour. "Up next" and
   "now playing" stay the only gold things with words in them. The playing screen is unchanged.
 
+## Capitals (decided 12 Dec 2026)
+
+A title, heading, setting name or button has a capital on every word ("Rest Between Items"), except
+small joining words (a, an, the, and, or, of, to, in, on, for, by, at, with) unless first or
+last. Tune types take capitals wherever they stand alone ("2/4 March", "Slow Air") and stay
+lower case inside a sentence. Sentences, questions and helper text stay as sentences. A
+piper's own words are never changed. Older examples in this document predate this rule.
+
 ## Empty and odd states
 
 The tone is plain and never scolds. None of these use gold.

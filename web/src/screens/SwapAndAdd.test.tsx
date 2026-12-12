@@ -99,8 +99,8 @@ test('a tune brought in from outside tonight is unplayed, even in a ticked place
 
 test('swapping a tune while playing: other tunes of the type, fewest plays first; the log gets it', async () => {
   render(<App date="2026-12-05" />)
-  await userEvent.click(await screen.findByRole('button', { name: 'Start playing' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Swap a tune' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Start Playing' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Swap a Tune' }))
   await userEvent.click(screen.getByRole('button', { name: 'Reel A' }))
 
   const choices = (await screen.findAllByRole('button')).filter((b) => b.className.includes('row-button'))
@@ -112,18 +112,18 @@ test('swapping a tune while playing: other tunes of the type, fewest plays first
   expect(screen.getByRole('button', { name: /Reel D/ })).toBeDisabled()
   await userEvent.click(screen.getByRole('button', { name: /Reel C/ }))
 
-  const now = screen.getByRole('region', { name: 'Now playing' })
+  const now = screen.getByRole('region', { name: 'Now Playing' })
   expect(within(now).getByText('Reel C')).toBeInTheDocument()
   await waitFor(() => expect(writes.map((w) => `${w.method} ${w.path}`)).toEqual(['POST /api/sessions', 'PUT /api/sessions/42/items']))
   expect((writes[1]?.body as { tunes: { tuneId: number }[] }[])[0]?.tunes.map((tune) => tune.tuneId)).toEqual([1, 2, 5])
 })
 
-test('"Add item" asks the engine to fill one in, counting what\'s already tonight', async () => {
+test('"Add Item" asks the engine to fill one in, counting what\'s already tonight', async () => {
   render(<App date="2026-12-05" />)
-  await userEvent.click(await screen.findByRole('button', { name: 'Add item' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Add Item' }))
   // Each row shows what the engine would pick; the reel row offers Reel C.
-  const sheet = await screen.findByRole('dialog', { name: 'Add to tonight' })
-  const reelRow = await within(sheet).findByRole('button', { name: /^A reel/ })
+  const sheet = await screen.findByRole('dialog', { name: 'Add to Tonight' })
+  const reelRow = await within(sheet).findByRole('button', { name: /^A Reel/ })
   expect(reelRow).toHaveTextContent('Reel C')
   await userEvent.click(reelRow)
 
@@ -136,8 +136,8 @@ test('"Add item" asks the engine to fill one in, counting what\'s already tonigh
 test("a swap that didn't reach the log goes again with the next tick", async () => {
   failingReplaces = 1
   render(<App date="2026-12-05" />)
-  await userEvent.click(await screen.findByRole('button', { name: 'Start playing' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Swap a tune' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Start Playing' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Swap a Tune' }))
   await userEvent.click(screen.getByRole('button', { name: 'Reel A' }))
   await userEvent.click(await screen.findByRole('button', { name: /Reel C/ }))
   await waitFor(() => expect(writes.map((w) => w.path)).toContain('/api/sessions/42/items (failed)'))
@@ -162,12 +162,12 @@ test('a tick made before a failed start and then a swap: the log gets each tune 
   await userEvent.click(await screen.findByRole('button', { name: 'Reel B: not played' }))
   await waitFor(() => expect(writes.map((w) => w.path)).toEqual(['/api/sessions (failed)']))
   // Then, playing the MSR, its Reel A is swapped for Reel B: they trade places, tick and all.
-  await userEvent.click(screen.getByRole('button', { name: 'Start playing' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Swap a tune' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Start Playing' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Swap a Tune' }))
   await userEvent.click(screen.getByRole('button', { name: 'Reel A' }))
   await userEvent.click(await screen.findByRole('button', { name: /Reel B/ }))
 
-  // "Start playing" tried the start again, with Reel B ticked where it was, and sent its tick while
+  // "Start Playing" tried the start again, with Reel B ticked where it was, and sent its tick while
   // that place still held Reel B; the swap then rewrote the items. Nothing was sent against the old
   // places after the swap.
   await waitFor(() => expect(writes.map((w) => `${w.method} ${w.path}`)).toEqual([
@@ -189,15 +189,15 @@ test('an item added before starting stays when a suggestion is answered after it
     suggestion: { changes: [{ blockIndex: 1, from: 1, to: 2 }], totalSeconds: 385,
       items: [...recommendation.items, reel(t(6, 'Reel D', 'REEL', 45))] } }
   render(<App date="2026-12-05" />)
-  await userEvent.click(await screen.findByRole('button', { name: 'Add item' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Add Item' }))
   // Each row shows what the engine would pick; the reel row offers Reel C.
-  const sheet = await screen.findByRole('dialog', { name: 'Add to tonight' })
-  const reelRow = await within(sheet).findByRole('button', { name: /^A reel/ })
+  const sheet = await screen.findByRole('dialog', { name: 'Add to Tonight' })
+  const reelRow = await within(sheet).findByRole('button', { name: /^A Reel/ })
   expect(reelRow).toHaveTextContent('Reel C')
   await userEvent.click(reelRow)
   await screen.findByText('Reel C')
 
-  await userEvent.click(screen.getByRole('button', { name: 'No thanks' }))
+  await userEvent.click(screen.getByRole('button', { name: 'No Thanks' }))
 
   expect(screen.getByText('Reel C')).toBeInTheDocument()
 })
@@ -206,9 +206,9 @@ test('a swap while the session still can’t start: the start carries the swappe
   failingStarts = 2
   render(<App date="2026-12-05" />)
   await userEvent.click(await screen.findByRole('button', { name: 'Reel B: not played' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Start playing' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Start Playing' }))
   await waitFor(() => expect(writes.map((w) => w.path)).toEqual(['/api/sessions (failed)', '/api/sessions (failed)']))
-  await userEvent.click(screen.getByRole('button', { name: 'Swap a tune' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Swap a Tune' }))
   await userEvent.click(screen.getByRole('button', { name: 'Reel A' }))
   await userEvent.click(await screen.findByRole('button', { name: /Reel B/ }))
 
@@ -222,13 +222,13 @@ test('a swap while the session still can’t start: the start carries the swappe
     .toEqual([['1:false', '2:false', '4:true'], ['3:false']])
 })
 
-test('"One tune of my choosing": a tune is added on its own', async () => {
+test('"One Tune of My Choosing": a tune is added on its own', async () => {
   render(<App date="2026-12-05" />)
-  await userEvent.click(await screen.findByRole('button', { name: 'Add item' }))
-  const sheet = await screen.findByRole('dialog', { name: 'Add to tonight' })
-  await userEvent.click(await within(sheet).findByRole('button', { name: 'One tune of my choosing' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Add Item' }))
+  const sheet = await screen.findByRole('dialog', { name: 'Add to Tonight' })
+  await userEvent.click(await within(sheet).findByRole('button', { name: 'One Tune of My Choosing' }))
 
-  const choose = screen.getByRole('dialog', { name: 'A tune of your choosing' })
+  const choose = screen.getByRole('dialog', { name: 'A Tune of Your Choosing' })
   expect(within(choose).queryByRole('button', { name: /^Reel D/ })).not.toBeInTheDocument()
   await userEvent.click(within(choose).getByRole('button', { name: /^Reel C/ }))
 
@@ -237,13 +237,13 @@ test('"One tune of my choosing": a tune is added on its own', async () => {
   expect(screen.getByText('5:40 of 30:00 planned')).toBeInTheDocument()
 })
 
-test('"One tune of my choosing": a tune already tonight can be picked again, for a deliberate repeat', async () => {
+test('"One Tune of My Choosing": a tune already tonight can be picked again, for a deliberate repeat', async () => {
   render(<App date="2026-12-05" />)
-  await userEvent.click(await screen.findByRole('button', { name: 'Add item' }))
-  const sheet = await screen.findByRole('dialog', { name: 'Add to tonight' })
-  await userEvent.click(await within(sheet).findByRole('button', { name: 'One tune of my choosing' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Add Item' }))
+  const sheet = await screen.findByRole('dialog', { name: 'Add to Tonight' })
+  await userEvent.click(await within(sheet).findByRole('button', { name: 'One Tune of My Choosing' }))
 
-  const choose = screen.getByRole('dialog', { name: 'A tune of your choosing' })
+  const choose = screen.getByRole('dialog', { name: 'A Tune of Your Choosing' })
   const reelA = within(choose).getByRole('button', { name: /^Reel A/ })
   expect(reelA).toBeEnabled()
   expect(reelA).toHaveTextContent("In tonight's session")
@@ -255,16 +255,16 @@ test('"One tune of my choosing": a tune already tonight can be picked again, for
 
 test('swapping the second copy of a repeated tune before the start swaps that copy', async () => {
   render(<App date="2026-12-05" />)
-  await userEvent.click(await screen.findByRole('button', { name: 'Add item' }))
-  const sheet = await screen.findByRole('dialog', { name: 'Add to tonight' })
-  await userEvent.click(await within(sheet).findByRole('button', { name: 'One tune of my choosing' }))
-  await userEvent.click(within(screen.getByRole('dialog', { name: 'A tune of your choosing' })).getByRole('button', { name: /^Reel A/ }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Add Item' }))
+  const sheet = await screen.findByRole('dialog', { name: 'Add to Tonight' })
+  await userEvent.click(await within(sheet).findByRole('button', { name: 'One Tune of My Choosing' }))
+  await userEvent.click(within(screen.getByRole('dialog', { name: 'A Tune of Your Choosing' })).getByRole('button', { name: /^Reel A/ }))
 
   const swaps = screen.getAllByRole('button', { name: 'Swap Reel A' })
   expect(swaps).toHaveLength(2)
   await userEvent.click(swaps[1] as HTMLElement)
   await userEvent.click(await screen.findByRole('button', { name: /Reel C/ }))
-  await userEvent.click(await screen.findByRole('button', { name: 'Start playing' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Start Playing' }))
 
   await waitFor(() => expect(writes.map((w) => `${w.method} ${w.path}`)).toEqual(['POST /api/sessions']))
   const started = writes[0]?.body as { items: { tunes: { tuneId: number }[] }[] }
@@ -284,7 +284,7 @@ test('a tune can be swapped from the overview before the session starts, and the
   expect(screen.getByText('4:50 of 30:00 planned')).toBeInTheDocument()
   expect(writes).toEqual([])
 
-  await userEvent.click(screen.getByRole('button', { name: 'Start playing' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Start Playing' }))
   await waitFor(() => expect(writes.map((w) => `${w.method} ${w.path}`)).toEqual(['POST /api/sessions']))
   const started = writes[0]?.body as { items: { tunes: { tuneId: number }[] }[] }
   expect(started.items[0]?.tunes.map((tune) => tune.tuneId)).toEqual([1, 2, 5])
@@ -299,14 +299,14 @@ test('a swap made before the start is kept when an item is added afterwards', as
   render(<App date="2026-12-05" />)
   await userEvent.click(await screen.findByRole('button', { name: 'Swap Reel A' }))
   await userEvent.click(await screen.findByRole('button', { name: /Reel C/ }))
-  await userEvent.click(await screen.findByRole('button', { name: 'Add item' }))
-  const sheet = await screen.findByRole('dialog', { name: 'Add to tonight' })
-  await userEvent.click(await within(sheet).findByRole('button', { name: /^A reel/ }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Add Item' }))
+  const sheet = await screen.findByRole('dialog', { name: 'Add to Tonight' })
+  await userEvent.click(await within(sheet).findByRole('button', { name: /^A Reel/ }))
 
   expect(await screen.findByText('Reel E')).toBeInTheDocument()
   expect(screen.getByText('Reel C')).toBeInTheDocument()
   expect(screen.queryByText('Reel A')).not.toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Start playing' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Start Playing' }))
   await waitFor(() => expect(writes.map((w) => `${w.method} ${w.path}`)).toEqual(['POST /api/sessions']))
   const started = writes[0]?.body as { items: { tunes: { tuneId: number }[] }[] }
   expect(started.items.map((item) => item.tunes.map((tune) => tune.tuneId))).toEqual([[1, 2, 5], [4], [7]])
@@ -314,8 +314,8 @@ test('a swap made before the start is kept when an item is added afterwards', as
 
 test('swapping from the overview during the session: back to the overview, and the log gets it', async () => {
   render(<App date="2026-12-05" />)
-  await userEvent.click(await screen.findByRole('button', { name: 'Start playing' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Whole session' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Start Playing' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Whole Session' }))
   await userEvent.click(screen.getByRole('button', { name: 'Swap Reel B' }))
   await userEvent.click(await screen.findByRole('button', { name: /Reel C/ }))
 
@@ -352,11 +352,11 @@ test('a swap before the start stays with its own item when the piper drops anoth
   await userEvent.click(await screen.findByRole('button', { name: 'Swap Reel A' }))
   await userEvent.click(await screen.findByRole('button', { name: /Reel C/ }))
   // Then the piper drops the first item, the one swapped, and keeps the third.
-  await userEvent.click(await screen.findByRole('button', { name: 'Drop something else' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Drop Something Else' }))
   await userEvent.click(screen.getAllByRole('button', { name: 'Drop Reel' })[0] as HTMLElement)
   await userEvent.click(screen.getAllByRole('button', { name: 'Keep Reel' })[1] as HTMLElement)
-  await userEvent.click(screen.getByRole('button', { name: 'Drop it' }))
-  await userEvent.click(await screen.findByRole('button', { name: 'Start playing' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Drop It' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Start Playing' }))
 
   // The swap went with its item: the third item's Reel A is untouched.
   await waitFor(() => expect(writes.map((w) => `${w.method} ${w.path}`)).toEqual(['POST /api/sessions']))
@@ -369,8 +369,8 @@ test('a swap before the start is kept when the piper takes the suggested drop', 
   render(<App date="2026-12-05" />)
   await userEvent.click(await screen.findByRole('button', { name: 'Swap Reel B' }))
   await userEvent.click(await screen.findByRole('button', { name: /Reel C/ }))
-  await userEvent.click(await screen.findByRole('button', { name: 'Drop it' }))
-  await userEvent.click(await screen.findByRole('button', { name: 'Start playing' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Drop It' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Start Playing' }))
 
   await waitFor(() => expect(writes.map((w) => `${w.method} ${w.path}`)).toEqual(['POST /api/sessions']))
   const started = writes[0]?.body as { items: { tunes: { tuneId: number }[] }[] }

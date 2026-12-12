@@ -65,7 +65,7 @@ test('Tonight shows the date, the streak and the running order', async () => {
   expect(await screen.findByText('Saturday 5 December')).toBeInTheDocument()
   expect(screen.getByText('3 nights in a row')).toBeInTheDocument()
   expect(screen.getByText('Reel A')).toBeInTheDocument()
-  expect(screen.getByText('Up next')).toBeInTheDocument()
+  expect(screen.getByText('Up Next')).toBeInTheDocument()
   expect(screen.getByText('10:45 of 30:00 planned')).toBeInTheDocument()
   expect(screen.getByText('No jigs in rotation, so the Hornpipe & Jig was left out.')).toBeInTheDocument()
 })

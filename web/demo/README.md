@@ -19,7 +19,7 @@ no chance in it, so without the assistant it's the same every run.
 With `BIRL_DEMO_ASSISTANT=1` (what the landing page's video is made with), the AI is shown too:
 
 - In step 1, the piper's list ("My tunes.txt", the demo tunes under plain headings) goes in
-  through "Add tunes from a file": the assistant reads it, the preview is scrolled through,
+  through "Add Tunes from a File": the assistant reads it, the preview is scrolled through,
   and all of it is added. The run checks every tune arrived with its type, so what follows is
   as it would be without the assistant.
 - After Repertoire, a plan asked for in a sentence ("a 10 minute plan called Short night: an

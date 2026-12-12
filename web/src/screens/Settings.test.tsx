@@ -76,14 +76,14 @@ test('a date is added with a name and a day, and says how far off its fortnight 
   render(<Settings date="2026-12-05" onClose={vi.fn()} initialTab="dates" />)
 
   expect(await screen.findByText(/None yet\./)).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Add a date' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Add a Date' }))
   await userEvent.type(screen.getByLabelText('Date'), '2026-12-12')
   expect(screen.getByText('Give the date a name.')).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Add the date' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Add the Date' })).toBeDisabled()
   expect(screen.getByText(/7 days away\. Its fortnight began on Sunday 29 November\./)).toBeInTheDocument()
 
   await userEvent.type(screen.getByLabelText('Name'), ' Winter competition ')
-  await userEvent.click(screen.getByRole('button', { name: 'Add the date' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Add the Date' }))
 
   expect(await screen.findByRole('button', { name: /Winter competition/ })).toHaveTextContent('7 days away')
   expect(dateCalls).toEqual([['POST', '/api/dates', { name: 'Winter competition', day: '2026-12-12' }, null]])
@@ -97,9 +97,9 @@ test('a date is changed or removed from its row, with its version', async () => 
   const name = screen.getByLabelText('Name')
   await userEvent.clear(name)
   await userEvent.type(name, 'Christmas games')
-  await userEvent.click(screen.getByRole('button', { name: 'Save the date' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Save the Date' }))
   await userEvent.click(await screen.findByRole('button', { name: /Christmas games/ }))
-  await userEvent.click(screen.getByRole('button', { name: 'Remove the date' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Remove the Date' }))
 
   expect(await screen.findByText(/None yet\./)).toBeInTheDocument()
   expect(dateCalls).toEqual([
@@ -117,10 +117,10 @@ test('a change the server refuses says why and keeps the date open', async () =>
     return Response.json([])
   }))
 
-  await userEvent.click(await screen.findByRole('button', { name: 'Add a date' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Add a Date' }))
   await userEvent.type(screen.getByLabelText('Name'), 'Winter competition')
   await userEvent.type(screen.getByLabelText('Date'), '2026-12-12')
-  await userEvent.click(screen.getByRole('button', { name: 'Add the date' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Add the Date' }))
 
   expect(await screen.findByRole('alert')).toHaveTextContent('You already have Winter competition on that day')
   expect(screen.getByLabelText('Name')).toHaveValue('Winter competition')
@@ -135,8 +135,8 @@ test('the usual length of a type, and of each piobaireachd size, can be changed'
   const medium = screen.getByLabelText('Usual length of a medium piobaireachd')
   await userEvent.clear(medium)
   await userEvent.type(medium, '15:00')
-  await userEvent.clear(screen.getByLabelText('Usual session length, in minutes'))
-  await userEvent.type(screen.getByLabelText('Usual session length, in minutes'), '45')
+  await userEvent.clear(screen.getByLabelText('Usual Session Length, in Minutes'))
+  await userEvent.type(screen.getByLabelText('Usual Session Length, in Minutes'), '45')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
   await waitFor(() => expect(saved).toEqual([
@@ -181,7 +181,7 @@ test('a length that isn’t minutes and seconds yet holds Save back and says how
 test('"Saved." goes once the form is changed again', async () => {
   render(<Settings date="2026-12-05" onClose={vi.fn()} />)
 
-  const minutes = await screen.findByLabelText('Usual session length, in minutes')
+  const minutes = await screen.findByLabelText('Usual Session Length, in Minutes')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(await screen.findByRole('status')).toHaveTextContent('Saved.')
 
@@ -201,13 +201,13 @@ test('Advanced is saved with the rest, and says what it brings', async () => {
   await waitFor(() => expect(saved).toEqual([expect.objectContaining({ advanced: true })]))
 })
 
-test('Tune keys shows only with Advanced on, and is saved with the rest', async () => {
+test('Tune Keys shows only with Advanced on, and is saved with the rest', async () => {
   render(<Settings date="2026-12-05" onClose={vi.fn()} />)
 
   await screen.findByRole('switch', { name: 'Advanced' })
-  expect(screen.queryByRole('switch', { name: 'Tune keys' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('switch', { name: 'Tune Keys' })).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('switch', { name: 'Advanced' }))
-  await userEvent.click(screen.getByRole('switch', { name: 'Tune keys' }))
+  await userEvent.click(screen.getByRole('switch', { name: 'Tune Keys' }))
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
   await waitFor(() => expect(saved).toEqual([expect.objectContaining({ advanced: true, tuneKeys: true, restSeconds: 120 })]))
@@ -216,7 +216,7 @@ test('Tune keys shows only with Advanced on, and is saved with the rest', async 
 test('the rest between items steps by half a minute, from off to ten minutes, 2:00 to start with', async () => {
   render(<Settings date="2026-12-05" onClose={vi.fn()} />)
 
-  const rest = await screen.findByRole('region', { name: 'Rest between items' })
+  const rest = await screen.findByRole('region', { name: 'Rest Between Items' })
   expect(rest).toHaveTextContent('2:00')
   for (let i = 0; i < 4; i++) await userEvent.click(screen.getByRole('button', { name: 'Half a minute less rest' }))
   expect(rest).toHaveTextContent('Off')
@@ -253,7 +253,7 @@ test('saves send the version they were made from, and a save after another devic
   }))
   render(<Settings date="2026-12-05" onClose={vi.fn()} />)
 
-  const minutes = await screen.findByLabelText('Usual session length, in minutes')
+  const minutes = await screen.findByLabelText('Usual Session Length, in Minutes')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(await screen.findByRole('status')).toHaveTextContent('Saved.')
   await userEvent.type(minutes, '5')
@@ -278,23 +278,23 @@ test('Settings has three tabs, and a change not yet saved is kept while another 
   expect(screen.getByRole('tab', { name: 'Practice' })).toHaveAttribute('aria-selected', 'true')
   expect(screen.getByRole('tablist', { name: 'Settings' })).toBeInTheDocument()
 
-  const minutes = screen.getByRole('spinbutton', { name: 'Usual session length, in minutes' })
+  const minutes = screen.getByRole('spinbutton', { name: 'Usual Session Length, in Minutes' })
   await userEvent.clear(minutes)
   await userEvent.type(minutes, '45')
 
   await userEvent.click(screen.getByRole('tab', { name: 'Account' }))
   expect(screen.getByRole('tab', { name: 'Account' })).toHaveAttribute('aria-selected', 'true')
-  expect(screen.queryByRole('spinbutton', { name: 'Usual session length, in minutes' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('spinbutton', { name: 'Usual Session Length, in Minutes' })).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
 
   // The arrow keys: left from Account is Dates, Home is Practice.
   await userEvent.keyboard('{ArrowLeft}')
   expect(screen.getByRole('tab', { name: 'Dates' })).toHaveAttribute('aria-selected', 'true')
   expect(screen.getByRole('tab', { name: 'Dates' })).toHaveFocus()
-  expect(await screen.findByRole('button', { name: 'Add a date' })).toBeInTheDocument()
+  expect(await screen.findByRole('button', { name: 'Add a Date' })).toBeInTheDocument()
   await userEvent.keyboard('{Home}')
 
-  expect(screen.getByRole('spinbutton', { name: 'Usual session length, in minutes' })).toHaveValue(45)
+  expect(screen.getByRole('spinbutton', { name: 'Usual Session Length, in Minutes' })).toHaveValue(45)
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(saved).toEqual([expect.objectContaining({ usualMinutes: 45 })]))
 })
@@ -306,7 +306,7 @@ test('Save is on Practice alone, and saving there leaves the dates alone', async
     targetName: 'Christmas concert', usualLengths: { REEL: 50 }, piobaireachdLengths: { SHORT: 420, MEDIUM: 720, LONG: 1200 } }))
   render(<Settings date="2026-12-05" onClose={vi.fn()} initialTab="dates" />)
 
-  await screen.findByRole('button', { name: 'Add a date' })
+  await screen.findByRole('button', { name: 'Add a Date' })
   expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('tab', { name: 'Practice' }))
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -315,9 +315,9 @@ test('Save is on Practice alone, and saving there leaves the dates alone', async
     datesSeparately: true, targetDate: '2026-12-20', targetName: 'Christmas concert' })]))
 })
 
-// Builder note 54, part 3: "Send a calendar" on the Dates tab, with the assistant on, sends the file
+// Builder note 54, part 3: "Send a Calendar" on the Dates tab, with the assistant on, sends the file
 // to the assistant, whose dates card then adds them; without the assistant it isn't offered.
-test('"Send a calendar" sends the file to the assistant, and only with the assistant on', async () => {
+test('"Send a Calendar" sends the file to the assistant, and only with the assistant on', async () => {
   const sent: unknown[] = []
   const fallback = vi.mocked(fetch).getMockImplementation()
   vi.mocked(fetch).mockImplementation(async (path, init) => {
@@ -341,9 +341,9 @@ test('"Send a calendar" sends the file to the assistant, and only with the assis
   expect(sent).toEqual([expect.objectContaining({ file: expect.objectContaining({ name: 'season.ics' }) })])
 })
 
-test('no "Send a calendar" without the assistant', async () => {
+test('no "Send a Calendar" without the assistant', async () => {
   render(<Settings date="2026-12-05" onClose={vi.fn()} initialTab="dates" />)
-  await screen.findByRole('button', { name: 'Add a date' })
+  await screen.findByRole('button', { name: 'Add a Date' })
   await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([path]) => path === '/api/assistant')).toBe(true))
-  expect(screen.queryByRole('button', { name: 'Send a calendar' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Send a Calendar' })).not.toBeInTheDocument()
 })

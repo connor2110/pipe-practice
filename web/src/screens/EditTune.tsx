@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Minus, Plus } from 'lucide-react'
 import { friendlyError, api, TUNE_KEYS, type Tune, type TuneChange, type TuneKey, type TuneType, type TuneTypeInfo } from '../api'
-import { minutesAndSeconds, sinceLastPlayed, typeChip } from '../format'
+import { minutesAndSeconds, sinceLastPlayed, titleCase, typeChip } from '../format'
 import { Sheet } from '../Sheet'
 import { useLoad } from '../useLoad'
 import { NameField } from './NameField'
@@ -176,7 +176,7 @@ function TuneForm({ tune, types, recent, inSets, date, advanced, tuneKeys, onClo
   return (
     <main className="screen">
       <button type="button" className="link-button" onClick={() => onClose(false)}>Back to Repertoire</button>
-      <h1 className="title">{tune ? 'Edit tune' : 'Add a tune'}</h1>
+      <h1 className="title">{tune ? 'Edit Tune' : 'Add a Tune'}</h1>
 
       <NameField value={name} types={types} onChange={setName} onPick={(picked) => {
         setName(picked.name)
@@ -242,7 +242,7 @@ function TuneForm({ tune, types, recent, inSets, date, advanced, tuneKeys, onClo
       {byHand !== null && unreadable && <p className="secondary">Type the length as minutes and seconds, like 1:05.</p>}
 
       <label className="field switch-row">
-        <span>In rotation</span>
+        <span>In Rotation</span>
         <input type="checkbox" role="switch" checked={inRotation} onChange={(event) => setInRotation(event.target.checked)} />
       </label>
       {!inRotation && <p className="secondary">Paused: it won't be recommended, and its history is kept.</p>}
@@ -252,7 +252,7 @@ function TuneForm({ tune, types, recent, inSets, date, advanced, tuneKeys, onClo
           <div className="chips" role="group" aria-labelledby="tune-key">
             {TUNE_KEYS.map((choice) => (
               <button key={choice.key} type="button" className="chip" aria-pressed={key === choice.key}
-                onClick={() => setKey(choice.key)}>{choice.name}</button>
+                onClick={() => setKey(choice.key)}>{titleCase(choice.name)}</button>
             ))}
             <button type="button" className="chip" aria-pressed={key === null} onClick={() => setKey(null)}>None</button>
           </div>
@@ -262,7 +262,7 @@ function TuneForm({ tune, types, recent, inSets, date, advanced, tuneKeys, onClo
       {advanced && (
         <>
           <label className="field switch-row">
-            <span>Focus tune</span>
+            <span>Focus Tune</span>
             <input type="checkbox" role="switch" checked={focus} onChange={(event) => setFocus(event.target.checked)} />
           </label>
           <p className="secondary">A tune you're polishing: it comes up about twice as often as the rest of its type.</p>
@@ -284,7 +284,7 @@ function TuneForm({ tune, types, recent, inSets, date, advanced, tuneKeys, onClo
 
       {tune && !confirming && (
         <button type="button" className="link-button delete-link" onClick={() => setConfirming(true)}>
-          Archive this tune
+          Archive This Tune
         </button>
       )}
       {tune && confirming && (
@@ -294,7 +294,7 @@ function TuneForm({ tune, types, recent, inSets, date, advanced, tuneKeys, onClo
               : inSets.length > 0 && <> {joinNames(inSets)} {inSets.length === 1 ? 'keeps' : 'keep'} its place for
                 it, and {inSets.length === 1 ? 'is' : 'are'} played without it.</>} The nights you&apos;ve already played it
             on still count towards your streak.</p>
-          {tune.inRotation && <button type="button" className="primary-button" onClick={pause}>Pause it instead</button>}
+          {tune.inRotation && <button type="button" className="primary-button" onClick={pause}>Pause It Instead</button>}
           <div className="outlined-pair">
             <button type="button" className="chip" onClick={remove}>Archive</button>
             <button type="button" className="chip" onClick={() => setConfirming(false)}>Cancel</button>

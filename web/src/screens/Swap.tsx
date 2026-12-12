@@ -26,7 +26,7 @@ export function Swap({ date, item, items, tune: chosen, onPick, onCancel }: {
     return (
       <main className="screen">
         <button type="button" className="link-button" onClick={onCancel}>Back</button>
-        <h1 className="title">Swap a tune</h1>
+        <h1 className="title">Swap a Tune</h1>
         <p className="secondary">Which one?</p>
         <ul className="hairline-list">
           {item.tunes.map((tune, t) => (
@@ -59,7 +59,7 @@ export function Swap({ date, item, items, tune: chosen, onPick, onCancel }: {
   return (
     <main className="screen">
       <button type="button" className="link-button" onClick={onCancel}>Back</button>
-      <h1 className="title">Swap a tune</h1>
+      <h1 className="title">Swap a Tune</h1>
       <p className="secondary">In place of <span className="tune-name">{current.name}</span> tonight</p>
       {others.length === 0 && <p>There's no other tune of this type in your repertoire.</p>}
       <ul className="hairline-list">

@@ -43,8 +43,8 @@ export function DatesList({ date }: { date: string }) {
   const coming = loaded.value.filter((kept) => kept.day >= date)
     .sort((a, b) => a.day.localeCompare(b.day) || a.name.localeCompare(b.name))
   return (
-    <section className="settings-row" aria-label="Dates to be ready for">
-      <h2 className="block-label group-heading">Dates to be ready for</h2>
+    <section className="settings-row" aria-label="Dates to Be Ready For">
+      <h2 className="block-label group-heading">Dates to Be Ready For</h2>
       {coming.length === 0 ? (
         <p className="secondary">
           None yet. Add a competition or a performance, and every tune and fixed set in rotation gets a play in the
@@ -62,10 +62,10 @@ export function DatesList({ date }: { date: string }) {
           ))}
         </ul>
       )}
-      <button type="button" className="second-button" onClick={() => setOpen('new')}>Add a date</button>
+      <button type="button" className="second-button" onClick={() => setOpen('new')}>Add a Date</button>
       {assistant.state === 'ready' && assistant.value?.enabled === true && (
         <>
-          <button type="button" className="second-button" onClick={() => picker.current?.click()}>Send a calendar</button>
+          <button type="button" className="second-button" onClick={() => picker.current?.click()}>Send a Calendar</button>
           <input ref={picker} type="file" accept={ACCEPTED_FILES} hidden aria-label="Calendar" onChange={(event) => {
             setCalendar(event.target.files?.[0] ?? null)
             event.target.value = ''
@@ -116,8 +116,8 @@ function DateEditor({ date, editing, onDone, onCancel }: {
 
   const asked = { name: name.trim(), day }
   return (
-    <section className="settings-row" aria-label={editing === null ? 'Add a date' : 'Change a date'}>
-      <h2 className="block-label group-heading">{editing === null ? 'Add a date' : 'A date to be ready for'}</h2>
+    <section className="settings-row" aria-label={editing === null ? 'Add a Date' : 'Change a Date'}>
+      <h2 className="block-label group-heading">{editing === null ? 'Add a Date' : 'A Date to Be Ready For'}</h2>
       <label className="field">
         <span className="field-label">Name</span>
         <input className="text-input" type="text" value={name} maxLength={100} placeholder="Winter competition"
@@ -134,12 +134,12 @@ function DateEditor({ date, editing, onDone, onCancel }: {
       {problem && <p role="alert">{problem}</p>}
       <button type="button" className="primary-button" disabled={saving || !ready}
         onClick={() => run(() => editing === null ? api.addDate(asked) : api.changeDate(editing.id, asked, editing.version))}>
-        {saving ? 'Saving…' : editing === null ? 'Add the date' : 'Save the date'}
+        {saving ? 'Saving…' : editing === null ? 'Add the Date' : 'Save the Date'}
       </button>
       <div className="button-row">
         {editing !== null && (
           <button type="button" className="link-button" disabled={saving}
-            onClick={() => run(() => api.removeDate(editing.id, editing.version))}>Remove the date</button>
+            onClick={() => run(() => api.removeDate(editing.id, editing.version))}>Remove the Date</button>
         )}
         <button type="button" className="link-button" disabled={saving} onClick={onCancel}>Cancel</button>
       </div>

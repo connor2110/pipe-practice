@@ -61,10 +61,10 @@ test('after tonight\'s session: done for tonight, and another session if wanted'
     items: [{ fixedSetId: null, tunes: [{ tuneId: 1, played: true }, { tuneId: 2, played: false }] }] }]
   render(<App date="2026-12-05" />)
 
-  expect(await screen.findByRole('heading', { name: 'Done for tonight' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Done for Tonight' })).toBeInTheDocument()
   expect(screen.getByText('1 tune played, 0:50.')).toBeInTheDocument()
   expect(screen.getByText('Next time: Plan B')).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Play another session' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Play Another Session' }))
 
   expect(screen.getByRole('heading', { name: 'Tonight' })).toBeInTheDocument()
 })

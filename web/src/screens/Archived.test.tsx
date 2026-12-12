@@ -54,7 +54,7 @@ test('"Archived", at the foot of Repertoire, lists what is archived by kind, and
 
   expect(await screen.findByRole('heading', { name: 'Archived' })).toBeInTheDocument()
   expect(within(screen.getByRole('region', { name: 'Tunes' })).getByText('Jig A')).toBeInTheDocument()
-  expect(within(screen.getByRole('region', { name: 'Fixed sets' })).getByText('Old Medley')).toBeInTheDocument()
+  expect(within(screen.getByRole('region', { name: 'Fixed Sets' })).getByText('Old Medley')).toBeInTheDocument()
   expect(within(screen.getByRole('region', { name: 'Plans' })).getByText('Plan B')).toBeInTheDocument()
   expect(screen.queryByRole('region', { name: 'Formats' })).not.toBeInTheDocument()
 
@@ -79,7 +79,7 @@ test('nothing archived says so', async () => {
 
 test('a set keeps an archived tune in its place, and says it is played without it', async () => {
   render(<Repertoire date="2026-12-08" />)
-  await userEvent.click(await screen.findByRole('button', { name: 'Fixed sets' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Fixed Sets' }))
   expect(screen.getByText('Jig A (archived), Reel A')).toBeInTheDocument()
 
   await userEvent.click(screen.getByRole('button', { name: /Practice Medley/ }))

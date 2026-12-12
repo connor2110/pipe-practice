@@ -120,8 +120,8 @@ public class LogChanges {
         }
         String when = DAY.format(day);
         return shared.save(LOG, edit, sessionId == null
-                ? new Change("To log, " + when, "Log it", lines)
-                : new Change("To change, " + when, "Change it", lines));
+                ? new Change("To Log, " + when, "Log It", lines)
+                : new Change("To Change, " + when, "Change It", lines));
     }
 
     private SessionBody save(LogEdit edit) {

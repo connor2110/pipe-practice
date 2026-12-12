@@ -1,4 +1,4 @@
-import { longDate, minutesAndSeconds, nightsInARow, sinceLastPlayed, today, typeChip, typeHeading } from './format'
+import { itemName, longDate, minutesAndSeconds, nightsInARow, sinceLastPlayed, today, typeChip, typeHeading } from './format'
 
 test('times are minutes and seconds', () => {
   expect(minutesAndSeconds(65)).toBe('1:05')
@@ -23,12 +23,19 @@ test('streaks', () => {
   expect(nightsInARow(12)).toBe('12 nights in a row')
 })
 
-test('type names: sentence case on a chip, plural in a heading; a leading figure stays as it is', () => {
+test('type names: title case on a chip, plural in a heading; a leading figure stays as it is', () => {
   expect(typeChip({ name: 'strathspey' })).toBe('Strathspey')
-  expect(typeChip({ name: '3/4 march' })).toBe('3/4 march')
+  expect(typeChip({ name: '3/4 march' })).toBe('3/4 March')
   expect(typeHeading({ name: 'reel' })).toBe('Reels')
-  expect(typeHeading({ name: '2/4 march' })).toBe('2/4 marches')
-  expect(typeHeading({ name: 'slow air' })).toBe('Slow airs')
+  expect(typeHeading({ name: '2/4 march' })).toBe('2/4 Marches')
+  expect(typeHeading({ name: 'slow air' })).toBe('Slow Airs')
   // Pipers say "piobaireachd" for one or many.
   expect(typeHeading({ name: 'piobaireachd' })).toBe('Piobaireachd')
+})
+
+test("an item's name standing alone: a type's takes capitals, a set's, a format's or a timed block's is left as it is", () => {
+  expect(itemName({ kind: 'TYPE', name: '3/4 marches' })).toBe('3/4 Marches')
+  expect(itemName({ kind: 'FIXED_SET', name: 'my medley' })).toBe('my medley')
+  expect(itemName({ kind: 'FORMAT', name: 'air and jig' })).toBe('air and jig')
+  expect(itemName({ kind: 'TIMED', name: 'warm-up' })).toBe('warm-up')
 })

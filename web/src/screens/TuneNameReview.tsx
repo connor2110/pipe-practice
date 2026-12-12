@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { friendlyError, api, type TuneType, type TuneTypeInfo, type UnlistedName } from '../api'
-import { longDate } from '../format'
+import { longDate, titleCase } from '../format'
 import { useLoad } from '../useLoad'
 import { Failed, PlaceholderRows } from '../Waiting'
 
@@ -30,8 +30,8 @@ export function TuneNameReview() {
 
   return (
     // A column of the Admin tab (builder note 56): its own heading, and a long list scrolls inside it.
-    <section className="admin-column" aria-label="Tune names to review">
-      <h2 className="block-label group-heading">Tune names to review</h2>
+    <section className="admin-column" aria-label="Tune Names to Review">
+      <h2 className="block-label group-heading">Tune Names to Review</h2>
       <p className="secondary">
         Names pipers added that aren't in the catalogue, most added first. Add one to suggest it to
         everyone, putting its spelling or type right first, or dismiss it.
@@ -51,7 +51,7 @@ export function TuneNameReview() {
           )
       })()}
       <p>
-        <a className="link-button" href="/api/tune-names/reviewed.csv" download>Download the names added here</a>
+        <a className="link-button" href="/api/tune-names/reviewed.csv" download>Download the Names Added Here</a>
       </p>
       <p className="secondary">They live only in this app's database: add them to the catalogue file to keep them.</p>
     </section>
@@ -82,7 +82,7 @@ function ReviewRow({ row, types, onAct }: {
       <label className="field">
         <span className="field-label">Type</span>
         <select className="text-input" value={type} onChange={(event) => setType(event.target.value as TuneType)}>
-          {types.map((t) => <option key={t.type} value={t.type}>{t.name}</option>)}
+          {types.map((t) => <option key={t.type} value={t.type}>{titleCase(t.name)}</option>)}
         </select>
       </label>
       <p className="secondary figures">
@@ -99,17 +99,17 @@ function ReviewRow({ row, types, onAct }: {
         // it, as some tunes are rightly under two.
         <>
           <button type="button" className="second-button" disabled={name.trim() === ''}
-            onClick={() => onAct({ name: name.trim(), type, instead: true })}>Use this type instead</button>
+            onClick={() => onAct({ name: name.trim(), type, instead: true })}>Use This Type Instead</button>
           <div className="outlined-pair">
             <button type="button" className="chip" disabled={name.trim() === ''}
-              onClick={() => onAct({ name: name.trim(), type })}>Add as another type</button>
+              onClick={() => onAct({ name: name.trim(), type })}>Add as Another Type</button>
             <button type="button" className="chip" onClick={() => onAct(null)}>Dismiss</button>
           </div>
         </>
       ) : (
         <div className="outlined-pair">
           <button type="button" className="chip" disabled={name.trim() === ''}
-            onClick={() => onAct({ name: name.trim(), type })}>Add to catalogue</button>
+            onClick={() => onAct({ name: name.trim(), type })}>Add to Catalogue</button>
           <button type="button" className="chip" onClick={() => onAct(null)}>Dismiss</button>
         </div>
       )}

@@ -153,11 +153,11 @@ class ModelEval {
      * @param textContains words the answer should have
      * @param pauses for SET_ROTATION: exactly the tunes it should pause, by name
      * @param title for the kinds shown in one preview (ARCHIVE, SETTINGS, LOG and the rest): how the
-     *     preview's title starts, such as "To restore" or "To log"
+     *     preview's title starts, such as "To Restore" or "To Log"
      * @param minutes for a plan, the length asked for: the plan, as the card works it out, must be
      *     within three minutes of it (builder notes 40 and 41)
      * @param changeLines for those: the preview's lines, each its name, or for SETTINGS its
-     *     name and value after ("Usual session: 45 minutes"); in order for PLAN_ORDER
+     *     name and value after ("Usual Session: 45 minutes"); in order for PLAN_ORDER
      * @param changes for CHANGE_TUNES: exactly the tunes it should change, by their name now, each
      *     with the type it should have after
      */

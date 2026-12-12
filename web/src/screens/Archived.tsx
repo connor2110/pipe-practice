@@ -5,7 +5,7 @@ import { Failed, PlaceholderRows } from '../Waiting'
 
 const SECTIONS: { key: 'tunes' | 'fixedSets' | 'formats' | 'plans'; kind: ArchiveKind; title: string }[] = [
   { key: 'tunes', kind: 'tunes', title: 'Tunes' },
-  { key: 'fixedSets', kind: 'fixed-sets', title: 'Fixed sets' },
+  { key: 'fixedSets', kind: 'fixed-sets', title: 'Fixed Sets' },
   { key: 'formats', kind: 'formats', title: 'Formats' },
   { key: 'plans', kind: 'plans', title: 'Plans' },
 ]

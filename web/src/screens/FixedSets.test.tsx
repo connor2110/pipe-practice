@@ -44,9 +44,9 @@ beforeEach(() => {
 test('the fixed sets show their tunes, figures, and Behind', async () => {
   render(<Repertoire date="2026-12-05" />)
 
-  await userEvent.click(await screen.findByRole('button', { name: 'Fixed sets' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Fixed Sets' }))
 
-  const sets = screen.getByRole('region', { name: 'Fixed sets' })
+  const sets = screen.getByRole('region', { name: 'Fixed Sets' })
   expect(within(sets).getByText('Practice Medley')).toBeInTheDocument()
   expect(within(sets).getByText('Jig A, Reel A')).toBeInTheDocument()
   expect(within(sets).getByText('Behind')).toBeInTheDocument()
@@ -54,13 +54,13 @@ test('the fixed sets show their tunes, figures, and Behind', async () => {
 
 test('editing a set: reorder, add a tune from the repertoire, save', async () => {
   render(<Repertoire date="2026-12-05" />)
-  await userEvent.click(await screen.findByRole('button', { name: 'Fixed sets' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Fixed Sets' }))
   await userEvent.click(screen.getByRole('button', { name: /Practice Medley/ }))
 
-  expect(screen.getByRole('heading', { name: 'Edit fixed set' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Edit Fixed Set' })).toBeInTheDocument()
   expect(screen.getByText('1:55')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Move Reel A up' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Add a tune from your repertoire' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Add a Tune from Your Repertoire' }))
   // Fewest plays first; a paused tune is grey but can still go in a set.
   const reels = screen.getByRole('region', { name: 'Reels' })
   expect(within(reels).getAllByRole('button').map((button) => button.textContent)).toEqual(['Reel A1, not played yet', 'Reel B2, not played yet'])
@@ -74,7 +74,7 @@ test('editing a set: reorder, add a tune from the repertoire, save', async () =>
 
 test("a set's tunes move by the grip too: its arrow keys, read out", async () => {
   render(<Repertoire date="2026-12-05" />)
-  await userEvent.click(await screen.findByRole('button', { name: 'Fixed sets' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Fixed Sets' }))
   await userEvent.click(screen.getByRole('button', { name: /Practice Medley/ }))
 
   screen.getByRole('button', { name: 'Move Reel A' }).focus()
@@ -89,12 +89,12 @@ test("a set's tunes move by the grip too: its arrow keys, read out", async () =>
 
 test('a new set needs a name and a tune before it can be saved', async () => {
   render(<Repertoire date="2026-12-05" />)
-  await userEvent.click(await screen.findByRole('button', { name: 'Fixed sets' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Add a set' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Fixed Sets' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Add a Set' }))
 
   expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
   await userEvent.type(screen.getByLabelText('Name'), 'Band Set')
-  await userEvent.click(screen.getByRole('button', { name: 'Add a tune from your repertoire' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Add a Tune from Your Repertoire' }))
   await userEvent.click(screen.getByRole('button', { name: /Jig A/ }))
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
@@ -110,20 +110,20 @@ test('if the fixed sets don’t load, the tunes still show and only the sets say
 
   expect(await screen.findByText('Reel A')).toBeInTheDocument()
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Fixed sets' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Fixed Sets' }))
   expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load your fixed sets")
 })
 
 test('archiving a set asks first in a sheet, which offers to pause it instead', async () => {
   render(<Repertoire date="2026-12-05" />)
-  await userEvent.click(await screen.findByRole('button', { name: 'Fixed sets' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Fixed Sets' }))
   await userEvent.click(screen.getByRole('button', { name: /Practice Medley/ }))
 
-  await userEvent.click(screen.getByRole('button', { name: 'Archive this set' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Archive This Set' }))
   const sheet = screen.getByRole('dialog', { name: 'Archive Practice Medley?' })
   expect(sheet).toHaveTextContent('its tunes stay')
   expect(sheet).toHaveTextContent('restore it from Archived')
-  await userEvent.click(within(sheet).getByRole('button', { name: 'Pause it instead' }))
+  await userEvent.click(within(sheet).getByRole('button', { name: 'Pause It Instead' }))
 
   await waitFor(() => expect(saved).toEqual([{ method: 'PUT', path: '/api/fixed-sets/9',
     body: { name: 'Practice Medley', tuneIds: [3, 1], inRotation: false } }]))
@@ -133,7 +133,7 @@ test('a tune\'s archive sheet names the sets that keep its place', async () => {
   render(<Repertoire date="2026-12-05" />)
   await userEvent.click(await screen.findByRole('button', { name: /Reel A/ }))
 
-  await userEvent.click(await screen.findByRole('button', { name: 'Archive this tune' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Archive This Tune' }))
 
   expect(screen.getByRole('dialog', { name: 'Archive Reel A?' })).toHaveTextContent('Practice Medley keeps its place for it, and is played without it.')
 })
@@ -145,7 +145,7 @@ test("if the fixed sets didn't load, a tune's archive sheet still speaks of any 
   render(<Repertoire date="2026-12-05" />)
   await userEvent.click(await screen.findByRole('button', { name: /Reel A/ }))
 
-  await userEvent.click(await screen.findByRole('button', { name: 'Archive this tune' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Archive This Tune' }))
 
   expect(screen.getByRole('dialog', { name: 'Archive Reel A?' })).toHaveTextContent("Any fixed set it's in keeps its place for it, and is played without it.")
 })

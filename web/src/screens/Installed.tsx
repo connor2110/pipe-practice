@@ -38,7 +38,7 @@ function NewInBirl() {
         <button type="button" className="chip" onClick={() => {
           markSeen()
           window.location.assign('/whats-new')
-        }}>See what's new</button>
+        }}>See What's New</button>
         <button type="button" className="chip" onClick={() => {
           markSeen()
           setEntry(null)
@@ -61,7 +61,7 @@ function UpdateReady() {
       <p className="accent-line">A new version of Birl is ready</p>
       <p className="secondary">Everything you've played is saved: updating only reloads the app.</p>
       <div className="outlined-pair">
-        <button type="button" className="chip" onClick={update.apply}>Update now</button>
+        <button type="button" className="chip" onClick={update.apply}>Update Now</button>
         <button type="button" className="chip" onClick={() => setLater(true)}>Later</button>
       </div>
     </section>
@@ -103,30 +103,30 @@ export function AddToHomeScreen({ onNotNow, asRow = false }: {
     <button type="button" className="chip" onClick={() => {
       if (install.way === 'prompt') void install.add()
       else setSteps(true)
-    }}>Add it</button>
+    }}>Add It</button>
   )
   return (
     <>
       {asRow ? (
         <>
           <span className="action-words">
-            <span>Put Birl on your home screen</span>
+            <span>Put Birl on Your Home Screen</span>
             <span className="secondary action-detail">It opens straight to tonight's session, full screen, and works without a signal.</span>
           </span>
           {add}
         </>
       ) : (
         <>
-          <p className="tune-name">Put Birl on your home screen</p>
+          <p className="tune-name">Put Birl on Your Home Screen</p>
           <p className="secondary">It opens straight to tonight's session, full screen, and works without a signal.</p>
           <div className="outlined-pair">
             {add}
-            {onNotNow && <button type="button" className="chip" onClick={onNotNow}>Not now</button>}
+            {onNotNow && <button type="button" className="chip" onClick={onNotNow}>Not Now</button>}
           </div>
         </>
       )}
       {steps && (
-        <Sheet title="Add Birl to your home screen" onClose={() => setSteps(false)}>
+        <Sheet title="Add Birl to Your Home Screen" onClose={() => setSteps(false)}>
           <ol className="steps">
             <li>Tap <strong>Share</strong> in Safari's toolbar.</li>
             <li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>

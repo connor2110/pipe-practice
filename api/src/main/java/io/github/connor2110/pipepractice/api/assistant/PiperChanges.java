@@ -46,13 +46,43 @@ public class PiperChanges {
     }
 
     /**
-     * What the piper is shown: a title ("To archive"), the button ("Archive 3"), and each thing
+     * What the piper is shown: a title ("To Archive"), the button ("Archive 3 Things"), and each thing
      * changing, as it is ({@code before}) and as it would be ({@code after}); either may be empty.
      */
     public record Change(String title, String action, List<Line> lines) {
     }
 
     public record Line(String name, String before, String after) {
+    }
+
+    /** Joining words that stay lower case in a title unless first or last (builder note 62). */
+    private static final java.util.Set<String> SMALL_WORDS = java.util.Set.of("a", "an", "the", "and", "or", "of", "to",
+            "in", "on", "for", "by", "at", "with");
+
+    /**
+     * Title case, as the web app's {@code titleCase} (builder note 62; DESIGN.md, "Capitals"): a
+     * capital on every word but the small joining words unless first or last. A word that already
+     * has a capital ("MSR") or starts with a figure ("2/4") is left as it is: "usual length of a 2/4
+     * march" → "Usual Length of a 2/4 March". For the app's own words only, never a piper's.
+     */
+    static String titleCase(String words) {
+        String[] parts = words.split(" ", -1);
+        for (int i = 0; i < parts.length; i++) {
+            String word = parts[i];
+            String lower = word.toLowerCase(Locale.UK);
+            if (i != 0 && i != parts.length - 1 && SMALL_WORDS.contains(lower)) {
+                parts[i] = lower;
+            } else if (!word.isEmpty() && !Character.isDigit(word.charAt(0)) && word.equals(lower)) {
+                int first = 0;
+                while (first < word.length() && !Character.isLetter(word.charAt(first))) {
+                    first++;
+                }
+                if (first < word.length()) {
+                    parts[i] = word.substring(0, first) + Character.toUpperCase(word.charAt(first)) + word.substring(first + 1);
+                }
+            }
+        }
+        return String.join(" ", parts);
     }
 
     /** Something to archive or restore, by kind and id, with its name. */
@@ -157,8 +187,8 @@ public class PiperChanges {
 
     private static Change preview(ArchiveProposal proposal) {
         int count = proposal.items().size();
-        String things = count + " " + (count == 1 ? "thing" : "things");
-        return new Change(proposal.archive() ? "To archive" : "To restore",
+        String things = count + " " + (count == 1 ? "Thing" : "Things");
+        return new Change(proposal.archive() ? "To Archive" : "To Restore",
                 (proposal.archive() ? "Archive " : "Restore ") + things,
                 proposal.items().stream().map(item -> new Line(item.name(), kindName(item.kind()), "")).toList());
     }
@@ -166,7 +196,7 @@ public class PiperChanges {
     private static String kindName(Archive.Kind kind) {
         return switch (kind) {
             case TUNE -> "Tune";
-            case FIXED_SET -> "Fixed set";
+            case FIXED_SET -> "Fixed Set";
             case FORMAT -> "Format";
             case PLAN -> "Plan";
         };
@@ -211,7 +241,7 @@ public class PiperChanges {
             String name = now.stream().filter(plan -> plan.id() == id).findFirst().orElseThrow().name();
             lines.add(new Line(name, ordinal(before.indexOf(id) + 1), ordinal(i + 1)));
         }
-        return save(PLAN_ORDER, proposal, new Change("New rotation order", "Reorder the plans", lines));
+        return save(PLAN_ORDER, proposal, new Change("New Rotation Order", "Reorder the Plans", lines));
     }
 
     private static String ordinal(int position) {
@@ -269,8 +299,8 @@ public class PiperChanges {
         if (lines.isEmpty()) {
             throw new IllegalArgumentException("The settings are like that already");
         }
-        return save(SETTINGS, new SettingsProposal(before, after), new Change("Settings to change",
-                "Change " + (lines.size() == 1 ? "1 setting" : lines.size() + " settings"), lines));
+        return save(SETTINGS, new SettingsProposal(before, after), new Change("Settings to Change",
+                "Change " + (lines.size() == 1 ? "1 Setting" : lines.size() + " Settings"), lines));
     }
 
     /** What was asked, or else what it is now (which may be nothing). */
@@ -281,25 +311,25 @@ public class PiperChanges {
     private static List<Line> settingsLines(SettingsBody before, SettingsBody after) {
         List<Line> lines = new ArrayList<>();
         if (before.usualMinutes() != after.usualMinutes()) {
-            lines.add(new Line("Usual session", before.usualMinutes() + " minutes", after.usualMinutes() + " minutes"));
+            lines.add(new Line("Usual Session", before.usualMinutes() + " minutes", after.usualMinutes() + " minutes"));
         }
         if (!Objects.equals(before.restSeconds(), after.restSeconds())) {
-            lines.add(new Line("Rest between items", rest(before.restSeconds()), rest(after.restSeconds())));
+            lines.add(new Line("Rest Between Items", rest(before.restSeconds()), rest(after.restSeconds())));
         }
         if (!Objects.equals(before.targetDate(), after.targetDate()) || !Objects.equals(before.targetName(), after.targetName())) {
-            lines.add(new Line("A date to be ready for", target(before), target(after)));
+            lines.add(new Line("A Date to Be Ready For", target(before), target(after)));
         }
         if (!Objects.equals(before.advanced(), after.advanced())) {
             lines.add(new Line("Advanced", onOff(before.advanced()), onOff(after.advanced())));
         }
         if (!Objects.equals(before.tuneKeys(), after.tuneKeys())) {
-            lines.add(new Line("Tune keys", onOff(before.tuneKeys()), onOff(after.tuneKeys())));
+            lines.add(new Line("Tune Keys", onOff(before.tuneKeys()), onOff(after.tuneKeys())));
         }
         for (TuneType type : TuneType.values()) {
             Integer was = before.usualLengths().get(type);
             Integer is = after.usualLengths().get(type);
             if (!Objects.equals(was, is)) {
-                lines.add(new Line("Usual length of a " + type.displayName(), seconds(was), seconds(is)));
+                lines.add(new Line(titleCase("Usual length of a " + type.displayName()), seconds(was), seconds(is)));
             }
         }
         return lines;

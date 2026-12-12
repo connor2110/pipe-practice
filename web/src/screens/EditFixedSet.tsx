@@ -88,14 +88,14 @@ export function EditFixedSet({ set, tunes, types, lengths, date, onClose }: {
   return (
     <main className="screen">
       <button type="button" className="link-button" onClick={() => onClose(false)}>Back to Repertoire</button>
-      <h1 className="title">{set ? 'Edit fixed set' : 'Add a fixed set'}</h1>
+      <h1 className="title">{set ? 'Edit Fixed Set' : 'Add a Fixed Set'}</h1>
       <label className="field">
         <span className="field-label">Name</span>
         <input className="text-input tune-name" type="text" value={name} onChange={(event) => setName(event.target.value)} />
       </label>
 
       <div className="item-heading">
-        <h2 className="block-label">Tunes, in playing order</h2>
+        <h2 className="block-label">Tunes, in Playing Order</h2>
         <span className="secondary figures item-time">{minutesAndSeconds(total)}</span>
       </div>
       <ol className="hairline-list">
@@ -126,10 +126,10 @@ export function EditFixedSet({ set, tunes, types, lengths, date, onClose }: {
         })}
       </ol>
       {reorder.announcer}
-      <button type="button" className="chip add-block" onClick={() => setChoosing(true)}>Add a tune from your repertoire</button>
+      <button type="button" className="chip add-block" onClick={() => setChoosing(true)}>Add a Tune from Your Repertoire</button>
 
       <label className="field switch-row">
-        <span>In rotation</span>
+        <span>In Rotation</span>
         <input type="checkbox" role="switch" checked={inRotation} onChange={(event) => setInRotation(event.target.checked)} />
       </label>
       {!inRotation && <p className="secondary">Paused: the set won't be recommended. Its tunes still are, on their own.</p>}
@@ -140,14 +140,14 @@ export function EditFixedSet({ set, tunes, types, lengths, date, onClose }: {
         {saving ? 'Saving…' : 'Save'}
       </button>
       {set && !confirming && (
-        <button type="button" className="link-button delete-link" onClick={() => setConfirming(true)}>Archive this set</button>
+        <button type="button" className="link-button delete-link" onClick={() => setConfirming(true)}>Archive This Set</button>
       )}
       {set && confirming && (
         <Sheet title={`Archive ${set.name}?`} onClose={() => setConfirming(false)}>
           <p>It leaves your repertoire and Birl&apos;s recommendations; its tunes stay. You can restore it from
             Archived, at the foot of Repertoire. The nights you&apos;ve already played it on still count towards
             your streak.</p>
-          {set.inRotation && <button type="button" className="primary-button" onClick={pause}>Pause it instead</button>}
+          {set.inRotation && <button type="button" className="primary-button" onClick={pause}>Pause It Instead</button>}
           <div className="outlined-pair">
             <button type="button" className="chip" onClick={remove}>Archive</button>
             <button type="button" className="chip" onClick={() => setConfirming(false)}>Cancel</button>
@@ -170,8 +170,8 @@ function ChooseTune({ tunes, types, date, onChoose }: {
 }) {
   return (
     <main className="screen">
-      <button type="button" className="link-button" onClick={() => onChoose(null)}>Back to the set</button>
-      <h1 className="title">Add a tune</h1>
+      <button type="button" className="link-button" onClick={() => onChoose(null)}>Back to the Set</button>
+      <h1 className="title">Add a Tune</h1>
       {types.map((type) => {
         const ofType = tunes.filter((tune) => tune.type === type.type).sort((a, b) => a.plays - b.plays)
         return ofType.length === 0 ? null : (

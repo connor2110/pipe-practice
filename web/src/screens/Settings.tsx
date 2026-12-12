@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Minus, Plus } from 'lucide-react'
 import { friendlyError, api, type PiobaireachdSize, type Settings as SettingsData, type TuneType, type TuneTypeInfo } from '../api'
-import { longDate, minutesAndSeconds } from '../format'
+import { longDate, minutesAndSeconds, titleCase } from '../format'
 import { Sheet } from '../Sheet'
 import { useLoad } from '../useLoad'
 import { useWide } from '../useWide'
@@ -168,18 +168,18 @@ function SettingsForm({ settings, types, date, backTo, onClose, admin, initialTa
       {/* Every tab stays in the page, hidden when it isn't showing, so a change not yet saved on
           Practice (a length half typed, say) is kept while another tab is open (builder note 55). */}
       <div role="tabpanel" id="settings-practice" aria-labelledby="settings-tab-practice" hidden={tab !== 'practice'}>
-        <section className="settings-row" aria-label="Usual session length">
+        <section className="settings-row" aria-label="Usual Session Length">
           <label className="field">
-            <span className="field-label">Usual session length, in minutes</span>
+            <span className="field-label">Usual Session Length, in Minutes</span>
             <input className="text-input figures length-input" type="number" min={5} max={600} value={usualMinutes}
               onChange={(event) => setUsualMinutes(Number(event.target.value) || 0)} />
           </label>
         </section>
 
-        <section className="settings-row" aria-label="Rest between items">
+        <section className="settings-row" aria-label="Rest Between Items">
           <div className="switch-row">
             <span className="block-text">
-              <span>Rest between items</span>
+              <span>Rest Between Items</span>
               <span className="secondary block-detail">Between every two items of a session. It counts towards the time.</span>
             </span>
             <span className="stepper">
@@ -192,13 +192,13 @@ function SettingsForm({ settings, types, date, backTo, onClose, admin, initialTa
           </div>
         </section>
 
-        <section className="settings-row" aria-label="Usual lengths by type">
-          <h2 className="block-label group-heading">Usual lengths by type</h2>
+        <section className="settings-row" aria-label="Usual Lengths by Type">
+          <h2 className="block-label group-heading">Usual Lengths by Type</h2>
           <p className="secondary">What a new tune starts with. Changing one doesn't change tunes you've already added.</p>
           <ul className="hairline-list">
             {types.filter((type) => type.type !== 'PIOBAIREACHD').map((type) => (
               <li key={type.type} className="tune-row">
-                <LengthRow label={type.name.charAt(0).toUpperCase() + type.name.slice(1)}
+                <LengthRow label={titleCase(type.name)}
                   name={`Usual length of a ${type.name}`} seconds={lengths[type.type] ?? type.defaultLengthSeconds ?? 0}
                   onChange={(seconds) => setLengths({ ...lengths, [type.type]: seconds })}
                   onReadable={(ok) => readable(type.type, ok)} />
@@ -206,7 +206,7 @@ function SettingsForm({ settings, types, date, backTo, onClose, admin, initialTa
             ))}
             {SIZES.map(([size, word]) => (
               <li key={size} className="tune-row">
-                <LengthRow label={`${word.charAt(0).toUpperCase() + word.slice(1)} piobaireachd`}
+                <LengthRow label={`${titleCase(word)} Piobaireachd`}
                   name={`Usual length of a ${word} piobaireachd`} seconds={sizes[size] ?? 0}
                   onChange={(seconds) => setSizes({ ...sizes, [size]: seconds })}
                   onReadable={(ok) => readable(size, ok)} />
@@ -228,7 +228,7 @@ function SettingsForm({ settings, types, date, backTo, onClose, admin, initialTa
           {advanced && (
             <>
               <label className="field switch-row">
-                <span>Tune keys</span>
+                <span>Tune Keys</span>
                 <input type="checkbox" role="switch" checked={tuneKeys} onChange={(event) => setTuneKeys(event.target.checked)} />
               </label>
               <p className="secondary">
@@ -251,13 +251,13 @@ function SettingsForm({ settings, types, date, backTo, onClose, admin, initialTa
         {/* Builder note 60: one row per action, its words on the left and one outlined button on the
             right, a hairline between rows; never two buttons side by side. */}
         <AccountRow date={date} />
-        <section className="settings-row" aria-label="This phone">
-          <h2 className="block-label group-heading">This phone</h2>
+        <section className="settings-row" aria-label="This Phone">
+          <h2 className="block-label group-heading">This Phone</h2>
           <ul className="action-rows">
             <HomeScreen />
             {/* Builder note 59: the list of changes, also reached from Tonight's "New in Birl". */}
-            <ActionRow title="What's new" detail="Changes to Birl, newest first.">
-              <a className="chip" href="/whats-new" aria-label="See what's new">See</a>
+            <ActionRow title="What's New" detail="Changes to Birl, newest first.">
+              <a className="chip" href="/whats-new" aria-label="See What's New">See</a>
             </ActionRow>
             <ActionRow title={`Version ${__APP_VERSION__}`} />
           </ul>
@@ -375,11 +375,11 @@ function AccountRow({ date }: { date: string }) {
       <h2 className="block-label group-heading">Account</h2>
       {problem && <p role="alert">{problem}</p>}
       <ul className="action-rows">
-        <ActionRow title={name ?? email ?? 'Signed in'}
+        <ActionRow title={name ?? email ?? 'Signed In'}
           detail={`${name ? `${email ?? 'No email'}, with ` : 'With '}${SERVICES[provider ?? ''] ?? 'a service'}`}>
           {!waiting && (
             <button type="button" className="chip" disabled={signingOut} onClick={() => void signOut(false)}>
-              {signingOut ? 'Signing out…' : 'Sign out'}
+              {signingOut ? 'Signing Out…' : 'Sign Out'}
             </button>
           )}
         </ActionRow>
@@ -387,23 +387,23 @@ function AccountRow({ date }: { date: string }) {
           <li className="action-confirm" role="group" aria-label="Sign out?">
             <p role="alert">Some practice on this phone hasn't reached Birl yet. Signing out now loses it.</p>
             <div className="outlined-pair">
-              <button type="button" className="chip" disabled={signingOut} onClick={() => void signOut(true)}>Sign out anyway</button>
-              <button type="button" className="chip" onClick={() => setWaiting(false)}>Not yet</button>
+              <button type="button" className="chip" disabled={signingOut} onClick={() => void signOut(true)}>Sign Out Anyway</button>
+              <button type="button" className="chip" onClick={() => setWaiting(false)}>Not Yet</button>
             </div>
           </li>
         )}
-        <ActionRow title="Download my data" detail="Everything Birl keeps, as a file.">
-          <a className="chip" href={DOWNLOAD} download aria-label="Download my data">Download</a>
+        <ActionRow title="Download My Data" detail="Everything Birl keeps, as a file.">
+          <a className="chip" href={DOWNLOAD} download aria-label="Download My Data">Download</a>
         </ActionRow>
-        <ActionRow title="Privacy notice" detail="What Birl keeps, why, and what you can do about it.">
-          <a className="chip" href="/privacy" aria-label="Read the privacy notice">Read</a>
+        <ActionRow title="Privacy Notice" detail="What Birl keeps, why, and what you can do about it.">
+          <a className="chip" href="/privacy" aria-label="Read the Privacy Notice">Read</a>
         </ActionRow>
         <ActionRow title="About Birl" detail="What it is, and who it's for.">
-          <a className="chip" href="/about?from=app" aria-label="Read about Birl">Read</a>
+          <a className="chip" href="/about?from=app" aria-label="Read About Birl">Read</a>
         </ActionRow>
         <SharedLists />
-        <ActionRow title="Delete my account" detail="Everything, for good.">
-          <button type="button" className="chip delete-chip" aria-label="Delete my account" onClick={() => setDeleting(true)}>
+        <ActionRow title="Delete My Account" detail="Everything, for good.">
+          <button type="button" className="chip delete-chip" aria-label="Delete My Account" onClick={() => setDeleting(true)}>
             Delete
           </button>
         </ActionRow>
@@ -413,10 +413,10 @@ function AccountRow({ date }: { date: string }) {
           <p>Everything is removed from Birl's servers and from this phone: your tunes, sets, plans and practice log.
             It can't be undone.</p>
           {problem && <p role="alert">{problem}</p>}
-          <a className="primary-button" href={DOWNLOAD} download>Download my data first</a>
+          <a className="primary-button" href={DOWNLOAD} download>Download My Data First</a>
           <div className="outlined-pair">
             <button type="button" className="chip" disabled={removing} onClick={() => void deleteAccount()}>
-              {removing ? 'Deleting…' : 'Delete account'}
+              {removing ? 'Deleting…' : 'Delete Account'}
             </button>
             <button type="button" className="chip" onClick={() => setDeleting(false)}>Cancel</button>
           </div>
@@ -434,7 +434,7 @@ function SharedLists() {
   const status = useLoad(() => api.assistant().catch(() => null), 'settings-shared-lists')
   const [deleted, setDeleted] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
-  if (deleted) return <ActionRow title="Shared tune lists" detail="Your shared tune lists are deleted." />
+  if (deleted) return <ActionRow title="Shared Tune Lists" detail="Your shared tune lists are deleted." />
   const count = status.state === 'ready' ? status.value?.sharedLists ?? 0 : 0
   if (count === 0) return null
 
@@ -449,10 +449,10 @@ function SharedLists() {
   }
 
   return (
-    <ActionRow title="Shared tune lists"
+    <ActionRow title="Shared Tune Lists"
       detail={problem ?? `${count} you've shared to help improve Birl.`}>
       <button type="button" className="chip" onClick={() => void remove()}
-        aria-label={`Delete the tune ${count === 1 ? 'list' : 'lists'} I've shared (${count})`}>Delete</button>
+        aria-label={`Delete the Tune ${count === 1 ? 'List' : 'Lists'} I've Shared (${count})`}>Delete</button>
     </ActionRow>
   )
 }

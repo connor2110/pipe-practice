@@ -103,7 +103,7 @@ test('opened, it says what it does, offers starting points and shows the allowan
   const panel = await openIt()
 
   expect(within(panel).getByText(/I'll show you every change before it's saved/)).toBeInTheDocument()
-  expect(within(panel).getByRole('button', { name: 'Add tunes from a file' })).toBeInTheDocument()
+  expect(within(panel).getByRole('button', { name: 'Add Tunes from a File' })).toBeInTheDocument()
   expect(within(panel).getByRole('button', { name: "What haven't I played lately?" })).toBeInTheDocument()
   expect(within(panel).getByText('28 of 40 messages left this month')).toBeInTheDocument()
   expect(within(panel).getByRole('button', { name: 'Send' })).toBeDisabled()
@@ -131,21 +131,21 @@ test('a tune list becomes a preview; nothing is added until Add, and Undo takes 
 
   expect(await within(panel).findByText(
     'I found 3 tunes. 1 matches the catalogue. 1 needs a type from you. 1 you have already. Nothing is saved yet.')).toBeInTheDocument()
-  const toAdd = within(panel).getByRole('region', { name: 'To add' })
-  expect(within(toAdd).getByText('2/4 march')).toBeInTheDocument()
+  const toAdd = within(panel).getByRole('region', { name: 'To Add' })
+  expect(within(toAdd).getByText('2/4 March')).toBeInTheDocument()
   expect(within(toAdd).getByText('Reel')).toBeInTheDocument()
   expect(within(panel).getByText('27 of 40 messages left this month')).toBeInTheDocument()
 
-  // The tune it couldn't place: a gold "Choose type", and "Fix the 1 first" opens it.
-  const needType = within(panel).getByRole('region', { name: 'Need a type' })
-  expect(within(needType).getByText('Choose type')).toHaveClass('tag-gold')
-  expect(within(panel).getByRole('button', { name: 'Add 2 tunes' })).toBeInTheDocument()
-  await userEvent.click(within(panel).getByRole('button', { name: 'Fix the 1 first' }))
+  // The tune it couldn't place: a gold "Choose Type", and "Fix the 1 First" opens it.
+  const needType = within(panel).getByRole('region', { name: 'Need a Type' })
+  expect(within(needType).getByText('Choose Type')).toHaveClass('tag-gold')
+  expect(within(panel).getByRole('button', { name: 'Add 2 Tunes' })).toBeInTheDocument()
+  await userEvent.click(within(panel).getByRole('button', { name: 'Fix the 1 First' }))
   await userEvent.selectOptions(within(needType).getByLabelText('Type for Made-up Mystery'), 'JIG_6_8')
   expect(within(needType).getByRole('button', { name: 'Jig' })).toBeInTheDocument()
   expect(calls.some((call) => call.path.includes('/apply'))).toBe(false)
 
-  await userEvent.click(within(panel).getByRole('button', { name: 'Add 3 tunes' }))
+  await userEvent.click(within(panel).getByRole('button', { name: 'Add 3 Tunes' }))
   expect(calls.find((call) => call.path === '/api/assistant/proposals/p-1/apply')?.body).toEqual({ chosen: { 'Made-up Mystery': 'JIG_6_8' } })
   expect(await within(panel).findByText('Added 3 tunes.')).toBeInTheDocument()
   expect(onChanged).toHaveBeenCalledTimes(1)
@@ -163,17 +163,17 @@ test('pausing names the tunes, with the action and "Don\'t", and is saved on a y
       rotation: { inRotation: false, tunes: [{ id: 1, name: 'Made-up Reel' }, { id: 2, name: 'Made-up Jig' }], alreadySo: ['Made-up Air'] } }],
   }))
   const panel = await openIt()
-  await userEvent.click(within(panel).getByRole('button', { name: 'Pause or unpause tunes' }))
+  await userEvent.click(within(panel).getByRole('button', { name: 'Pause or Unpause Tunes' }))
   expect(within(panel).getByLabelText('Message')).toHaveValue('Pause ')
   await userEvent.type(within(panel).getByLabelText('Message'), 'my reel and jig until March{Enter}')
 
-  const card = await within(panel).findByRole('region', { name: 'Pause 2 tunes' })
+  const card = await within(panel).findByRole('region', { name: 'Pause 2 Tunes' })
   expect(within(card).getByText('Made-up Reel')).toBeInTheDocument()
   expect(within(card).getByText('Already paused: Made-up Air')).toBeInTheDocument()
   expect(within(panel).getByText(/I can't set a date to unpause them/)).toBeInTheDocument()
   expect(within(panel).getByRole('button', { name: "Don't" })).toBeInTheDocument()
 
-  await userEvent.click(within(panel).getByRole('button', { name: 'Pause 2 tunes' }))
+  await userEvent.click(within(panel).getByRole('button', { name: 'Pause 2 Tunes' }))
   expect(calls.some((call) => call.path === '/api/assistant/proposals/p-3/apply')).toBe(true)
   expect(await within(panel).findByText('Paused 2 tunes.')).toBeInTheDocument()
 })
@@ -196,17 +196,17 @@ test('dates to add are one card with a tick each, and the ticks left go with the
   const panel = await openIt()
   await userEvent.type(within(panel).getByLabelText('Message'), "Here's my season{Enter}")
 
-  const card = await within(panel).findByRole('region', { name: 'Dates to add' })
+  const card = await within(panel).findByRole('region', { name: 'Dates to Add' })
   const ticks = within(card).getAllByRole('checkbox')
   expect(ticks.map((tick) => (tick as HTMLInputElement).checked)).toEqual([true, false, true])
   expect(within(card).getByText('Sunday 14 March')).toBeInTheDocument()
   expect(within(card).getByText('Already yours: Made-up Winter Competition, 12 February 2027')).toBeInTheDocument()
-  expect(within(panel).getByRole('button', { name: 'Add 2 dates' })).toBeInTheDocument()
+  expect(within(panel).getByRole('button', { name: 'Add 2 Dates' })).toBeInTheDocument()
 
   // Spring cleared, the dinner ticked.
   await userEvent.click(within(card).getByRole('checkbox', { name: /Made-up Spring Games/ }))
   await userEvent.click(within(card).getByRole('checkbox', { name: /Made-up Band Dinner/ }))
-  await userEvent.click(within(panel).getByRole('button', { name: 'Add 2 dates' }))
+  await userEvent.click(within(panel).getByRole('button', { name: 'Add 2 Dates' }))
 
   await waitFor(() => expect(calls.find((call) => call.path === '/api/assistant/proposals/p-dates/apply')?.body)
     .toEqual({ chosen: {}, dates: [1, 2] }))
@@ -221,9 +221,9 @@ test('with every date unticked, nothing can be added', async () => {
   const panel = await openIt()
   await userEvent.type(within(panel).getByLabelText('Message'), "I've got the games on 14 March{Enter}")
 
-  const card = await within(panel).findByRole('region', { name: 'Dates to add' })
+  const card = await within(panel).findByRole('region', { name: 'Dates to Add' })
   await userEvent.click(within(card).getByRole('checkbox'))
-  expect(within(panel).getByRole('button', { name: 'Add the dates' })).toBeDisabled()
+  expect(within(panel).getByRole('button', { name: 'Add the Dates' })).toBeDisabled()
 })
 
 test('when the list and the catalogue disagree, the piper picks between the two types with buttons', async () => {
@@ -237,14 +237,14 @@ test('when the list and the catalogue disagree, the piper picks between the two 
   const panel = await openIt()
   await userEvent.type(within(panel).getByLabelText('Message'), 'Add these{Enter}')
 
-  const card = await within(panel).findByRole('region', { name: 'Need a type' })
-  const jig = within(card).getByRole('button', { name: 'Jig, from your list' })
-  expect(within(card).getByRole('button', { name: 'Reel, from the catalogue' })).toHaveAttribute('aria-pressed', 'false')
-  expect(within(panel).getByRole('button', { name: 'Add 0 tunes' })).toBeDisabled()
+  const card = await within(panel).findByRole('region', { name: 'Need a Type' })
+  const jig = within(card).getByRole('button', { name: 'Jig, From Your List' })
+  expect(within(card).getByRole('button', { name: 'Reel, From the Catalogue' })).toHaveAttribute('aria-pressed', 'false')
+  expect(within(panel).getByRole('button', { name: 'Add 0 Tunes' })).toBeDisabled()
 
   await userEvent.click(jig)
-  expect(within(card).getByRole('button', { name: 'Jig, from your list' })).toHaveAttribute('aria-pressed', 'true')
-  await userEvent.click(within(panel).getByRole('button', { name: 'Add 1 tune' }))
+  expect(within(card).getByRole('button', { name: 'Jig, From Your List' })).toHaveAttribute('aria-pressed', 'true')
+  await userEvent.click(within(panel).getByRole('button', { name: 'Add 1 Tune' }))
   expect(calls.find((call) => call.path === '/api/assistant/proposals/p-5/apply')?.body).toEqual({ chosen: { 'Made-up Skye': 'JIG_6_8' } })
   expect(await within(panel).findByText('Added 1 tune.')).toBeInTheDocument()
 })
@@ -261,12 +261,12 @@ test('changing tunes the piper has shows each before and after, is saved on a ye
   const panel = await openIt(onChanged)
   await userEvent.type(within(panel).getByLabelText('Message'), 'Skye and Fernie are jigs{Enter}')
 
-  const card = await within(panel).findByRole('region', { name: 'Change 2 tunes' })
+  const card = await within(panel).findByRole('region', { name: 'Change 2 Tunes' })
   expect(within(card).getByText('Reel → Jig')).toBeInTheDocument()
   expect(within(card).getByText(/to Made-up Ferniehill/)).toBeInTheDocument()
   expect(within(panel).getByRole('button', { name: "Don't" })).toBeInTheDocument()
 
-  await userEvent.click(within(panel).getByRole('button', { name: 'Change 2 tunes' }))
+  await userEvent.click(within(panel).getByRole('button', { name: 'Change 2 Tunes' }))
   expect(await within(panel).findByText('Changed 2 tunes.')).toBeInTheDocument()
   await userEvent.click(within(panel).getByRole('button', { name: 'Undo' }))
   expect(await within(panel).findByText('Put 2 back as they were.')).toBeInTheDocument()
@@ -276,30 +276,30 @@ test('changing tunes the piper has shows each before and after, is saved on a ye
 test("archiving, the plans' order and settings show what changes, are done on a yes, and have Undo", async () => {
   replies.push(() => Response.json({
     text: "I'll archive those two: they'll leave your lists, and you can restore them.", stoppedEarly: false, allowance,
-    proposals: [{ id: 'p-7', kind: 'ARCHIVE', tunes: null, plan: null, change: { title: 'To archive', action: 'Archive 2 things',
+    proposals: [{ id: 'p-7', kind: 'ARCHIVE', tunes: null, plan: null, change: { title: 'To Archive', action: 'Archive 2 Things',
       lines: [{ name: 'Made-up Reel', before: 'Tune', after: '' }, { name: 'Made-up Medley', before: 'Fixed set', after: '' }] } }],
   }))
   replies.push(() => Response.json({
     text: 'Your usual session will be 45 minutes.', stoppedEarly: false, allowance,
-    proposals: [{ id: 'p-8', kind: 'SETTINGS', tunes: null, plan: null, change: { title: 'Settings to change',
-      action: 'Change 1 setting', lines: [{ name: 'Usual session', before: '30 minutes', after: '45 minutes' }] } }],
+    proposals: [{ id: 'p-8', kind: 'SETTINGS', tunes: null, plan: null, change: { title: 'Settings to Change',
+      action: 'Change 1 Setting', lines: [{ name: 'Usual Session', before: '30 minutes', after: '45 minutes' }] } }],
   }))
   const onChanged = vi.fn()
   const panel = await openIt(onChanged)
   await userEvent.type(within(panel).getByLabelText('Message'), 'Delete my reel and the medley{Enter}')
 
-  const card = await within(panel).findByRole('region', { name: 'Archive 2 things' })
-  expect(within(card).getByRole('heading', { name: 'To archive' })).toBeInTheDocument()
+  const card = await within(panel).findByRole('region', { name: 'Archive 2 Things' })
+  expect(within(card).getByRole('heading', { name: 'To Archive' })).toBeInTheDocument()
   expect(within(card).getByText('Made-up Medley')).toBeInTheDocument()
   expect(within(card).getByText('Fixed set')).toBeInTheDocument()
-  await userEvent.click(within(panel).getByRole('button', { name: 'Archive 2 things' }))
+  await userEvent.click(within(panel).getByRole('button', { name: 'Archive 2 Things' }))
   expect(await within(panel).findByText('Archived 2 things.')).toBeInTheDocument()
   await userEvent.click(within(panel).getByRole('button', { name: 'Undo' }))
   expect(await within(panel).findByText('Restored 2 things again.')).toBeInTheDocument()
   expect(onChanged).toHaveBeenCalledTimes(2)
 
   await userEvent.type(within(panel).getByLabelText('Message'), 'Make my sessions 45 minutes{Enter}')
-  const settings = await within(panel).findByRole('region', { name: 'Change 1 setting' })
+  const settings = await within(panel).findByRole('region', { name: 'Change 1 Setting' })
   expect(within(settings).getByText('30 minutes → 45 minutes')).toBeInTheDocument()
   await userEvent.click(within(panel).getByRole('button', { name: "Don't" }))
   expect(calls.some((call) => call.path === '/api/assistant/proposals/p-8/apply')).toBe(false)
@@ -310,7 +310,7 @@ test('tonight, as proposed, opens in Tonight on a yes, with no Undo; not while a
     text: "Here's tonight: 25 minutes of the Weekend plan.", stoppedEarly: false, allowance,
     proposals: [{ id: 'p-9', kind: 'TONIGHT', tunes: null, plan: null, tonight: { minutes: 25, planId: 3 },
       change: { title: 'Tonight: Weekend, 25 minutes', action: 'Open in Tonight',
-        lines: [{ name: 'Slow air', before: '', after: 'Made-up Air' }] } }],
+        lines: [{ name: 'Slow Air', before: '', after: 'Made-up Air' }] } }],
   })
   replies.push(tonightReply, tonightReply)
   let underWay = true
@@ -394,12 +394,12 @@ test('saving two plans at once tells the screens twice, and focus stays where th
   await userEvent.type(within(panel).getByLabelText('Message'), 'Two plans{Enter}')
 
   // The piper is on a preview's button when the screen around it re-renders (as after a save).
-  const one = (await within(panel).findAllByRole('button', { name: 'Save this one' }))[0] as HTMLElement
+  const one = (await within(panel).findAllByRole('button', { name: 'Save This One' }))[0] as HTMLElement
   one.focus()
   rerender(<Assistant shown onChanged={onChanged} />)
   expect(one).toHaveFocus()
 
-  await userEvent.click(within(panel).getByRole('button', { name: 'Save both plans' }))
+  await userEvent.click(within(panel).getByRole('button', { name: 'Save Both Plans' }))
 
   expect(await within(panel).findByText('Saved MSR focus.')).toBeInTheDocument()
   expect(await within(panel).findByText('Saved Short MSR.')).toBeInTheDocument()
@@ -437,14 +437,14 @@ test('with each earlier reply go the proposals it showed, and whether the piper 
     { role: 'assistant', text: "I'll pause these two.", proposals: [{ id: 'p-3', declined: true }] }])
 })
 
-test('Claude unreachable is a plain sentence with Try again, which sends it again', async () => {
+test('Claude unreachable is a plain sentence with Try Again, which sends it again', async () => {
   replies.push(() => Response.json({ detail: "The assistant can't be reached just now. Nothing was changed. Try again in a minute." },
     { status: 503 }))
   const panel = await openIt()
   await userEvent.type(within(panel).getByLabelText('Message'), 'Add these{Enter}')
 
   expect(await within(panel).findByRole('alert')).toHaveTextContent("The assistant can't be reached just now. Nothing was changed.")
-  await userEvent.click(within(panel).getByRole('button', { name: 'Try again' }))
+  await userEvent.click(within(panel).getByRole('button', { name: 'Try Again' }))
 
   expect(await within(panel).findByText('I found 3 new tunes in your list.')).toBeInTheDocument()
   expect(within(panel).queryByRole('alert')).not.toBeInTheDocument()

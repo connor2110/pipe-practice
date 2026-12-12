@@ -52,7 +52,7 @@ test('a plan shows its blocks, their rough lengths and the total against the usu
   render(<Plans date="2026-12-05" />)
 
   const plan = await screen.findByRole('region', { name: 'Plan A' })
-  expect(within(plan).getByText('3/4 marches')).toBeInTheDocument()
+  expect(within(plan).getByText('3/4 Marches')).toBeInTheDocument()
   // Three 3/4 marches are one block: its time is theirs added together.
   expect(within(plan).getByText('3 tunes, about 3:30')).toBeInTheDocument()
   expect(within(plan).getByText('About 3:45')).toBeInTheDocument()
@@ -76,10 +76,10 @@ test('the stepper changes how many, and Save sends the plan', async () => {
 test('a block can be moved with its grip', async () => {
   render(<Plans date="2026-12-05" />)
 
-  await userEvent.click(await screen.findByRole('button', { name: 'Move 3/4 marches' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Move 3/4 marches down' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Move 3/4 Marches' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Move 3/4 Marches down' }))
   // Tapping the grip again finishes moving; the stepper comes back.
-  await userEvent.click(screen.getByRole('button', { name: 'Move 3/4 marches' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Move 3/4 Marches' }))
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
   await waitFor(() => expect(saved).toHaveLength(1))
@@ -97,7 +97,7 @@ function laidOut() {
 test('a block can be dragged by its grip to a new place', async () => {
   const layout = laidOut()
   render(<Plans date="2026-12-05" />)
-  const grip = await screen.findByRole('button', { name: 'Move 3/4 marches' })
+  const grip = await screen.findByRole('button', { name: 'Move 3/4 Marches' })
 
   fireEvent.pointerDown(grip, { button: 0, pointerId: 1, clientY: 30 })
   fireEvent.pointerMove(grip, { pointerId: 1, clientY: 60 })
@@ -111,8 +111,8 @@ test('a block can be dragged by its grip to a new place', async () => {
   fireEvent.click(grip)
 
   // A drag isn't a tap: the stepper stays, rather than the arrows.
-  expect(screen.getByRole('group', { name: 'How many: 3/4 marches' })).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Move 3/4 marches down' })).not.toBeInTheDocument()
+  expect(screen.getByRole('group', { name: 'How many: 3/4 Marches' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Move 3/4 Marches down' })).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(saved).toHaveLength(1))
   expect((saved[0]?.body as { blocks: { kind: string }[] }).blocks.map((block) => block.kind)).toEqual(['FORMAT', 'TYPE'])
@@ -122,27 +122,27 @@ test('a block can be dragged by its grip to a new place', async () => {
 test('a small wobble on the grip is a tap, not a drag', async () => {
   const layout = laidOut()
   render(<Plans date="2026-12-05" />)
-  const grip = await screen.findByRole('button', { name: 'Move 3/4 marches' })
+  const grip = await screen.findByRole('button', { name: 'Move 3/4 Marches' })
 
   fireEvent.pointerDown(grip, { button: 0, pointerId: 1, clientY: 30 })
   fireEvent.pointerMove(grip, { pointerId: 1, clientY: 33 })
   fireEvent.pointerUp(grip, { pointerId: 1, clientY: 33 })
   fireEvent.click(grip)
 
-  expect(screen.getByRole('button', { name: 'Move 3/4 marches down' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Move 3/4 Marches down' })).toBeInTheDocument()
   layout.mockRestore()
 })
 
 test("without a pointer, the grip's arrow keys move the block, and the move is read out", async () => {
   render(<Plans date="2026-12-05" />)
-  const grip = await screen.findByRole('button', { name: 'Move 3/4 marches' })
+  const grip = await screen.findByRole('button', { name: 'Move 3/4 Marches' })
   grip.focus()
 
   await userEvent.keyboard('{ArrowDown}')
 
-  expect(screen.getByText('3/4 marches: moved to 2 of 2')).toBeInTheDocument()
+  expect(screen.getByText('3/4 Marches: moved to 2 of 2')).toBeInTheDocument()
   // The focus stays with the block that moved.
-  expect(screen.getByRole('button', { name: 'Move 3/4 marches' })).toHaveFocus()
+  expect(screen.getByRole('button', { name: 'Move 3/4 Marches' })).toHaveFocus()
   await userEvent.keyboard('{ArrowDown}')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(saved).toHaveLength(1))
@@ -152,7 +152,7 @@ test("without a pointer, the grip's arrow keys move the block, and the move is r
 test('after a cancelled drag, the grip still opens the arrows from the keyboard', async () => {
   const layout = laidOut()
   render(<Plans date="2026-12-05" />)
-  const grip = await screen.findByRole('button', { name: 'Move 3/4 marches' })
+  const grip = await screen.findByRole('button', { name: 'Move 3/4 Marches' })
 
   fireEvent.pointerDown(grip, { button: 0, pointerId: 1, clientY: 30 })
   fireEvent.pointerMove(grip, { pointerId: 1, clientY: 100 })
@@ -160,16 +160,16 @@ test('after a cancelled drag, the grip still opens the arrows from the keyboard'
   grip.focus()
   await userEvent.keyboard('{Enter}')
 
-  expect(screen.getByRole('button', { name: 'Move 3/4 marches down' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Move 3/4 Marches down' })).toBeInTheDocument()
   layout.mockRestore()
 })
 
 test('a block can be taken out: for tunes of one type, one tune at a time, then the block', async () => {
   render(<Plans date="2026-12-05" />)
 
-  await userEvent.click(await screen.findByRole('button', { name: 'One fewer 3/4 marches' }))
-  await userEvent.click(screen.getByRole('button', { name: 'One fewer 3/4 marches' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Take out 3/4 march' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'One fewer 3/4 Marches' }))
+  await userEvent.click(screen.getByRole('button', { name: 'One fewer 3/4 Marches' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Take out 3/4 March' }))
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
   await waitFor(() => expect(saved).toHaveLength(1))
@@ -187,15 +187,15 @@ test('a new plan is offered a name no plan has yet', () => {
 test('a new plan: name it, add blocks, save', async () => {
   render(<Plans date="2026-12-05" />)
 
-  await userEvent.click(await screen.findByRole('tab', { name: 'New plan' }))
-  const plan = screen.getByRole('region', { name: 'New plan' })
+  await userEvent.click(await screen.findByRole('tab', { name: 'New Plan' }))
+  const plan = screen.getByRole('region', { name: 'New Plan' })
   expect(within(plan).getByRole('textbox', { name: 'Name' })).toHaveValue('Plan B')
-  await userEvent.click(within(plan).getByRole('button', { name: 'Add block' }))
+  await userEvent.click(within(plan).getByRole('button', { name: 'Add Block' }))
   // The sheet's three groups; tapping a row adds it at the end and closes the sheet.
-  const sheet = screen.getByRole('dialog', { name: 'Add a block' })
-  expect(within(sheet).getByRole('region', { name: 'Sets the app puts together' })).toBeInTheDocument()
-  expect(within(sheet).getByRole('region', { name: 'Fixed sets' })).toBeInTheDocument()
-  await userEvent.click(within(within(sheet).getByRole('region', { name: 'Tunes of one type' }))
+  const sheet = screen.getByRole('dialog', { name: 'Add a Block' })
+  expect(within(sheet).getByRole('region', { name: 'Sets the App Puts Together' })).toBeInTheDocument()
+  expect(within(sheet).getByRole('region', { name: 'Fixed Sets' })).toBeInTheDocument()
+  await userEvent.click(within(within(sheet).getByRole('region', { name: 'Tunes of One Type' }))
     .getByRole('button', { name: 'Piobaireachd' }))
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(within(plan).getByText('Piobaireachd')).toBeInTheDocument()
@@ -225,7 +225,7 @@ test('the rotation order can be changed', async () => {
   })
   render(<Plans date="2026-12-05" />)
 
-  await userEvent.click(await screen.findByRole('button', { name: 'Change the order' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Change the Order' }))
   await userEvent.click(screen.getByRole('button', { name: 'Move Plan B up' }))
 
   // Each move is saved straight away.
@@ -247,7 +247,7 @@ test("a plan dragged in the rotation goes back if the order can't be saved", asy
   })
   const layout = laidOut()
   render(<Plans date="2026-12-05" />)
-  await userEvent.click(await screen.findByRole('button', { name: 'Change the order' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Change the Order' }))
   const grip = screen.getByRole('button', { name: 'Move Plan A' })
 
   fireEvent.pointerDown(grip, { button: 0, pointerId: 1, clientY: 30 })
@@ -263,12 +263,12 @@ test("a plan dragged in the rotation goes back if the order can't be saved", asy
 test('a block of several tunes of one type: how many in each is set in the sheet', async () => {
   render(<Plans date="2026-12-05" />)
 
-  await userEvent.click(await screen.findByRole('tab', { name: 'New plan' }))
-  await userEvent.click(within(screen.getByRole('region', { name: 'New plan' })).getByRole('button', { name: 'Add block' }))
-  const types = within(screen.getByRole('dialog', { name: 'Add a block' })).getByRole('region', { name: 'Tunes of one type' })
+  await userEvent.click(await screen.findByRole('tab', { name: 'New Plan' }))
+  await userEvent.click(within(screen.getByRole('region', { name: 'New Plan' })).getByRole('button', { name: 'Add Block' }))
+  const types = within(screen.getByRole('dialog', { name: 'Add a Block' })).getByRole('region', { name: 'Tunes of One Type' })
   await userEvent.click(within(types).getByRole('button', { name: 'One tune more' }))
   await userEvent.click(within(types).getByRole('button', { name: 'One tune more' }))
-  await userEvent.click(within(types).getByRole('button', { name: '3/4 march' }))
+  await userEvent.click(within(types).getByRole('button', { name: '3/4 March' }))
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
   await waitFor(() => expect(saved).toHaveLength(1))
@@ -289,8 +289,8 @@ test('with Advanced on, a timed block with the piper\'s own name can be added; i
   advanced()
   render(<Plans date="2026-12-05" />)
 
-  await userEvent.click(within(await screen.findByRole('region', { name: 'Plan A' })).getByRole('button', { name: 'Add block' }))
-  const timed = within(screen.getByRole('dialog', { name: 'Add a block' })).getByRole('region', { name: 'A timed block' })
+  await userEvent.click(within(await screen.findByRole('region', { name: 'Plan A' })).getByRole('button', { name: 'Add Block' }))
+  const timed = within(screen.getByRole('dialog', { name: 'Add a Block' })).getByRole('region', { name: 'A Timed Block' })
   await userEvent.click(within(timed).getByRole('button', { name: 'Technique' }))
   const name = within(timed).getByRole('textbox', { name: 'Name' })
   expect(name).toHaveValue('Technique')
@@ -312,8 +312,8 @@ test('with Advanced on, a timed block with the piper\'s own name can be added; i
 test('with Advanced off, no timed block is offered', async () => {
   render(<Plans date="2026-12-05" />)
 
-  await userEvent.click(within(await screen.findByRole('region', { name: 'Plan A' })).getByRole('button', { name: 'Add block' }))
-  expect(within(screen.getByRole('dialog', { name: 'Add a block' })).queryByRole('region', { name: 'A timed block' }))
+  await userEvent.click(within(await screen.findByRole('region', { name: 'Plan A' })).getByRole('button', { name: 'Add Block' }))
+  expect(within(screen.getByRole('dialog', { name: 'Add a Block' })).queryByRole('region', { name: 'A Timed Block' }))
     .not.toBeInTheDocument()
 })
 
@@ -337,7 +337,7 @@ test('the rotation saves one move at a time: a second move waits for the first s
     return Response.json({ usualMinutes: 30, targetDate: null, targetName: null, usualLengths: {} })
   })
   render(<Plans date="2026-12-05" />)
-  await userEvent.click(await screen.findByRole('button', { name: 'Change the order' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Change the Order' }))
 
   screen.getByRole('button', { name: 'Move Plan C' }).focus()
   await userEvent.keyboard('{ArrowUp}')
@@ -360,7 +360,7 @@ test('the rotation saves one move at a time: a second move waits for the first s
 test('stepping a block of one type changes how many tunes are in the one block', async () => {
   render(<Plans date="2026-12-05" />)
 
-  await userEvent.click(await screen.findByRole('button', { name: 'One more 3/4 marches' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'One more 3/4 Marches' }))
   expect(within(screen.getByRole('region', { name: 'Plan A' })).getByText('4 tunes, about 4:40')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 

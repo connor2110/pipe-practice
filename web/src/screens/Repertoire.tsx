@@ -85,7 +85,7 @@ export function Repertoire({ date }: { date: string }) {
         <h1 className="title main-title">Repertoire</h1>
         <p className="tune-name">No tunes yet.</p>
         <p className="secondary">Add the tunes you play, and Birl will share your practice out between them.</p>
-        {addTune('Add a tune')}
+        {addTune('Add a Tune')}
         {archivedLink}
       </main>
     )
@@ -95,8 +95,8 @@ export function Repertoire({ date }: { date: string }) {
       <div className="title-row">
         <h1 className="title main-title">Repertoire</h1>
         {filter === 'SETS'
-          ? <button type="button" className="chip add-tune" onClick={() => setEditing({ kind: 'set', id: null })}>Add a set</button>
-          : addTune('Add tune')}
+          ? <button type="button" className="chip add-tune" onClick={() => setEditing({ kind: 'set', id: null })}>Add a Set</button>
+          : addTune('Add Tune')}
       </div>
       <div className="chips" role="group" aria-label="Show">
         <button type="button" className="chip" aria-pressed={filter === 'ALL'} onClick={() => setFilter('ALL')}>All</button>
@@ -107,7 +107,7 @@ export function Repertoire({ date }: { date: string }) {
           </button>
         ))}
         <button type="button" className="chip" aria-pressed={filter === 'SETS'} onClick={() => setFilter('SETS')}>
-          Fixed sets
+          Fixed Sets
         </button>
       </div>
       {filter === 'SETS' ? (
@@ -172,7 +172,7 @@ function FixedSets({ sets, progress, tunes, date, onOpen }: {
   }
   const names = new Map(tunes.map((tune) => [tune.id, tune.name]))
   return (
-    <section aria-label="Fixed sets">
+    <section aria-label="Fixed Sets">
       <ul className="hairline-list">
         {sets.map((set) => {
           const figures = progress.find((p) => p.id === set.id)

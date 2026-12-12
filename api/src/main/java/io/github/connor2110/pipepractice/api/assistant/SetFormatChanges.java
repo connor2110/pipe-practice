@@ -118,8 +118,8 @@ public class SetFormatChanges {
         shared.tryOut(() -> save(edits)).ifPresent(refused -> {
             throw new IllegalArgumentException(refused);
         });
-        return shared.save(FIXED_SETS, edits, new Change("Fixed sets", "Save " + edits.size()
-                + (edits.size() == 1 ? " set" : " sets"), lines));
+        return shared.save(FIXED_SETS, edits, new Change("Fixed Sets", "Save " + edits.size()
+                + (edits.size() == 1 ? " Set" : " Sets"), lines));
     }
 
     private List<SetMade> save(List<SetEdit> edits) {
@@ -188,7 +188,7 @@ public class SetFormatChanges {
             throw new IllegalArgumentException(refused);
         });
         return shared.save(FORMATS, edits, new Change("Formats", "Save " + edits.size()
-                + (edits.size() == 1 ? " format" : " formats"), lines));
+                + (edits.size() == 1 ? " Format" : " Formats"), lines));
     }
 
     private List<FormatMade> saveFormats(List<FormatEdit> edits) {

@@ -28,8 +28,8 @@ export function SharedListsReview() {
 
   return (
     // A column of the Admin tab (builder note 56): its own heading, and a long list scrolls inside it.
-    <section className="admin-column" aria-label="Shared tune lists">
-      <h2 className="block-label group-heading">Shared tune lists</h2>
+    <section className="admin-column" aria-label="Shared Tune Lists">
+      <h2 className="block-label group-heading">Shared Tune Lists</h2>
       <p className="secondary">Lists pipers chose to share, newest first, with what the assistant made of each.</p>
       {loaded.state === 'loading' && <PlaceholderRows rows={3} />}
       {loaded.state === 'failed' && <Failed message={loaded.message} retry={loaded.retry} />}
@@ -40,13 +40,13 @@ export function SharedListsReview() {
             <li key={list.id} className="shared-list">
               <p className="tune-name">{list.fileName}</p>
               <p className="secondary">{new Date(list.sharedAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</p>
-              <p><span className="block-label">The assistant said</span><br />{list.reply}</p>
-              <p><span className="block-label">It proposed</span><br />{proposedLine(list.proposals)}</p>
+              <p><span className="block-label">The Assistant Said</span><br />{list.reply}</p>
+              <p><span className="block-label">It Proposed</span><br />{proposedLine(list.proposals)}</p>
               <div className="button-row">
-                <a className="link-button" href={`/api/admin/shared-lists/${list.id}/file`} download>Download the file</a>
+                <a className="link-button" href={`/api/admin/shared-lists/${list.id}/file`} download>Download the File</a>
                 {!list.pdf && !open.has(list.id) && (
                   <button type="button" className="link-button" onClick={() => setOpen(new Set([...open, list.id]))}>
-                    Show the list
+                    Show the List
                   </button>
                 )}
               </div>

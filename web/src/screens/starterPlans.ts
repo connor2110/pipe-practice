@@ -17,15 +17,15 @@ const format = (id: string, count = 1) => block({ kind: 'FORMAT', format: id, co
 
 export const STARTER_PLANS: StarterPlan[] = [
   {
-    name: '3/4s, 6/8s, MSRs and a piobaireachd',
+    name: '3/4s, 6/8s, MSRs and a Piobaireachd',
     blocks: [tunes('MARCH_3_4', 3), tunes('MARCH_6_8', 3), format('msr', 2), tunes('PIOBAIREACHD', 1)],
   },
   {
-    name: 'MSRs and a piobaireachd',
+    name: 'MSRs and a Piobaireachd',
     blocks: [tunes('MARCH_3_4', 3), format('msr'), tunes('PIOBAIREACHD', 1)],
   },
   {
-    name: 'Light music',
+    name: 'Light Music',
     blocks: [tunes('MARCH_6_8', 3), format('hornpipe-and-jig'), format('msr', 2)],
   },
 ]

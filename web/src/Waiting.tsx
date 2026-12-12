@@ -67,12 +67,12 @@ export function PlaceholderRows({ rows = 6 }: { rows?: number }) {
   )
 }
 
-/** A load that failed: one sentence saying what happened, and "Try again" (DESIGN.md). */
+/** A load that failed: one sentence saying what happened, and "Try Again" (DESIGN.md). */
 export function Failed({ message, retry }: { message: string; retry: () => void }) {
   return (
     <div className="failed">
       <p role="alert">{message}</p>
-      <button type="button" className="chip" onClick={retry}>Try again</button>
+      <button type="button" className="chip" onClick={retry}>Try Again</button>
     </div>
   )
 }

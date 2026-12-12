@@ -63,7 +63,7 @@ test('"See what\'s new" opens the list and counts as seen', async () => {
   vi.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, assign })
   render(<InstalledBlocks />)
 
-  await userEvent.click(screen.getByRole('button', { name: "See what's new" }))
+  await userEvent.click(screen.getByRole('button', { name: "See What's New" }))
   expect(assign).toHaveBeenCalledWith('/whats-new')
   expect(localStorage.getItem(SEEN_KEY)).toBe(entry(0).id)
   vi.restoreAllMocks()

@@ -56,7 +56,7 @@ test('the names to review, most added first, with how often and when last', asyn
   expect(within(first).getByRole('textbox', { name: 'Name' })).toHaveValue('Made-up Farewel')
   expect(first).toHaveTextContent('Added 3 times, last on Friday 4 December')
   expect(first).toHaveTextContent('Also typed as Made-up Farewel, The.')
-  expect(screen.getByRole('link', { name: 'Download the names added here' })).toHaveAttribute('href', '/api/tune-names/reviewed.csv')
+  expect(screen.getByRole('link', { name: 'Download the Names Added Here' })).toHaveAttribute('href', '/api/tune-names/reviewed.csv')
 })
 
 test('a name is added to the catalogue spelt right and with its type, and taken off the list', async () => {
@@ -67,7 +67,7 @@ test('a name is added to the catalogue spelt right and with its type, and taken 
   await userEvent.clear(name)
   await userEvent.type(name, 'Made-up Farewell')
   await userEvent.selectOptions(within(row).getByRole('combobox', { name: 'Type' }), 'MARCH_6_8')
-  await userEvent.click(within(row).getByRole('button', { name: 'Add to catalogue' }))
+  await userEvent.click(within(row).getByRole('button', { name: 'Add to Catalogue' }))
 
   expect(writes).toEqual([
     'POST /api/tune-names {"name":"Made-up Farewell","type":"MARCH_6_8"}',
@@ -102,8 +102,8 @@ test('the admin on a wide screen gets a fourth tab, Admin, with both jobs side b
 
   await userEvent.click(await screen.findByRole('tab', { name: 'Admin' }))
   const panel = screen.getByRole('tabpanel', { name: 'Admin' })
-  expect(within(panel).getByRole('region', { name: 'Tune names to review' })).toBeInTheDocument()
-  expect(within(panel).getByRole('region', { name: 'Shared tune lists' })).toBeInTheDocument()
+  expect(within(panel).getByRole('region', { name: 'Tune Names to Review' })).toBeInTheDocument()
+  expect(within(panel).getByRole('region', { name: 'Shared Tune Lists' })).toBeInTheDocument()
   expect(await within(panel).findByRole('listitem', { name: 'Made-up Farewel, 2/4 march' })).toBeInTheDocument()
   expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Practice', 'Dates', 'Account', 'Admin'])
 })
@@ -124,8 +124,8 @@ test('no Admin tab for a piper who isn\'t the admin, nor for the admin on a phon
   await waitFor(() => expect(vi.mocked(fetch).mock.calls.filter(([path]) => path === '/api/account').length).toBeGreaterThan(2))
   expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Practice', 'Dates', 'Account'])
   // The old links at the foot of Settings are gone.
-  expect(screen.queryByRole('button', { name: 'Tune names to review' })).not.toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Shared tune lists' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Tune Names to Review' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Shared Tune Lists' })).not.toBeInTheDocument()
 })
 
 test('the admin reads the shared lists: the file, what the assistant said and proposed', async () => {
@@ -133,13 +133,13 @@ test('the admin reads the shared lists: the file, what the assistant said and pr
   render(<Settings date="2026-12-05" onClose={() => {}} />)
   await userEvent.click(await screen.findByRole('tab', { name: 'Admin' }))
 
-  const lists = screen.getByRole('region', { name: 'Shared tune lists' })
+  const lists = screen.getByRole('region', { name: 'Shared Tune Lists' })
   const row = await within(lists).findByRole('listitem')
   expect(within(row).getByText('tunes.docx')).toBeInTheDocument()
   expect(within(row).getByText('I found 2 tunes.')).toBeInTheDocument()
   expect(within(row).getByText('2 tunes: Made-up Reel (REEL), Made-up Jig (no type)')).toBeInTheDocument()
-  expect(within(row).getByRole('link', { name: 'Download the file' })).toHaveAttribute('href', '/api/admin/shared-lists/4/file')
-  await userEvent.click(within(row).getByRole('button', { name: 'Show the list' }))
+  expect(within(row).getByRole('link', { name: 'Download the File' })).toHaveAttribute('href', '/api/admin/shared-lists/4/file')
+  await userEvent.click(within(row).getByRole('button', { name: 'Show the List' }))
   expect(within(row).getByText(/Made-up Reel\s+Made-up Jig/)).toBeInTheDocument()
 })
 
@@ -150,8 +150,8 @@ test('a name the catalogue has under another type says so, and its type can win,
 
   const row = await screen.findByRole('listitem', { name: 'Made-up Jig Tune, 6/8 march' })
   expect(within(row).getByText('In the catalogue as jig.')).toBeInTheDocument()
-  expect(within(row).getByRole('button', { name: 'Add as another type' })).toBeInTheDocument()
-  await userEvent.click(within(row).getByRole('button', { name: 'Use this type instead' }))
+  expect(within(row).getByRole('button', { name: 'Add as Another Type' })).toBeInTheDocument()
+  await userEvent.click(within(row).getByRole('button', { name: 'Use This Type Instead' }))
 
   await waitFor(() => expect(writes[0]).toBe(
     'POST /api/tune-names {"name":"Made-up Jig Tune","type":"MARCH_6_8","instead":true}'))
