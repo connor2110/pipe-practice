@@ -11,7 +11,7 @@ import { Failed, PlaceholderRows } from '../Waiting'
  * they can be downloaded to add to the private file the catalogue is loaded from. From release 3
  * this is for an admin only.
  */
-export function TuneNameReview({ onClose }: { onClose: () => void }) {
+export function TuneNameReview() {
   const loaded = useLoad(() => Promise.all([api.unlistedNames(), api.tuneTypes()]), 'unlisted')
   // Rows added or dismissed this visit, by their key: they leave the list.
   const [done, setDone] = useState<ReadonlySet<string>>(new Set())
@@ -29,9 +29,9 @@ export function TuneNameReview({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <main className="screen">
-      <button type="button" className="link-button" onClick={onClose}>Back to Settings</button>
-      <h1 className="title">Tune names to review</h1>
+    // A column of the Admin tab (builder note 56): its own heading, and a long list scrolls inside it.
+    <section className="admin-column" aria-label="Tune names to review">
+      <h2 className="block-label group-heading">Tune names to review</h2>
       <p className="secondary">
         Names pipers added that aren't in the catalogue, most added first. Add one to suggest it to
         everyone, putting its spelling or type right first, or dismiss it.
@@ -54,7 +54,7 @@ export function TuneNameReview({ onClose }: { onClose: () => void }) {
         <a className="link-button" href="/api/tune-names/reviewed.csv" download>Download the names added here</a>
       </p>
       <p className="secondary">They live only in this app's database: add them to the catalogue file to keep them.</p>
-    </main>
+    </section>
   )
 }
 
