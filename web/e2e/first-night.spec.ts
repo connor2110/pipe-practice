@@ -126,6 +126,41 @@ test('Advanced: tune keys kept, a warm-up in the plan, played but not logged', a
   await expect(page.getByRole('listitem', { name: 'Doublings: skipped, not logged' })).toBeVisible()
 })
 
+// Builder note 60: on the Account tab no two buttons overlap or sit closer than 8px. The stack runs
+// without sign-in, so the account (signed in, with tune lists shared) is a made-up answer.
+test('the Account tab: one button a row, none touching', async ({ page }) => {
+  await page.route('**/api/account', (route) => route.fulfill({ json: {
+    signInRequired: true, providers: ['google'], signedIn: true, provider: 'GOOGLE', email: 'made-up@example.com',
+    name: 'Made-up Piper', id: 1, admin: false } }))
+  await page.route('**/api/assistant', (route) => route.fulfill({ json: {
+    enabled: true, sharedLists: 2, allowance: { used: 0, limit: 100, left: 100, startsAgain: '2027-01-01' } } }))
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Progress' }).click()
+  await page.getByRole('button', { name: 'Settings' }).first().click()
+  await page.getByRole('tab', { name: 'Account' }).click()
+
+  const panel = page.getByRole('tabpanel', { name: 'Account' })
+  await expect(panel.getByRole('button', { name: 'Delete my account' })).toBeVisible()
+  await expect(panel.getByRole('button', { name: /Delete the tune lists I've shared/ })).toBeVisible()
+  const boxes = await panel.locator('a, button').evaluateAll((all) => all
+    .filter((one) => (one as HTMLElement).offsetParent !== null)
+    .map((one) => {
+      const box = one.getBoundingClientRect()
+      return { name: one.getAttribute('aria-label') ?? one.textContent ?? '', left: box.left, right: box.right,
+        top: box.top, bottom: box.bottom }
+    }))
+  expect(boxes.length).toBeGreaterThanOrEqual(6)
+  for (let i = 0; i < boxes.length; i++) {
+    for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i]
+      const b = boxes[j]
+      // The space between two boxes: how far apart they are on whichever axis separates them.
+      const gap = Math.max(b.left - a.right, a.left - b.right, b.top - a.bottom, a.top - b.bottom)
+      expect(gap, `${a.name} and ${b.name}`).toBeGreaterThanOrEqual(8)
+    }
+  }
+})
+
 /** Between items, the rest from Settings (2:00 unless changed): it shows, and "Skip rest" moves on. */
 async function skipRest(page: Page) {
   const rest = page.getByRole('region', { name: 'Rest' })

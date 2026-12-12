@@ -91,21 +91,40 @@ function InstallPrompt() {
  * install box; on an iPhone, a sheet with Safari's three steps. Nothing where it can't install
  * (or already is).
  */
-export function AddToHomeScreen({ onNotNow }: { onNotNow?: () => void }) {
+export function AddToHomeScreen({ onNotNow, asRow = false }: {
+  onNotNow?: () => void
+  /** As a row of Settings' Account tab (builder note 60): the words left, "Add it" right. */
+  asRow?: boolean
+}) {
   const install = useInstall()
   const [steps, setSteps] = useState(false)
   if (install.way === null) return null
+  const add = (
+    <button type="button" className="chip" onClick={() => {
+      if (install.way === 'prompt') void install.add()
+      else setSteps(true)
+    }}>Add it</button>
+  )
   return (
     <>
-      <p className="tune-name">Put Birl on your home screen</p>
-      <p className="secondary">It opens straight to tonight's session, full screen, and works without a signal.</p>
-      <div className="outlined-pair">
-        <button type="button" className="chip" onClick={() => {
-          if (install.way === 'prompt') void install.add()
-          else setSteps(true)
-        }}>Add it</button>
-        {onNotNow && <button type="button" className="chip" onClick={onNotNow}>Not now</button>}
-      </div>
+      {asRow ? (
+        <>
+          <span className="action-words">
+            <span>Put Birl on your home screen</span>
+            <span className="secondary action-detail">It opens straight to tonight's session, full screen, and works without a signal.</span>
+          </span>
+          {add}
+        </>
+      ) : (
+        <>
+          <p className="tune-name">Put Birl on your home screen</p>
+          <p className="secondary">It opens straight to tonight's session, full screen, and works without a signal.</p>
+          <div className="outlined-pair">
+            {add}
+            {onNotNow && <button type="button" className="chip" onClick={onNotNow}>Not now</button>}
+          </div>
+        </>
+      )}
       {steps && (
         <Sheet title="Add Birl to your home screen" onClose={() => setSteps(false)}>
           <ol className="steps">
