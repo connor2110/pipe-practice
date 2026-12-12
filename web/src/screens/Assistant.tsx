@@ -4,7 +4,7 @@ import {
   api, ApiError, CANT_REACH, type Allowance, type AssistantTurn, type ImportTune, type PlanBlock, type Proposal,
   type ProposalDone, type TonightAsk, type TuneType, type TuneTypeInfo,
 } from '../api'
-import { minutesAndSeconds, typeChip, typeHeading } from '../format'
+import { longDate, minutesAndSeconds, typeChip, typeHeading } from '../format'
 import { useLoad } from '../useLoad'
 import { useOnline } from '../useOnline'
 import { useWide } from '../useWide'
@@ -13,8 +13,8 @@ import { blockDetail, describe, oneItem, planSeconds, type Catalogue } from './P
 
 /** What the server reads (UploadedFile): bigger files are refused here, before they're sent. */
 const MAX_FILE_BYTES = 5 * 1024 * 1024
-export const ACCEPTED_FILES = '.docx,.pdf,.xlsx,.csv,.txt'
-const FILE_TOO_BIG = 'That file is over 5 MB. I can read Word (.docx), PDF, Excel (.xlsx), CSV or plain text files, up to 5 MB.'
+export const ACCEPTED_FILES = '.docx,.pdf,.xlsx,.csv,.txt,.ics'
+const FILE_TOO_BIG = 'That file is over 5 MB. I can read Word (.docx), PDF, Excel (.xlsx), CSV, plain text or calendar (.ics) files, up to 5 MB.'
 /** The server keeps 40 turns of history, each up to 8,000 characters. */
 const HISTORY_TURNS = 40
 const TURN_CHARACTERS = 8000
@@ -192,6 +192,9 @@ function Panel({ allowance, online, open, onAllowance, onChanged, onClose, start
   const [entries, setEntries] = useState<Entry[]>(() => startBlocked === null ? [] : [{ id: 0, who: 'problem', text: startBlocked }])
   const [states, setStates] = useState<Record<string, ProposalState>>({})
   const [chosen, setChosen] = useState<Record<string, Record<string, TuneType>>>({})
+  // On a card of dates, the places the piper has ticked, by proposal (builder note 54); until they
+  // touch a tick, the card's own.
+  const [ticks, setTicks] = useState<Record<string, number[]>>({})
   const [text, setText] = useState('')
   const [file, setFile] = useState<File | null>(null)
   // "Share this list": unticked for each new file, until the piper ticks it.
@@ -325,7 +328,8 @@ function Panel({ allowance, online, open, onAllowance, onChanged, onClose, start
     }
     setStates((now) => ({ ...now, [proposal.id]: { at: 'saving' } }))
     try {
-      const done = await api.applyProposal(proposal.id, chosen[proposal.id] ?? {})
+      const done = await api.applyProposal(proposal.id, chosen[proposal.id] ?? {},
+        proposal.dates ? ticks[proposal.id] ?? ticked(proposal) : undefined)
       setStates((now) => ({ ...now, [proposal.id]: { at: 'done', done } }))
       if (ask && tonight?.open(ask)) {
         onClose()
@@ -427,6 +431,15 @@ function Panel({ allowance, online, open, onAllowance, onChanged, onClose, start
               {entry.proposals.filter((proposal) => proposal.change).map((proposal) => (
                 <Outcome key={proposal.id} state={states[proposal.id]} proposal={proposal} undo={undo}>
                   <ChangePreview proposal={proposal} saving={states[proposal.id]?.at === 'saving'}
+                    onApply={() => void apply(proposal)}
+                    onCancel={() => setStates((now) => ({ ...now, [proposal.id]: { at: 'cancelled' } }))} />
+                </Outcome>
+              ))}
+              {entry.proposals.filter((proposal) => proposal.dates).map((proposal) => (
+                <Outcome key={proposal.id} state={states[proposal.id]} proposal={proposal} undo={undo}>
+                  <DatesPreview proposal={proposal} ticks={ticks[proposal.id] ?? ticked(proposal)}
+                    saving={states[proposal.id]?.at === 'saving'}
+                    onTicks={(now) => setTicks((all) => ({ ...all, [proposal.id]: now }))}
                     onApply={() => void apply(proposal)}
                     onCancel={() => setStates((now) => ({ ...now, [proposal.id]: { at: 'cancelled' } }))} />
                 </Outcome>
@@ -729,6 +742,59 @@ function ChangesPreview({ proposal, types, saving, onApply, onCancel }: {
  * A change that needs a yes (DESIGN.md): exactly what will change, naming the tunes, then the
  * action ("Pause 3 tunes") and "Don't". What it can't do, the assistant says in its own words.
  */
+/** The places of a card's dates that are ticked as proposed. */
+function ticked(proposal: Proposal): number[] {
+  return (proposal.dates?.dates ?? []).flatMap((date, place) => date.ticked ? [place] : [])
+}
+
+/**
+ * Dates to be ready for to add (builder note 54; DESIGN.md, "From a calendar"): each with its name
+ * and date and a tick the piper can clear (or set, on one the assistant wasn't sure of); the
+ * piper's own left out and named. Nothing is saved until they confirm, and Undo takes them all back.
+ */
+function DatesPreview({ proposal, ticks, saving, onTicks, onApply, onCancel }: {
+  proposal: Proposal
+  ticks: number[]
+  saving: boolean
+  onTicks: (ticks: number[]) => void
+  onApply: () => void
+  onCancel: () => void
+}) {
+  const dates = proposal.dates
+  if (!dates) return null
+  const count = ticks.length
+  const action = count === 0 ? 'Add the dates' : `Add ${count} ${count === 1 ? 'date' : 'dates'}`
+  return (
+    <div className="assistant-preview">
+      <section className="assistant-card" aria-label="Dates to add">
+        <h3 className="assistant-card-title">Dates to be ready for</h3>
+        {dates.dates.length > 0 && (
+          <ul className="hairline-list">
+            {dates.dates.map((date, place) => (
+              <li key={`${date.day}-${date.name}`} className="assistant-row">
+                <label className="date-tick">
+                  <input type="checkbox" checked={ticks.includes(place)} disabled={saving}
+                    onChange={(event) => onTicks(event.target.checked
+                      ? [...ticks, place].sort((a, b) => a - b) : ticks.filter((one) => one !== place))} />
+                  <span className="tune-name">{date.name}</span>
+                  <span className="secondary figures">{longDate(date.day)}</span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        )}
+        {dates.alreadyHave.length > 0 && (
+          <p className="secondary">Already yours: {dates.alreadyHave.join('; ')}</p>
+        )}
+      </section>
+      <div className="assistant-actions">
+        <button type="button" className="primary-button" disabled={saving || count === 0} onClick={onApply}>{action}</button>
+        <button type="button" className="chip" disabled={saving} onClick={onCancel}>Don&apos;t</button>
+      </div>
+    </div>
+  )
+}
+
 function RotationPreview({ proposal, saving, onApply, onCancel }: {
   proposal: Proposal
   saving: boolean

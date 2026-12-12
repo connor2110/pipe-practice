@@ -70,7 +70,13 @@ public class Proposals {
      * of the three, by kind).
      */
     public record Proposal(UUID id, String kind, TuneImport tunes, PlanProposal plan, RotationProposal rotation,
-            TuneChanges changes, PiperChanges.Change change, TonightChanges.TonightAsk tonight) {
+            TuneChanges changes, PiperChanges.Change change, TonightChanges.TonightAsk tonight,
+            DateChanges.DatesProposal dates) {
+
+        public Proposal(UUID id, String kind, TuneImport tunes, PlanProposal plan, RotationProposal rotation,
+                TuneChanges changes, PiperChanges.Change change, TonightChanges.TonightAsk tonight) {
+            this(id, kind, tunes, plan, rotation, changes, change, tonight, null);
+        }
 
         public Proposal(UUID id, String kind, TuneImport tunes, PlanProposal plan, RotationProposal rotation,
                 TuneChanges changes, PiperChanges.Change change) {
@@ -150,11 +156,14 @@ public class Proposals {
     private final SetFormatChanges setsAndFormats;
     private final LogChanges logChanges;
     private final TonightChanges tonight;
+    private final DateChanges dates;
 
     Proposals(ProposalRepository proposals, TuneService tunes, TuneRepository stored, FixedSetRepository fixedSets,
             PracticeSessionRepository sessions, PlanService plans, UnlistedTuneNames catalogue, ObjectMapper json,
-            PlanLength planLength, PiperChanges more, SetFormatChanges setsAndFormats, LogChanges logChanges, TonightChanges tonight) {
+            PlanLength planLength, PiperChanges more, SetFormatChanges setsAndFormats, LogChanges logChanges, TonightChanges tonight,
+            DateChanges dates) {
         this.more = more;
+        this.dates = dates;
         this.planLength = planLength;
         this.tonight = tonight;
         this.logChanges = logChanges;
@@ -364,9 +373,22 @@ public class Proposals {
      */
     @Transactional
     public Done apply(UUID id, Map<String, TuneType> chosen) {
+        return apply(id, chosen, null);
+    }
+
+    /**
+     * @param chosen the types the piper picked for tunes that needed one (a card of tunes)
+     * @param ticked the dates the piper left ticked, by their places on a card of dates; null for
+     *     the card as proposed
+     */
+    @Transactional
+    public Done apply(UUID id, Map<String, TuneType> chosen, java.util.Set<Integer> ticked) {
         ProposalEntity proposal = find(id);
         if (proposal.isApplied()) {
             throw new ConflictException("That's already done");
+        }
+        if (DateChanges.handles(proposal.getKind())) {
+            return dates.apply(proposal, ticked);
         }
         if (PiperChanges.handles(proposal.getKind())) {
             return more.apply(proposal);
@@ -553,6 +575,9 @@ public class Proposals {
         }
         if (TonightChanges.handles(proposal.getKind())) {
             return tonight.undo(proposal);
+        }
+        if (DateChanges.handles(proposal.getKind())) {
+            return dates.undo(proposal);
         }
         if (proposal.getKind().equals(SET_ROTATION)) {
             return undoRotation(proposal);

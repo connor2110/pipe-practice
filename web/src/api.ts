@@ -436,8 +436,13 @@ export interface TuneRetype {
 export interface Proposal {
   id: string
   kind: 'ADD_TUNES' | 'ADD_PLAN' | 'CHANGE_PLAN' | 'SET_ROTATION' | 'CHANGE_TUNES' | 'ARCHIVE' | 'PLAN_ORDER' | 'SETTINGS'
-    | 'FIXED_SETS' | 'FORMATS' | 'LOG' | 'TONIGHT'
+    | 'FIXED_SETS' | 'FORMATS' | 'LOG' | 'TONIGHT' | 'ADD_DATES' | 'CHANGE_DATE'
   tunes: { tunes: ImportTune[]; alreadyHave: string[] } | null
+  /**
+   * Dates to be ready for to add (builder note 54), each ticked unless the assistant wasn't sure it's
+   * an event to be ready for; and the piper's own, left out.
+   */
+  dates?: { dates: { name: string; day: string; ticked: boolean }[]; alreadyHave: string[] } | null
   /** Tunes to rename or retype, each with how it is now. */
   changes?: { tunes: TuneRetype[] } | null
   /**
@@ -546,8 +551,9 @@ export const api = {
   assistant: () => call<AssistantStatus>('/assistant'),
   askAssistant: (message: AssistantMessage) =>
     call<AssistantReply>('/assistant/messages', { method: 'POST', body: JSON.stringify(message) }),
-  applyProposal: (id: string, chosen: Record<string, TuneType> = {}) =>
-    call<ProposalDone>(`/assistant/proposals/${id}/apply`, { method: 'POST', body: JSON.stringify({ chosen }) }),
+  /** `dates`: the places of the dates left ticked on a card of dates; left out, the card as proposed. */
+  applyProposal: (id: string, chosen: Record<string, TuneType> = {}, dates?: number[]) =>
+    call<ProposalDone>(`/assistant/proposals/${id}/apply`, { method: 'POST', body: JSON.stringify({ chosen, dates }) }),
   deleteSharedLists: () => call<{ deleted: number }>('/assistant/shared-lists', { method: 'DELETE' }),
   undoProposal: (id: string) => call<ProposalDone>(`/assistant/proposals/${id}/undo`, { method: 'POST', body: '{}' }),
   saveSettings: (settings: Settings, version = settings.version) =>

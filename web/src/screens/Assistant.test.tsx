@@ -178,6 +178,54 @@ test('pausing names the tunes, with the action and "Don\'t", and is saved on a y
   expect(await within(panel).findByText('Paused 2 tunes.')).toBeInTheDocument()
 })
 
+// Builder note 54: dates from a calendar or from words, one card with a tick each; the piper's own
+// left out and named; an unsure one unticked; the ticks left go with the yes.
+test('dates to add are one card with a tick each, and the ticks left go with the yes', async () => {
+  replies.push(() => Response.json({
+    text: 'I found 3 dates. I left out the weekly practice, and left the band dinner unticked.', stoppedEarly: false,
+    allowance,
+    proposals: [{ id: 'p-dates', kind: 'ADD_DATES', tunes: null, plan: null, dates: {
+      dates: [
+        { name: 'Made-up Spring Games', day: '2027-03-14', ticked: true },
+        { name: 'Made-up Band Dinner', day: '2027-04-02', ticked: false },
+        { name: 'Made-up Summer Contest', day: '2027-06-20', ticked: true },
+      ],
+      alreadyHave: ['Made-up Winter Competition, 12 February 2027'],
+    } }],
+  }))
+  const panel = await openIt()
+  await userEvent.type(within(panel).getByLabelText('Message'), "Here's my season{Enter}")
+
+  const card = await within(panel).findByRole('region', { name: 'Dates to add' })
+  const ticks = within(card).getAllByRole('checkbox')
+  expect(ticks.map((tick) => (tick as HTMLInputElement).checked)).toEqual([true, false, true])
+  expect(within(card).getByText('Sunday 14 March')).toBeInTheDocument()
+  expect(within(card).getByText('Already yours: Made-up Winter Competition, 12 February 2027')).toBeInTheDocument()
+  expect(within(panel).getByRole('button', { name: 'Add 2 dates' })).toBeInTheDocument()
+
+  // Spring cleared, the dinner ticked.
+  await userEvent.click(within(card).getByRole('checkbox', { name: /Made-up Spring Games/ }))
+  await userEvent.click(within(card).getByRole('checkbox', { name: /Made-up Band Dinner/ }))
+  await userEvent.click(within(panel).getByRole('button', { name: 'Add 2 dates' }))
+
+  await waitFor(() => expect(calls.find((call) => call.path === '/api/assistant/proposals/p-dates/apply')?.body)
+    .toEqual({ chosen: {}, dates: [1, 2] }))
+})
+
+test('with every date unticked, nothing can be added', async () => {
+  replies.push(() => Response.json({
+    text: 'One date.', stoppedEarly: false, allowance,
+    proposals: [{ id: 'p-one', kind: 'ADD_DATES', tunes: null, plan: null, dates: {
+      dates: [{ name: 'Made-up Games', day: '2027-03-14', ticked: true }], alreadyHave: [] } }],
+  }))
+  const panel = await openIt()
+  await userEvent.type(within(panel).getByLabelText('Message'), "I've got the games on 14 March{Enter}")
+
+  const card = await within(panel).findByRole('region', { name: 'Dates to add' })
+  await userEvent.click(within(card).getByRole('checkbox'))
+  expect(within(panel).getByRole('button', { name: 'Add the dates' })).toBeDisabled()
+})
+
 test('when the list and the catalogue disagree, the piper picks between the two types with buttons', async () => {
   replies.push(() => Response.json({
     text: 'Your list has Made-up Skye under 12/8 Jigs; the catalogue has it as a reel. Which do you want?',

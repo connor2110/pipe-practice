@@ -314,3 +314,36 @@ test('Save is on Practice alone, and saving there leaves the dates alone', async
   await waitFor(() => expect(saved).toEqual([expect.objectContaining({
     datesSeparately: true, targetDate: '2026-12-20', targetName: 'Christmas concert' })]))
 })
+
+// Builder note 54, part 3: "Send a calendar" on the Dates tab, with the assistant on, sends the file
+// to the assistant, whose dates card then adds them; without the assistant it isn't offered.
+test('"Send a calendar" sends the file to the assistant, and only with the assistant on', async () => {
+  const sent: unknown[] = []
+  const fallback = vi.mocked(fetch).getMockImplementation()
+  vi.mocked(fetch).mockImplementation(async (path, init) => {
+    if (path === '/api/assistant') {
+      return Response.json({ enabled: true, allowance: { used: 0, limit: 100, left: 100, startsAgain: '2027-01-01' } })
+    }
+    if (path === '/api/assistant/messages') {
+      sent.push(JSON.parse(String(init?.body)))
+      return Response.json({ text: 'I found no dates in that file.', stoppedEarly: false, proposals: [],
+        allowance: { used: 1, limit: 100, left: 99, startsAgain: '2027-01-01' } })
+    }
+    if (fallback === undefined) throw new Error('No made-up server')
+    return fallback(path as string, init)
+  })
+  render(<Settings date="2026-12-05" onClose={vi.fn()} initialTab="dates" />)
+
+  await userEvent.upload(await screen.findByLabelText('Calendar'),
+    new File(['BEGIN:VCALENDAR\nEND:VCALENDAR'], 'season.ics', { type: 'text/calendar' }))
+
+  expect(await screen.findByText('I found no dates in that file.')).toBeInTheDocument()
+  expect(sent).toEqual([expect.objectContaining({ file: expect.objectContaining({ name: 'season.ics' }) })])
+})
+
+test('no "Send a calendar" without the assistant', async () => {
+  render(<Settings date="2026-12-05" onClose={vi.fn()} initialTab="dates" />)
+  await screen.findByRole('button', { name: 'Add a date' })
+  await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([path]) => path === '/api/assistant')).toBe(true))
+  expect(screen.queryByRole('button', { name: 'Send a calendar' })).not.toBeInTheDocument()
+})

@@ -346,11 +346,12 @@ public class PiperChanges {
             }
             default -> {
                 SettingsProposal change = json.readValue(proposal.getPayload(), SettingsProposal.class);
-                if (!settings.get().equals(change.before())) {
+                boolean dates = changesTheDate(change);
+                if (!asCompared(settings.get(), dates).equals(asCompared(change.before(), dates))) {
                     // Changed since it was proposed (on another device, say): nothing done (builder note 50).
                     throw new ConflictException(io.github.connor2110.pipepractice.api.Versions.CHANGED);
                 }
-                settings.replace(change.after());
+                settings.replace(dates ? change.after() : withoutDates(change.after()));
                 yield new Proposals.Done("Changed your settings.", 1, List.of());
             }
         };
@@ -381,12 +382,13 @@ public class PiperChanges {
             }
             default -> {
                 SettingsProposal change = json.readValue(proposal.getPayload(), SettingsProposal.class);
+                boolean dates = changesTheDate(change);
                 // The settings as the yes left them, whatever their version (a save is a new one).
-                if (!unversioned(settings.get()).equals(unversioned(change.after()))) {
+                if (!asCompared(settings.get(), dates).equals(asCompared(change.after(), dates))) {
                     yield new Proposals.Done("You've changed your settings since, so I've left them as they are.", 0,
                             List.of());
                 }
-                settings.replace(change.before());
+                settings.replace(dates ? change.before() : withoutDates(change.before()));
                 yield new Proposals.Done("Put your settings back as they were.", 1, List.of());
             }
         };
@@ -414,6 +416,28 @@ public class PiperChanges {
         } catch (ResponseStatusException refused) {
             return Optional.of(Objects.requireNonNullElse(refused.getReason(), "Birl refused that"));
         }
+    }
+
+    /**
+     * Whether a settings card changed the date to be ready for: only one proposed before the dates
+     * had tools of their own (builder note 54) can. Any other leaves the dates alone, as they now
+     * change one at a time, so the date in charge moving since (another date added, or this one
+     * passed) neither refuses it nor is undone by it (drone's review of #171).
+     */
+    private static boolean changesTheDate(SettingsProposal change) {
+        return !Objects.equals(change.before().targetDate(), change.after().targetDate())
+                || !Objects.equals(change.before().targetName(), change.after().targetName());
+    }
+
+    /** The settings as a card compares them: without their version, and without the date unless it changes it. */
+    private static SettingsBody asCompared(SettingsBody body, boolean dates) {
+        return dates ? unversioned(body) : unversioned(withoutDates(body));
+    }
+
+    /** The settings, saved without touching the dates (SettingsService: datesSeparately). */
+    private static SettingsBody withoutDates(SettingsBody body) {
+        return new SettingsBody(body.usualMinutes(), null, null, body.usualLengths(), body.piobaireachdLengths(),
+                body.advanced(), body.tuneKeys(), body.restSeconds(), body.version(), Boolean.TRUE);
     }
 
     /** The settings without their version, to compare what they hold. */

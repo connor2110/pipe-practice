@@ -108,9 +108,6 @@ class MoreTools {
         Map<String, Object> properties = new LinkedHashMap<>();
         properties.put("usualMinutes", nullable("integer", "The usual session length in minutes; null keeps it"));
         properties.put("restSeconds", nullable("integer", "The rest between items, 0 to 600 in steps of 30; null keeps it"));
-        properties.put("targetDate", nullable("string", "A date to be ready for, YYYY-MM-DD; null keeps it"));
-        properties.put("targetName", nullable("string", "That date's name, such as \"Winter competition\"; null keeps it"));
-        properties.put("clearTarget", Map.of("type", "boolean", "description", "true to remove the date to be ready for"));
         properties.put("advanced", nullable("boolean", "Advanced (focus tunes, timed blocks, tune keys); null keeps it"));
         properties.put("tuneKeys", nullable("boolean", "Tune keys, under Advanced; null keeps it"));
         properties.put("usualLengths", Schemas.arrayOf(length, "A new tune's usual length by type; empty keeps them"));
@@ -118,7 +115,8 @@ class MoreTools {
             @Override
             public Tool definition() {
                 return Schemas.looseTool("propose_settings", "Proposes changing the piper's settings (get_settings shows them). "
-                        + "Give only what changes. Saves nothing: the piper confirms.", properties);
+                        + "Give only what changes. Not the dates to be ready for: propose_dates and propose_date_change. "
+                        + "Saves nothing: the piper confirms.", properties);
             }
 
             @Override
@@ -129,13 +127,11 @@ class MoreTools {
                             TuneType.valueOf(String.valueOf(one.get("type"))),
                             one.get("seconds") instanceof Number seconds ? seconds.intValue() : null));
                 }
-                String date = input.get("targetDate") instanceof String text && !text.isBlank() ? text : null;
+                // The dates to be ready for have tools of their own (DateTools; builder note 54).
                 return changes.proposeSettings(new PiperChanges.SettingsAsked(
                         input.get("usualMinutes") instanceof Number minutes ? minutes.intValue() : null,
                         input.get("restSeconds") instanceof Number rest ? rest.intValue() : null,
-                        date == null ? null : parse(date),
-                        input.get("targetName") instanceof String name && !name.isBlank() ? name : null,
-                        Boolean.TRUE.equals(input.get("clearTarget")),
+                        null, null, false,
                         input.get("advanced") instanceof Boolean on ? on : null,
                         input.get("tuneKeys") instanceof Boolean on ? on : null,
                         lengths.isEmpty() ? null : lengths));

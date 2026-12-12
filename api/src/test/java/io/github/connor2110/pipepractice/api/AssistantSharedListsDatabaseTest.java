@@ -26,18 +26,34 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 @DatabaseTest
 class AssistantSharedListsDatabaseTest {
 
+    /** A tune proposed from a list. */
+    static final String TUNES = """
+            {"type": "tool_use", "id": "toolu_1", "name": "propose_tunes", "input": {"tunes": [
+              {"name": "Made-up Reel", "type": "REEL", "typeFromList": true}]}}""";
+    /** A date proposed from a calendar: for a day still to come, whenever the test runs. */
+    static final String DATES = """
+            {"type": "tool_use", "id": "toolu_2", "name": "propose_dates", "input": {"dates": [
+              {"name": "Made-up Games", "day": "%s", "sure": true}]}}""".formatted(java.time.LocalDate.now().plusDays(40));
+
+    /** What the stand-in proposes from the next file, before it answers in words: tool uses, comma-separated. */
+    static volatile String proposing = TUNES;
+
     @TestConfiguration
     static class StandIn {
         @Bean
         @Primary
         AssistantModel standInClaude() {
             return params -> {
+                // A message's first call proposes; the next (after the tool results) answers.
+                boolean first = params.messages().size() == 1;
+                String content = first ? "[" + proposing + "]" : "[{\"type\": \"text\", \"text\": \"I found 1 tune.\"}]";
+                boolean tools = content.contains("tool_use");
                 try {
                     return ObjectMappers.jsonMapper().readValue("""
                             {"id": "msg_made_up", "type": "message", "role": "assistant", "model": "claude-haiku-5-5",
-                             "content": [{"type": "text", "text": "I found 1 tune."}], "stop_reason": "end_turn",
+                             "content": %s, "stop_reason": "%s",
                              "stop_sequence": null, "usage": {"input_tokens": 100, "output_tokens": 10}}
-                            """, Message.class);
+                            """.formatted(content, tools ? "tool_use" : "end_turn"), Message.class);
                 } catch (Exception e) {
                     throw new IllegalStateException(e);
                 }
@@ -54,6 +70,7 @@ class AssistantSharedListsDatabaseTest {
     @BeforeEach
     void startEmpty() {
         Tables.empty(jdbc);
+        proposing = TUNES;
     }
 
     private MvcTestResult send(String fileName, String content, Boolean share) {
@@ -94,6 +111,23 @@ class AssistantSharedListsDatabaseTest {
 
         assertThat(reply).hasStatusOk().bodyJson().extractingPath("$.text").isEqualTo("I found 1 tune.");
         assertThat(jdbc.queryForList("SELECT text FROM shared_tune_list", String.class)).containsExactly("Made-up Reel");
+    }
+
+    // Builder note 54: kept only when the answer proposed tunes; a calendar, never.
+    @Test
+    void aCalendarIsNeverKeptAndNorIsAFileNothingWasProposedFrom() {
+        proposing = DATES;
+        assertThat(send("Season.txt", "Made-up Games, 21 January", true)).hasStatusOk();
+        // Tunes and dates from one file: it holds dates, so it may hold other people's names.
+        proposing = TUNES + ", " + DATES.replace("toolu_2", "toolu_3");
+        assertThat(send("Season and tunes.csv", "Made-up Reel\nMade-up Games, 21 January", true)).hasStatusOk();
+        // A calendar file, even if only tunes came of it.
+        proposing = TUNES;
+        assertThat(send("Season.ics", "BEGIN:VCALENDAR\nEND:VCALENDAR", true)).hasStatusOk();
+        // Nothing proposed at all.
+        proposing = "{\"type\": \"text\", \"text\": \"Nothing here.\"}";
+        assertThat(send("Notes.txt", "Nothing to add", true)).hasStatusOk();
+        assertThat(kept()).isZero();
     }
 
     @Test

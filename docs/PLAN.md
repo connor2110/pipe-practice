@@ -805,8 +805,20 @@ Decided by Connor on 5 Dec 2026, going through the builder's questions:
   and the same name bar case and spaces is refused as a second copy. Tonight's report names the
   date in charge and the next one inside its fortnight. `settings.target_date` and `target_name`
   stay, filled with the date in charge (today, UK time), so the release before keeps working: a
-  settings save from it with another date changes the date in charge, with none removes it, and
-  with none in charge adds it. They go in a later release.
+  settings save from it adds its date when none is in charge and changes nothing when it's one the
+  piper has, but one that would change or remove the date in charge is refused as changed on
+  another device (it may have been, and the settings' version no longer moves with the dates), so
+  the piper reloads. They go in a later release. The Dates tab lists them, each change saving
+  itself, and Tonight says "Then Christmas concert, 3 days later" when another falls in the same
+  fortnight.
+  Then the assistant: `list_dates`, `propose_dates` (one card with a tick each, from words or a
+  calendar; one it isn't sure of goes in unticked; the piper's own left out and counted) and
+  `propose_date_change` (change or remove one), each confirmed and undone like every proposal;
+  the settings tool no longer sets a date. A calendar guide goes with every file, as the import
+  guide does, and .ics files are read as text. "Share this list" keeps a copy only of a file
+  the answer proposed tunes and no dates from, and never a .ics: a calendar can hold other
+  people's names and places. The privacy notice's "any file you send it, such as a tune list"
+  already covers a calendar sent to Anthropic. Eight model-test cases (MODEL-TEST.md).
 
 ## 10. Open questions
 

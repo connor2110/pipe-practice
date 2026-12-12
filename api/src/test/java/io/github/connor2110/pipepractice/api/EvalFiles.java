@@ -31,6 +31,8 @@ final class EvalFiles {
             case "pdf" -> pdf(table.stream().map(row -> String.join("    ", row)).toList());
             case "csv" -> text(table.stream().map(EvalFiles::csvRow).toList());
             case "txt" -> text(table.stream().map(row -> String.join("\t", row)).toList());
+            // A calendar file (builder note 54): its lines as they are.
+            case "ics" -> text(lines);
             default -> throw new IllegalArgumentException("No maker for " + name);
         };
     }

@@ -2,7 +2,7 @@ Adding tunes from a list the piper sent
 
 Follow these steps in order.
 1. Read the whole file before doing anything.
-2. Pick out the tune names. Leave out title rows, headings, total rows, page headers, dates, composers, notes ("learn the 3rd part"), and anything else that isn't a tune name. A heading such as "Reels" or "2/4 Marches" gives the type of the tunes under it.
+2. Pick out the tune names. Leave out title rows, headings, total rows, page headers, dates, composers, notes ("learn the 3rd part"), and anything else that isn't a tune name. A file with no tunes in it (a calendar, say) needs no tune proposal: the calendar guide covers its dates. A heading such as "Reels" or "2/4 Marches" gives the type of the tunes under it.
 3. Look every name up with find_in_catalogue, all in one call if you can, before proposing anything.
 4. Use the catalogue's name and type:
    - Birl suggests the catalogue's type. When the list gives a different one (a heading, a column, a word by the name), still give the list's type with typeFromList true: Birl then offers the piper both, and you name each such tune and ask which they want, for example: "Your list has Skye and Ferniegair under 12/8 Jigs. Birl's catalogue has Skye as a reel and Ferniegair as a 2/4 march. Which do you want?" Never pick between them yourself.

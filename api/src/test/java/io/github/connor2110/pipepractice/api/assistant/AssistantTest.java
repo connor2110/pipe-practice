@@ -231,7 +231,7 @@ class AssistantTest {
     }
 
     @Test
-    void aFileBringsTheImportGuideAfterTheCachedInstructionsAndCacheFiguresAreCounted() {
+    void aFileBringsTheImportAndCalendarGuidesAfterTheCachedInstructionsAndCacheFiguresAreCounted() {
         claude.replies.add(message("end_turn", "[{\"type\": \"text\", \"text\": \"Found them.\"}]",
                 ", \"cache_creation_input_tokens\": 3000, \"cache_read_input_tokens\": 0"));
         UploadedFile file = UploadedFile.read("tunes.txt", java.util.Base64.getEncoder().encodeToString(
@@ -240,12 +240,16 @@ class AssistantTest {
         Assistant.Reply reply = assistant(claude).answer(List.of(), "Add these", file);
 
         JsonNode system = body(claude.requests.get(0)).get("system");
-        assertThat(system).hasSize(3);
+        assertThat(system).hasSize(4);
         assertThat(system.get(0).get("cache_control").get("type").asText()).isEqualTo("ephemeral");
         assertThat(system.get(1).get("text").asText()).startsWith("Today is ");
         assertThat(system.get(2).get("text").asText()).isEqualTo(Assistant.IMPORT_GUIDE)
                 .startsWith("Adding tunes from a list the piper sent").contains("A bare 6/8 is a march").doesNotContain("[Gap");
         assertThat(system.get(2).has("cache_control")).isFalse();
+        // Builder note 54: a file may be a calendar, so its guide goes with every file too.
+        assertThat(system.get(3).get("text").asText()).isEqualTo(Assistant.CALENDAR_GUIDE)
+                .startsWith("Adding dates from a calendar the piper sent").contains("RRULE").contains("sure false");
+        assertThat(system.get(3).has("cache_control")).isFalse();
         assertThat(reply.usage()).isEqualTo(new Assistant.Usage(100, 20, 1, 3000, 0));
     }
 

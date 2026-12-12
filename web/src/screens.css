@@ -1563,3 +1563,15 @@
 .whats-new-tag {
   margin-left: 8px;
 }
+
+/* A date on the assistant's card of dates (builder note 54): its tick, its name, then its day. */
+.date-tick {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  width: 100%;
+}
+
+.date-tick .figures {
+  margin-left: auto;
+}
