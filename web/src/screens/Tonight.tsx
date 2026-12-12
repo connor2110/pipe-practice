@@ -515,7 +515,7 @@ function ItemBlock({ item, index, log, upNext, dropped, repeats, onToggleDrop, r
     <li className={`item-block${dropped ? ' dropped' : ''}`}>
       {restBefore > 0 && <p className="rest-line secondary figures">Rest {minutesAndSeconds(restBefore)}</p>}
       <div className="item-heading">
-        <span className="block-label item-heading">{item.name}</span>
+        <span className="block-label type-heading">{item.name}</span>
         {upNext && <span className="tag tag-gold">Up next</span>}
         {dropped && <span className="visually-hidden">(suggested for dropping)</span>}
         <span className="secondary figures item-time">{minutesAndSeconds(item.lengthSeconds)}</span>
