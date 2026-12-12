@@ -814,6 +814,15 @@ Decided by Connor on 5 Dec 2026, going through the builder's questions:
   assistant message at a time for each piper: another sent while one is being answered is
   refused, and takes nothing from the month's allowance. Kept in the API's memory, which is right
   while there's one API container. Only with sign-in on, as on the server.
+- **Send Feedback** (asked for by Connor, 12 Dec 2026; builder note 63). A row on the Account
+  tab opens one text box (2,000 characters); it goes with the piper's account, so Connor sees
+  their name and email and can reply, and the app's version, and nothing from their tunes or log.
+  At most 5 a day. Kept in `feedback` (V28): in the data download, gone with the account. Connor
+  reads it in the Admin tab, newest first, as plain text, and marks each done (kept, read). Nothing
+  goes to the assistant or out of Birl, and no email is sent. Off (a 404, and no row in the app)
+  unless BIRL_FEEDBACK is set, as the Admin tab's pipers were; not to be set on the live site until
+  the privacy notice says Birl keeps it (Connor's words awaited). Its What's New entry goes in when
+  it's switched on.
 - **Capitals** (Connor, 12 Dec 2026, from using the live app; builder note 62; and on buttons,
   "Yes, buttons too"). A title, heading, setting name, button or chip has a capital on every word
   ("Rest Between Items", "Start Playing"), except the small joining words (a, an, the, and, or, of,

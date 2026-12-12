@@ -41,6 +41,8 @@ public class AccountData {
                                    FROM usual_length u WHERE u.account_id = ?1),
                   'piobaireachdLengths', (SELECT coalesce(jsonb_agg(to_jsonb(p) - 'id' - 'account_id' ORDER BY p.size), '[]')
                                           FROM piobaireachd_length p WHERE p.account_id = ?1),
+                  'feedback', (SELECT coalesce(jsonb_agg(to_jsonb(fb) - 'account_id' ORDER BY fb.sent_at, fb.id), '[]')
+                               FROM feedback fb WHERE fb.account_id = ?1),
                   'datesToBeReadyFor', (SELECT coalesce(jsonb_agg(to_jsonb(d) - 'account_id' ORDER BY d.day, d.id), '[]')
                                         FROM ready_date d WHERE d.account_id = ?1),
                   'tunes', (SELECT coalesce(jsonb_agg(to_jsonb(t) - 'account_id' ORDER BY t.id), '[]')
@@ -87,7 +89,7 @@ public class AccountData {
     @Transactional
     public void delete(long account) {
         for (String table : new String[] {"practice_session", "session_plan", "fixed_set", "format", "tune", "settings",
-                "usual_length", "piobaireachd_length", "ready_date"}) {
+                "usual_length", "piobaireachd_length", "ready_date", "feedback"}) {
             jdbc.update("DELETE FROM " + table + " WHERE account_id = ?", account);
         }
         jdbc.update("DELETE FROM account WHERE id = ?", account);

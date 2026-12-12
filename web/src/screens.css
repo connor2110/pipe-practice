@@ -1713,3 +1713,26 @@
 .block-label.type-heading {
   color: var(--text);
 }
+
+/* Send Feedback (builder note 63): the box, its count, and Connor's list in the Admin tab, where
+   the words keep the piper's own lines. */
+.feedback-box {
+  width: 100%;
+  min-height: 180px;
+  resize: vertical;
+}
+
+.feedback-count {
+  margin-top: 4px;
+  text-align: right;
+}
+
+.admin-feedback {
+  margin-top: 24px;
+}
+
+.feedback-words {
+  margin: 0 0 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
