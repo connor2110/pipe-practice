@@ -228,6 +228,13 @@ still only compared with other sets.
   to Progress. In the running order, an item holding a tune that still needs a play
   says so in a line of small text under it.
 
+## What's new (11 Dec 2026)
+
+After an update, Tonight's overview shows one block, styled like "A new version of Birl is
+ready": "New in Birl", one plain sentence, "See what's new" and "OK". Shown once, gone after
+OK, never on the playing screen. The full list is a screen of dated sentences, newest first,
+also reached from the Account tab. Canvas screens: `TonightNew`, `WhatsNew`.
+
 ## Empty and odd states
 
 The tone is plain and never scolds. None of these use gold.
