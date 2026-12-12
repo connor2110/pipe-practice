@@ -14,6 +14,10 @@ export interface WhatsNewEntry {
 }
 
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
+  { id: 'gold-accent', date: '2026-12-12',
+    text: 'A touch of gold now marks where you are: the page, the tab and your streak.' },
+  { id: 'account-rows', date: '2026-12-12',
+    text: "Settings' Account tab has one button a row, so nothing's too close to tap." },
   { id: 'dates-from-a-calendar', date: '2026-12-12',
     text: 'Send the assistant a calendar, or tell it a date, and it adds your competitions for you.' },
   { id: 'several-dates', date: '2026-12-12',

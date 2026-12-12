@@ -30,12 +30,12 @@ export function Repertoire({ date }: { date: string }) {
 
   if (loaded.state === 'loading') {
     // A list loading: placeholder rows, no loader (DESIGN.md).
-    return <main className="screen" aria-busy="true"><h1 className="title">Repertoire</h1><PlaceholderRows /></main>
+    return <main className="screen" aria-busy="true"><h1 className="title main-title">Repertoire</h1><PlaceholderRows /></main>
   }
   if (loaded.state === 'failed') {
     return (
       <main className="screen">
-        <h1 className="title">Repertoire</h1>
+        <h1 className="title main-title">Repertoire</h1>
         <Failed message={loaded.message} retry={loaded.retry} />
       </main>
     )
@@ -68,7 +68,7 @@ export function Repertoire({ date }: { date: string }) {
     <p role="alert">Couldn't load your fixed sets just now. Your tunes are all here; try again in a moment.</p>
   )
   if (editing?.kind === 'set' && (fixedSets === null || tunes === null)) {
-    return <main className="screen"><h1 className="title">Repertoire</h1>{setsMissing}</main>
+    return <main className="screen"><h1 className="title main-title">Repertoire</h1>{setsMissing}</main>
   }
   if (editing?.kind === 'set' && fixedSets !== null && tunes !== null) {
     const set = fixedSets.find((s) => s.id === editing.id) ?? null
@@ -82,7 +82,7 @@ export function Repertoire({ date }: { date: string }) {
   if (progress.tunes.length === 0) {
     return (
       <main className="screen">
-        <h1 className="title">Repertoire</h1>
+        <h1 className="title main-title">Repertoire</h1>
         <p className="tune-name">No tunes yet.</p>
         <p className="secondary">Add the tunes you play, and Birl will share your practice out between them.</p>
         {addTune('Add a tune')}
@@ -93,7 +93,7 @@ export function Repertoire({ date }: { date: string }) {
   return (
     <main className="screen">
       <div className="title-row">
-        <h1 className="title">Repertoire</h1>
+        <h1 className="title main-title">Repertoire</h1>
         {filter === 'SETS'
           ? <button type="button" className="chip add-tune" onClick={() => setEditing({ kind: 'set', id: null })}>Add a set</button>
           : addTune('Add tune')}

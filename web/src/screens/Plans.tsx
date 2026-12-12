@@ -36,12 +36,12 @@ export function Plans({ date, buildOwn = false }: {
 
   if (loaded.state === 'loading') {
     // A list loading: placeholder rows, no loader (DESIGN.md).
-    return <main className="screen" aria-busy="true"><h1 className="title">Plans</h1><PlaceholderRows /></main>
+    return <main className="screen" aria-busy="true"><h1 className="title main-title">Plans</h1><PlaceholderRows /></main>
   }
   if (loaded.state === 'failed') {
     return (
       <main className="screen">
-        <h1 className="title">Plans</h1>
+        <h1 className="title main-title">Plans</h1>
         <Failed message={loaded.message} retry={loaded.retry} />
       </main>
     )
@@ -57,7 +57,7 @@ export function Plans({ date, buildOwn = false }: {
 
   return (
     <main className="screen">
-      <h1 className="title">Plans</h1>
+      <h1 className="title main-title">Plans</h1>
       <div className="chips" role="tablist" aria-label="Session plans">
         {plans.map((p) => (
           <button key={p.id} type="button" role="tab" className="chip" aria-selected={chosen !== 'new' && p.id === plan?.id}
