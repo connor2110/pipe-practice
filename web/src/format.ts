@@ -43,18 +43,41 @@ export function capitalised(words: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
+/** Joining words that stay lower case in a title unless first or last (builder note 62). */
+const SMALL_WORDS = new Set(['a', 'an', 'the', 'and', 'or', 'of', 'to', 'in', 'on', 'for', 'by', 'at', 'with'])
+
+/**
+ * Title case, Connor's rule (builder note 62; DESIGN.md, "Capitals"): a capital on every word,
+ * except the small joining words unless first or last. "2/4 march" → "2/4 March", "usual lengths
+ * by type" → "Usual Lengths by Type". A word that already has a capital ("MSR", "Birl", "MSRs")
+ * is left as it is, and so is one that starts with a figure ("3/4s") or anything after an
+ * apostrophe ("What's").
+ */
+export function titleCase(words: string): string {
+  const parts = words.split(' ')
+  return parts.map((word, index) => {
+    const lower = word.toLowerCase()
+    if (index !== 0 && index !== parts.length - 1 && SMALL_WORDS.has(lower)) return lower
+    // "3/4s", "6/8": a word that starts with a figure is left as it is.
+    if (/^[0-9]/.test(word)) return word
+    const first = word.search(/[a-z]/i)
+    if (first === -1 || /[A-Z]/.test(word)) return word
+    return word.slice(0, first) + word.charAt(first).toUpperCase() + word.slice(first + 1)
+  }).join(' ')
+}
+
 /** "2/4 march" → "2/4 marches", "reel" → "reels"; "piobaireachd" is the same for one or many. */
 export function pluralOf(name: string): string {
   if (name === 'piobaireachd') return name
   return name.endsWith('ch') ? `${name}es` : `${name}s`
 }
 
-/** A tune type on a chip: "2/4 march", "Strathspey". */
+/** A tune type on a chip, standing alone: "2/4 March", "Slow Air" (builder note 62). */
 export function typeChip(type: { name: string }): string {
-  return capitalised(type.name)
+  return titleCase(type.name)
 }
 
-/** A tune type heading a group: "2/4 marches", "Strathspeys". */
+/** A tune type heading a group: "2/4 Marches", "Strathspeys" (builder note 62). */
 export function typeHeading(type: { name: string }): string {
-  return capitalised(pluralOf(type.name))
+  return titleCase(pluralOf(type.name))
 }
