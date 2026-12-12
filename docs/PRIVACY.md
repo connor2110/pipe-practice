@@ -1,6 +1,6 @@
 # Birl's privacy notice
 
-**Status: approved by Connor, 9 Dec 2026; two lines added with his OK, 11 Dec 2026** (how Birl is used, for the Admin tab; the assistant's proposals kept 90 days)**; the dates to be ready for added with his OK, 12 Dec 2026** ("change what you think is needed": kept, sent to Anthropic when the assistant looks them up, a calendar file sent and never kept as a shared list). It isn't legal advice. The app shows the notice below at
+**Status: approved by Connor, 9 Dec 2026; two lines added with his OK, 11 Dec 2026** (how Birl is used, for the Admin tab; the assistant's proposals kept 90 days)**; the dates to be ready for added with his OK, 12 Dec 2026** ("change what you think is needed": kept, sent to Anthropic when the assistant looks them up, a calendar file sent and never kept as a shared list)**; feedback added with his OK, 12 Dec 2026** ("Yes, use these lines": what Birl keeps, why, and how long). It isn't legal advice. The app shows the notice below at
 /privacy, linked from sign-in and Settings, from its own copy (web/src/privacy-notice.md), which
 a test keeps word for word the same as this. "Open points" at the end are notes for Connor, not
 part of the notice.
@@ -28,6 +28,8 @@ about anything in this notice.
 - **What you put in:** your tunes (names, types, lengths, parts, notes, keys), fixed sets,
   session plans, settings, the dates you're getting ready for (each a name and a day), and your
   practice log: which tunes you played, on which nights, and for how long.
+- **Feedback you send:** the words you write in Settings, "Send Feedback", with the version of
+  Birl you were using. It's kept with your account so Connor can read it and reply.
 - **Nothing else about you.** Birl has no adverts, no analytics or tracking scripts, and doesn't
   build a profile of you. It doesn't use your location, contacts or anything else on your phone.
 
@@ -49,6 +51,8 @@ worked) to keep Birl running and secure, for 14 days.
   how many tunes they have, and how many assistant messages they've used this month. He uses this
   to see whether Birl is working for pipers and to plan its running costs. It never shows which
   tunes you have, your notes, or what you played. The lawful basis is legitimate interests.
+- **To hear what works and what doesn't:** Connor reads the feedback you send and may reply to
+  your email. The lawful basis is legitimate interests.
 
 ### Where it's kept, and who else is involved
 
@@ -116,6 +120,7 @@ log (which other nights you practised, and what you played on each).
   tunes, sets, formats and plans you've archived: archiving takes them out of your lists but
   keeps them, so you can restore them. They're in "Download my data", and they go when you
   delete your account.
+- Feedback you send is kept until you delete your account. It's in "Download my data".
 - When you delete your account, everything is removed from the server straight away. Copies in
   backups go when those backups expire, within 35 days, and aren't used in the meantime.
 - The assistant's proposals (what it suggested and whether you said yes): 90 days.
