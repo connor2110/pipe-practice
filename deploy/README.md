@@ -19,6 +19,7 @@ it could read and change everything. So on the server the API refuses to start w
 | `metrics.sh` | The server's memory, disk and CPU, sent to CloudWatch for the alarms in `infra/alerts.tf`; and the app's own: the slowest `/sessions/recommend`, the 5xx answers and the slowest call to Claude, read from the API's Actuator on `127.0.0.1:8081` (published to the server alone, never through Caddy; no alarms on these yet). Every minute, by `birl-metrics.timer`. |
 | `systemd/` | The timers and the services they run. |
 | `journald/`, `logrotate/` | Keeping the technical log 14 days (docs/PRIVACY.md). |
+| `loadtest/` | The load test: how many pipers at once the stack holds, on any machine with Docker, never the server. `loadtest/run.sh` runs it all; `loadtest/README.md` says how. |
 
 ## How a change reaches the server
 
@@ -119,6 +120,21 @@ requests to it fail until it's healthy again. Measured on the live site on 11 De
 check asked once a second through Caddy, during a deploy at 21:13 UTC): **22 seconds** of 502
 answers from the API, then normal. (Only the API was asked: the web app's container doesn't
 restart when only the API's image changes.)
+
+## The load test
+
+How many pipers practising at once one 2 GB server holds (builder note 64). It runs this folder's
+`compose.prod.yaml`, memory limits and all, on a machine with Docker (the main PC), never on the
+server. From the repository's root:
+
+```
+deploy/loadtest/run.sh
+```
+
+It builds the images, seeds 200 made-up pipers with a year of practice each, steps from 10 to 200
+pipers playing at once, and prints a table for docs/PLAN.md section 9 ("The load test").
+[`loadtest/README.md`](loadtest/README.md) has what each piper does, the settings, and how its
+test-only sign-in is kept out of the production image.
 
 ## Rebuilding the server
 
