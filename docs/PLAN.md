@@ -820,9 +820,9 @@ Decided by Connor on 5 Dec 2026, going through the builder's questions:
   At most 5 a day. Kept in `feedback` (V28): in the data download, gone with the account. Connor
   reads it in the Admin tab, newest first, as plain text, and marks each done (kept, read). Nothing
   goes to the assistant or out of Birl, and no email is sent. Off (a 404, and no row in the app)
-  unless BIRL_FEEDBACK is set, as the Admin tab's pipers were; not to be set on the live site until
-  the privacy notice says Birl keeps it (Connor's words awaited). Its What's New entry goes in when
-  it's switched on.
+  unless BIRL_FEEDBACK is set, as the Admin tab's pipers were. The privacy notice says Birl keeps
+  it (Connor approved the lines, 12 Dec 2026: "Yes, use these lines"), so it's switched on on the
+  live site once that notice is live, with its What's New entry.
 - **Capitals** (Connor, 12 Dec 2026, from using the live app; builder note 62; and on buttons,
   "Yes, buttons too"). A title, heading, setting name, button or chip has a capital on every word
   ("Rest Between Items", "Start Playing"), except the small joining words (a, an, the, and, or, of,
