@@ -33,6 +33,11 @@ beforeEach(() => {
     }
     // Pipers is off on this made-up server (BIRL_ADMIN_PIPERS): PipersAdmin.test has the table.
     if (path.startsWith('/api/admin/pipers')) return Response.json({ detail: 'Not found' }, { status: 404 })
+    // Feedback (builder note 63): Feedback.test has the list; here, one to show it's on the tab.
+    if (path === '/api/admin/feedback') {
+      return Response.json({ unread: 1, feedback: [{ id: 1, name: 'Made-up A', email: 'a@example.com',
+        sentAt: '2026-12-12T17:05:00Z', appVersion: '0.1.0', words: 'Made-up words' }] })
+    }
     if (path === '/api/admin/shared-lists') {
       return Response.json([{ id: 4, sharedAt: '2026-12-08T10:00:00Z', fileName: 'tunes.docx', pdf: false,
         text: 'Made-up Reel\nMade-up Jig', reply: 'I found 2 tunes.',
@@ -104,6 +109,7 @@ test('the admin on a wide screen gets a fourth tab, Admin, with both jobs side b
   const panel = screen.getByRole('tabpanel', { name: 'Admin' })
   expect(within(panel).getByRole('region', { name: 'Tune Names to Review' })).toBeInTheDocument()
   expect(within(panel).getByRole('region', { name: 'Shared Tune Lists' })).toBeInTheDocument()
+  expect(await within(panel).findByText('Made-up words')).toBeInTheDocument()
   expect(await within(panel).findByRole('listitem', { name: 'Made-up Farewel, 2/4 march' })).toBeInTheDocument()
   expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Practice', 'Dates', 'Account', 'Admin'])
 })

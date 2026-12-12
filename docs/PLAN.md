@@ -791,6 +791,13 @@ Decided by Connor on 5 Dec 2026, going through the builder's questions:
   assistant message at a time for each piper: another sent while one is being answered is
   refused, and takes nothing from the month's allowance. Kept in the API's memory, which is right
   while there's one API container. Only with sign-in on, as on the server.
+- **Send Feedback** (asked for by Connor, 12 Dec 2026; builder note 63). A row on the Account
+  tab opens one text box (2,000 characters); it goes with the piper's account, so Connor sees
+  their name and email and can reply, and the app's version, and nothing from their tunes or log.
+  At most 5 a day. Kept in `feedback` (V28): in the data download, gone with the account. Connor
+  reads it in the Admin tab, newest first, as plain text, and marks each done (kept, read). Nothing
+  goes to the assistant or out of Birl, and no email is sent. Not live until the privacy notice
+  says Birl keeps it (Connor's words awaited).
 - **Several dates to be ready for** (Connor, 11 Dec 2026: pipers "should be able to upload a
   calendar to the agent where it's all of the events they're building towards and it'll make
   sure they play everything in the two weeks leading up to each of these. rather than building

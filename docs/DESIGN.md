@@ -323,6 +323,13 @@ last. Tune types take capitals wherever they stand alone ("2/4 March", "Slow Air
 lower case inside a sentence. Sentences, questions and helper text stay as sentences. A
 piper's own words are never changed. Older examples in this document predate this rule.
 
+## Send Feedback (12 Dec 2026)
+
+A row on the Account tab opens a screen with one text box (2,000 characters), "Send Feedback"
+and "Cancel". It goes with the piper's name, email and app version, and nothing from their
+tunes or log. Connor reads it in the Admin tab, newest first, and marks each "Done". Canvas
+screens: `Feedback`, `SettingsAccount`, `SettingsAdmin`.
+
 ## Empty and odd states
 
 The tone is plain and never scolds. None of these use gold.
