@@ -1,6 +1,6 @@
 # Birl's privacy notice
 
-**Status: approved by Connor, 9 Dec 2026; two lines added with his OK, 11 Dec 2026** (how Birl is used, for the Admin tab; the assistant's proposals kept 90 days). It isn't legal advice. The app shows the notice below at
+**Status: approved by Connor, 9 Dec 2026; two lines added with his OK, 11 Dec 2026** (how Birl is used, for the Admin tab; the assistant's proposals kept 90 days)**; the dates to be ready for added with his OK, 12 Dec 2026** ("change what you think is needed": kept, sent to Anthropic when the assistant looks them up, a calendar file sent and never kept as a shared list). It isn't legal advice. The app shows the notice below at
 /privacy, linked from sign-in and Settings, from its own copy (web/src/privacy-notice.md), which
 a test keeps word for word the same as this. "Open points" at the end are notes for Connor, not
 part of the notice.
@@ -9,7 +9,7 @@ part of the notice.
 
 ## Privacy notice
 
-Last updated: 11 December 2026
+Last updated: 12 December 2026
 
 Birl is a practice planner for pipers. This notice says what Birl keeps about you, why, where,
 for how long, and what you can do about it. It's written for the UK GDPR and the Data Protection
@@ -26,8 +26,8 @@ about anything in this notice.
   Google), as that service gives them to Birl. With Apple you can choose to hide your email;
   Birl then gets a relay address from Apple.
 - **What you put in:** your tunes (names, types, lengths, parts, notes, keys), fixed sets,
-  session plans, settings, and your practice log: which tunes you played, on which nights, and
-  for how long.
+  session plans, settings, the dates you're getting ready for (each a name and a day), and your
+  practice log: which tunes you played, on which nights, and for how long.
 - **Nothing else about you.** Birl has no adverts, no analytics or tracking scripts, and doesn't
   build a profile of you. It doesn't use your location, contacts or anything else on your phone.
 
@@ -69,11 +69,11 @@ The assistant is optional. If you never open it, nothing goes to Anthropic.
 
 When you use it, Birl sends Anthropic:
 - **what you type to the assistant**, and the conversation so far;
-- **any file you send it**, such as a tune list. Birl reads the file for this one message and
-  doesn't keep it, unless you choose to share it (below);
+- **any file you send it**, such as a tune list or a calendar. Birl reads the file for this one
+  message and doesn't keep it, unless you choose to share a tune list (below);
 - **what the assistant looks up to answer you**: your tunes (names, types, lengths, keys, and
-  whether each is in rotation or a focus tune), fixed sets, session plans and settings, as each
-  message needs them;
+  whether each is in rotation or a focus tune), fixed sets, session plans, settings and the dates
+  you're getting ready for, as each message needs them;
 - **when you ask about your practice**, such as what you haven't played lately: how many times
   you've played each tune in the last four weeks, and the date you last played it;
 - **when you ask it to correct a night in your log**: that one night, what you played on it and
@@ -101,6 +101,8 @@ log (which other nights you practised, and what you played on each).
   list to help improve Birl". It's unticked unless you tick it, each time. If you do:
   - Birl keeps a copy of that file, with what the assistant made of it, so Connor can see
     how well imports work on real lists and make them better.
+  - Only a tune list is kept. A calendar, or a file the assistant found dates in, is never kept,
+    even with the box ticked, as it can hold other people's names and places.
   - Only Connor reads it, and it isn't sent anywhere else.
   - It's part of your account: it's in "Download my data", and it goes when you delete your
     account.
