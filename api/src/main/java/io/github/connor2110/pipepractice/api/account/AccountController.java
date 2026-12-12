@@ -30,9 +30,11 @@ class AccountController {
      * @param id the account's number, when signed in: it never changes, unlike the email, so the app
      *     knows whose practice the phone holds
      * @param admin whether this piper may do an admin's jobs (Admins), so the app shows them
+     * @param feedback whether Send Feedback is on here (BIRL_FEEDBACK; builder note 63), so the app
+     *     shows it
      */
     record AccountBody(boolean signInRequired, List<String> providers, boolean signedIn, String provider,
-            String email, String name, Long id, boolean admin) {
+            String email, String name, Long id, boolean admin, boolean feedback) {
     }
 
     private final SignInMode mode;
@@ -41,10 +43,13 @@ class AccountController {
     private final AccountData data;
     private final SettingsRepository settings;
     private final Admins admins;
+    private final boolean feedback;
 
     AccountController(SignInMode mode, CurrentAccount current, Accounts accounts, AccountData data,
-            SettingsRepository settings, Admins admins) {
+            SettingsRepository settings, Admins admins,
+            @org.springframework.beans.factory.annotation.Value("${BIRL_FEEDBACK:false}") boolean feedback) {
         this.admins = admins;
+        this.feedback = feedback;
         this.mode = mode;
         this.current = current;
         this.accounts = accounts;
@@ -59,12 +64,12 @@ class AccountController {
             csrf.getToken();
         }
         if (!mode.required()) {
-            return new AccountBody(false, List.of(), true, null, null, null, null, admins.isAdmin());
+            return new AccountBody(false, List.of(), true, null, null, null, null, admins.isAdmin(), feedback);
         }
         return accounts.find(current.id())
                 .map(account -> new AccountBody(true, mode.providers(), true, account.provider(), account.email(), account.name(),
-                        account.id(), admins.isAdmin()))
-                .orElseGet(() -> new AccountBody(true, mode.providers(), false, null, null, null, null, false));
+                        account.id(), admins.isAdmin(), feedback))
+                .orElseGet(() -> new AccountBody(true, mode.providers(), false, null, null, null, null, false, feedback));
     }
 
     /** Download my data: everything kept for the piper, as a JSON file named for the day. */

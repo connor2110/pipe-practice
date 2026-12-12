@@ -7,6 +7,7 @@ import { useLoad } from '../useLoad'
 import { useWide } from '../useWide'
 import { useInstall } from '../install'
 import { AddToHomeScreen } from './Installed'
+import { FeedbackAdmin, FeedbackForm } from './Feedback'
 import { PipersAdmin } from './PipersAdmin'
 import { SharedListsReview } from './SharedLists'
 import { TuneNameReview } from './TuneNameReview'
@@ -60,6 +61,8 @@ export function Settings({ date, backTo = 'Progress', onClose, initialTab = 'pra
   const account = useLoad(() => api.account().catch(() => null), 'settings-admin')
   const wide = useWide()
   const admin = wide && account.state === 'ready' && account.value?.admin === true
+  // Send Feedback only where the server has it on (builder note 63; BIRL_FEEDBACK).
+  const feedback = account.state === 'ready' && account.value?.feedback === true
   if (loaded.state === 'loading') {
     return <main className="screen" aria-busy="true"><h1 className="title main-title">Settings</h1><PlaceholderRows rows={4} /></main>
   }
@@ -73,10 +76,10 @@ export function Settings({ date, backTo = 'Progress', onClose, initialTab = 'pra
   }
   const [settings, types] = loaded.value
   return <SettingsForm settings={settings} types={types} date={date} backTo={backTo} onClose={onClose}
-    admin={admin} initialTab={initialTab} />
+    admin={admin} feedback={feedback} initialTab={initialTab} />
 }
 
-function SettingsForm({ settings, types, date, backTo, onClose, admin, initialTab }: {
+function SettingsForm({ settings, types, date, backTo, onClose, admin, feedback, initialTab }: {
   settings: SettingsData
   types: TuneTypeInfo[]
   date: string
@@ -84,9 +87,14 @@ function SettingsForm({ settings, types, date, backTo, onClose, admin, initialTa
   onClose: () => void
   /** Whether the Admin tab is shown: an admin, on a wide screen. */
   admin: boolean
+  /** Whether Send Feedback is on here. */
+  feedback: boolean
   initialTab: SettingsTab
 }) {
   const [chosen, setTab] = useState<SettingsTab>(initialTab)
+  // Send Feedback (builder note 63): its screen open, and the thanks once it's sent.
+  const [writing, setWriting] = useState(false)
+  const [thanked, setThanked] = useState(false)
   // Admin on a screen narrowed since: Practice, as the tab is gone.
   const tab = !admin && chosen === 'admin' ? 'practice' : chosen
   const [usualMinutes, setUsualMinutes] = useState(settings.usualMinutes)
@@ -157,6 +165,14 @@ function SettingsForm({ settings, types, date, backTo, onClose, admin, initialTa
       </button>
     </>
   )
+
+  if (writing) {
+    return <FeedbackForm onCancel={() => setWriting(false)} onSent={() => {
+      setWriting(false)
+      setThanked(true)
+      setTab('account')
+    }} />
+  }
 
   return (
     // The Admin tab's table and two columns need the width a wide screen has (builder note 56).
@@ -250,10 +266,20 @@ function SettingsForm({ settings, types, date, backTo, onClose, admin, initialTa
       <div role="tabpanel" id="settings-account" aria-labelledby="settings-tab-account" hidden={tab !== 'account'}>
         {/* Builder note 60: one row per action, its words on the left and one outlined button on the
             right, a hairline between rows; never two buttons side by side. */}
+        {thanked && <p role="status">Thanks. Your feedback is sent.</p>}
         <AccountRow date={date} />
-        <section className="settings-row" aria-label="This Phone">
-          <h2 className="block-label group-heading">This Phone</h2>
+        <section className="settings-row" aria-label="Birl">
+          <h2 className="block-label group-heading">Birl</h2>
           <ul className="action-rows">
+            {/* Builder note 63: words to Connor, read in the Admin tab. */}
+            {feedback && (
+              <ActionRow title="Send Feedback" detail="Tell Connor what works and what doesn't.">
+                <button type="button" className="chip" aria-label="Write Feedback" onClick={() => {
+                  setThanked(false)
+                  setWriting(true)
+                }}>Write</button>
+              </ActionRow>
+            )}
             <HomeScreen />
             {/* Builder note 59: the list of changes, also reached from Tonight's "New in Birl". */}
             <ActionRow title="What's New" detail="Changes to Birl, newest first.">
@@ -270,6 +296,7 @@ function SettingsForm({ settings, types, date, backTo, onClose, admin, initialTa
           {tab === 'admin' && (
             <>
               <PipersAdmin />
+              {feedback && <FeedbackAdmin />}
               <div className="admin-columns">
                 <TuneNameReview />
                 <SharedListsReview />
