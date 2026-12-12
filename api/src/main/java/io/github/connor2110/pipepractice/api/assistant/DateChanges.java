@@ -56,8 +56,12 @@ public class DateChanges {
     public record DatesProposal(List<ProposedDate> dates, List<String> alreadyHave) {
     }
 
-    /** What applying added, for Undo: each date's id. */
-    record Added(List<Long> ids) {
+    /**
+     * What applying added, for Undo: each date as added (its id, name and day), so Undo leaves one
+     * the piper has changed since (drone's review of #177). {@code ids} alone is from the first
+     * release of this card, which kept nothing more.
+     */
+    record Added(List<Long> ids, List<DateBody> dates) {
     }
 
     /**
@@ -151,6 +155,15 @@ public class DateChanges {
         if (newName.equals(date.name()) && newDay.equals(date.day())) {
             throw new IllegalArgumentException("That date is like that already");
         }
+        // Checked now as DatesService will at the yes, so the piper never confirms a card that fails
+        // (drone's review of #177).
+        if (newName.length() > 100) {
+            throw new IllegalArgumentException("A date's name can be at most 100 characters: shorten \"" + newName + "\"");
+        }
+        String same = key(newName, newDay);
+        if (dates.list().stream().anyMatch(kept -> kept.id() != id && key(kept.name(), kept.day()).equals(same))) {
+            throw new IllegalArgumentException("The piper already has " + newName + " on that day (list_dates)");
+        }
         DateChange change = new DateChange(id, date.name(), date.day(), date.version(), newName, newDay);
         return shared.save(CHANGE_DATE, change, new Change("A date to change", "Change it",
                 List.of(new Line("Date to be ready for", date.name() + ", " + DAY.format(date.day()),
@@ -165,7 +178,7 @@ public class DateChanges {
     Proposals.Done apply(ProposalEntity proposal, Set<Integer> ticked) {
         if (proposal.getKind().equals(ADD_DATES)) {
             DatesProposal card = json.readValue(proposal.getPayload(), DatesProposal.class);
-            List<Long> added = new ArrayList<>();
+            List<DateBody> added = new ArrayList<>();
             List<String> passed = new ArrayList<>();
             // Checked here, not left to DatesService to refuse: a refusal inside the transaction
             // would undo the whole yes.
@@ -186,11 +199,11 @@ public class DateChanges {
                 } else if (!date.day().isBefore(today) && toCome >= MAX_AT_ONCE) {
                     passed.add(date.name() + " (that's " + MAX_AT_ONCE + " dates to come already)");
                 } else {
-                    added.add(dates.add(new DateBody(null, date.name(), date.day(), null)).id());
+                    added.add(dates.add(new DateBody(null, date.name(), date.day(), null)));
                     toCome += date.day().isBefore(today) ? 0 : 1;
                 }
             }
-            proposal.applied(json.writeValueAsString(new Added(added)));
+            proposal.applied(json.writeValueAsString(new Added(added.stream().map(DateBody::id).toList(), added)));
             String text = "Added " + added.size() + (added.size() == 1 ? " date." : " dates.")
                     + (passed.isEmpty() ? "" : " Left out: " + String.join("; ", passed) + ".");
             return new Proposals.Done(text, added.size(), List.of());
@@ -216,15 +229,26 @@ public class DateChanges {
         Proposals.Done done;
         if (proposal.getKind().equals(ADD_DATES)) {
             Added added = json.readValue(proposal.getMade(), Added.class);
+            List<DateBody> made = added.dates() != null ? added.dates()
+                    : added.ids().stream().map(id -> new DateBody(id, null, null, null)).toList();
             int removed = 0;
-            for (long id : added.ids()) {
-                if (current(id).isPresent()) {
-                    dates.remove(id, null);
-                    removed++;
+            int changed = 0;
+            for (DateBody date : made) {
+                Optional<DateBody> now = current(date.id());
+                if (now.isEmpty()) {
+                    continue;
                 }
+                // One the piper has renamed or moved since is theirs now: left.
+                if (date.name() != null && (!now.get().name().equals(date.name()) || !now.get().day().equals(date.day()))) {
+                    changed++;
+                    continue;
+                }
+                dates.remove(date.id(), null);
+                removed++;
             }
-            done = new Proposals.Done("Removed " + removed + (removed == 1 ? " date" : " dates") + " again.", removed,
-                    List.of());
+            done = new Proposals.Done("Removed " + removed + (removed == 1 ? " date" : " dates") + " again."
+                    + (changed == 0 ? "" : " " + changed + " left as you've changed " + (changed == 1 ? "it" : "them")
+                            + " since."), removed, List.of());
         } else {
             done = undoChange(json.readValue(proposal.getPayload(), DateChange.class));
         }
