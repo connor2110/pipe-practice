@@ -582,10 +582,10 @@ Decided by Connor on 5 Dec 2026, going through the builder's questions:
 - **A tune remembers its parts,** so Edit tune shows them again. A new tune starts with its
   type's usual parts (nearly every 6/8 march has four).
 - **"Behind" is tagged from two plays short.** See §5.
-- **Starter plans** on the first run: "3/4s, 6/8s, MSRs and a piobaireachd"
+- **Starter plans** on the first run: "3/4s, 6/8s, MSRs and a Piobaireachd"
   (three 3/4 marches, three 6/8 marches, two MSRs, a piobaireachd), "MSRs and a
-  piobaireachd" (three 3/4 marches, an MSR, a piobaireachd) and "Light music" (three 6/8
-  marches, a hornpipe & jig, two MSRs).
+  Piobaireachd" (three 3/4 marches, an MSR, a piobaireachd) and "Light Music" (three 6/8
+  marches, a hornpipe & jig, two MSRs). Their names take capitals (see "Capitals" below).
 - **Confirmed by Connor:** pairings count over the same 4 weeks as plays; "won't make it"
   before a date assumes one session a day; a date's extra items are offered as one group
   per type; a replacement is the same kind of item and avoids the removed tunes; no tune
@@ -678,6 +678,29 @@ Decided by Connor on 5 Dec 2026, going through the builder's questions:
   above about 80% or CPU pinned in the evenings, the 4 GB server; pipers paying, the
   database to RDS; downtime at deploys mattering, Fargate with a load balancer.
   Connor does the AWS account, billing and the Google and Apple sign-in set-up himself.
+- **The load test** (builder note 64): `deploy/loadtest/run.sh`, one command on a machine with
+  Docker (the main PC), never the server; `deploy/loadtest/README.md` says what it does. It runs
+  `compose.prod.yaml` with its memory limits (db 512m, api 768m, web 64m, caddy 128m), the four
+  containers sharing two CPUs, behind Caddy over HTTPS. Each virtual piper is their own seeded
+  account (30 to 60 made-up tunes, 3 sets, 3 plans, a year of sessions) signed in through a
+  test-only way in that isn't in the production image, and plays nights as the app does: Tonight,
+  a tick per tune, save, Progress, Repertoire; no assistant. Time is compressed (a tick every 10 to
+  30 seconds rather than 1 to 2 minutes), so read Req/s as the load and Pipers as an upper bound on
+  real pipers at once. Stops at the first step with p95 over 1 second or any error.
+  **Result: not run yet.** For the planning session to run and fill in:
+
+  Run: (date), commit (…), machine (…), Docker CPUs (…), 5 minutes a step.
+
+  | Pipers | Req/s | Req/min per piper | p50 ms | p95 ms | p99 ms | Recommend p95 ms | Errors | 429s | 5xx | API memory peak MiB (of 768) | API CPU avg / peak % | DB memory peak MiB (of 512) | DB connections busy / open, peak | API pool busy / waiting, peak |
+  | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+  | 10 | | | | | | | | | | | | | | |
+  | 25 | | | | | | | | | | | | | | |
+  | 50 | | | | | | | | | | | | | | |
+  | 100 | | | | | | | | | | | | | | |
+  | 200 | | | | | | | | | | | | | | |
+
+  Stopped at: (the step, and why). Rate limit tripped for normal use: (yes or no). What it means
+  for the one 2 GB server: (…).
 - **Geist throughout** (Connor, 5 Dec 2026), weights 400 to 700, replacing Fraunces and
   Instrument Sans: tune names 600, screen titles and large figures 700.
 - **Loading and waiting** (DESIGN.md, signed off 5 Dec 2026): the "playing through"
@@ -800,6 +823,14 @@ Decided by Connor on 5 Dec 2026, going through the builder's questions:
   unless BIRL_FEEDBACK is set, as the Admin tab's pipers were; not to be set on the live site until
   the privacy notice says Birl keeps it (Connor's words awaited). Its What's New entry goes in when
   it's switched on.
+- **Capitals** (Connor, 12 Dec 2026, from using the live app; builder note 62; and on buttons,
+  "Yes, buttons too"). A title, heading, setting name, button or chip has a capital on every word
+  ("Rest Between Items", "Start Playing"), except the small joining words (a, an, the, and, or, of,
+  to, in, on, for, by, at, with) unless first or last. Tune types standing alone take capitals
+  ("2/4 March", "Slow Air"), and stay lower case inside a sentence. Sentences, questions, helper
+  text and a piper's own words (tunes, sets, plans, dates, labels) are never changed. The rule is
+  `titleCase` in web/src/format.ts and in PiperChanges for the assistant's cards; DESIGN.md,
+  "Capitals".
 - **Several dates to be ready for** (Connor, 11 Dec 2026: pipers "should be able to upload a
   calendar to the agent where it's all of the events they're building towards and it'll make
   sure they play everything in the two weeks leading up to each of these. rather than building
