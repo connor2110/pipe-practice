@@ -143,6 +143,20 @@ class DatesDatabaseTest {
     }
 
     @Test
+    void aStaleAppSendingBackADateAlreadyKeptChangesNothing() {
+        // Its one date, from before this release, has passed (or another is nearer now): sent back
+        // with a settings save, it's no change, not a second copy refused nor the date in charge moved.
+        jdbc.update("INSERT INTO ready_date (account_id, name, day) VALUES (1, 'Last week''s games', ?)", TODAY.minusDays(7));
+        post("Spring competition", TODAY.plusDays(60));
+        putSettings(TODAY.minusDays(7), "Last week's games");
+        post("Winter concert", TODAY.plusDays(10));
+        putSettings(TODAY.plusDays(60), " spring  Competition ");
+        assertThat(jdbc.queryForList("SELECT name || ' ' || day FROM ready_date ORDER BY day", String.class))
+                .containsExactly("Last week's games " + TODAY.minusDays(7), "Winter concert " + TODAY.plusDays(10),
+                        "Spring competition " + TODAY.plusDays(60));
+    }
+
+    @Test
     void theAppSinceSeveralDatesSavesSettingsWithoutTouchingTheDates() {
         post("Winter competition", TODAY.plusDays(30));
         // Read with the date in charge, which is then removed on the Dates tab...

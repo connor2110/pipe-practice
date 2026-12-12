@@ -129,6 +129,14 @@ public class DatesService {
         if (current.isPresent() && current.get().getDay().equals(day) && current.get().getName().equals(stripped)) {
             return;
         }
+        // A date the piper already has, in charge or not: a page loaded before several dates sends
+        // back its one date, now past or no longer the nearest. That's no change, not a second copy
+        // refused, nor the date in charge moved onto it (drone's review of #171).
+        String key = sameNameKey(stripped);
+        if (dates.findAllByOrderByDayAscNameAscIdAsc().stream()
+                .anyMatch(date -> date.getDay().equals(day) && sameNameKey(date.getName()).equals(key))) {
+            return;
+        }
         DateBody asked = new DateBody(null, stripped, day, null);
         if (current.isPresent()) {
             change(current.get().getId(), asked, null);

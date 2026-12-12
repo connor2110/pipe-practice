@@ -112,6 +112,17 @@ test('a new version: "Update now" puts it in charge, and the app reloads once it
   expect(reload).toHaveBeenCalledOnce()
 })
 
+// Builder note 59: "New in Birl" never shows with the new-version block: that one first, this one after the reload.
+test('"New in Birl" waits while a new version is ready', async () => {
+  Object.defineProperty(navigator, 'serviceWorker', { configurable: true, get: () => undefined })
+  newVersionWaiting()
+  localStorage.setItem('birl.whatsNew.seen', 'something older')
+  render(<InstalledBlocks />)
+
+  expect(await screen.findByText('A new version of Birl is ready')).toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: 'New in Birl' })).not.toBeInTheDocument()
+})
+
 test('"Later" puts the new version off; it never applies itself', async () => {
   Object.defineProperty(navigator, 'serviceWorker', { configurable: true, get: () => undefined })
   const { waiting } = newVersionWaiting()

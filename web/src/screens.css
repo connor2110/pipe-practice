@@ -1500,3 +1500,16 @@
   border-bottom-color: var(--accent);
   color: var(--text);
 }
+
+/* What's new (builder note 59): each entry its date over its sentence; the newest marked "New". */
+.whats-new-entry {
+  padding: 12px 0;
+}
+
+.whats-new-entry p {
+  margin: 0;
+}
+
+.whats-new-tag {
+  margin-left: 8px;
+}
