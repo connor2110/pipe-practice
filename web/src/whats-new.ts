@@ -14,6 +14,8 @@ export interface WhatsNewEntry {
 }
 
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
+  { id: 'dates-from-a-calendar', date: '2026-12-12',
+    text: 'Send the assistant a calendar, or tell it a date, and it adds your competitions for you.' },
   { id: 'several-dates', date: '2026-12-12',
     text: 'Add every competition and performance you have coming up, and each gets its fortnight of practice.' },
   { id: 'round-icon', date: '2026-12-12',

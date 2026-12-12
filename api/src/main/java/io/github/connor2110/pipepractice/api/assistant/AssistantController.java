@@ -74,8 +74,26 @@ class AssistantController {
     record DeletedBody(int deleted) {
     }
 
-    /** The types the piper chose for tunes the assistant couldn't place, by name. */
-    record ApplyRequest(Map<String, TuneType> chosen) {
+    /**
+     * Whether a file the piper ticked "Share this list" for is kept: only a tune list (Connor, 8 Dec
+     * 2026), so only when the answer proposed tunes. A calendar can hold other people's names and
+     * places, so it's never kept: not a calendar file (.ics), and not a file the answer proposed
+     * dates from, even with tunes in it (builder note 54).
+     */
+    static boolean sharedAsATuneList(UploadedFile file, Assistant.Reply reply) {
+        boolean tunes = reply.proposals().stream().anyMatch(proposal -> proposal.tunes() != null);
+        boolean dates = reply.proposals().stream().anyMatch(proposal -> proposal.dates() != null);
+        return tunes && !dates && !file.name().toLowerCase(Locale.ROOT).endsWith(".ics");
+    }
+
+    /**
+     * What the piper chose on a card.
+     *
+     * @param chosen the types picked for tunes the assistant couldn't place, by name
+     * @param dates the dates left ticked on a card of dates, by their places on it; left out, the
+     *     card as proposed (builder note 54)
+     */
+    record ApplyRequest(Map<String, TuneType> chosen, java.util.Set<Integer> dates) {
     }
 
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMMM", Locale.UK);
@@ -159,7 +177,7 @@ class AssistantController {
             throw stopped;
         }
         allowance.spent(month, reply.usage());
-        if (file != null && Boolean.TRUE.equals(body.share())) {
+        if (file != null && Boolean.TRUE.equals(body.share()) && sharedAsATuneList(file, reply)) {
             // A copy for improving Birl, kept on the side: if it can't be kept, the piper still
             // gets the answer they've used a message on.
             try {
@@ -192,7 +210,8 @@ class AssistantController {
     /** The piper's yes to a proposal: Birl's own code makes it, and says what it did. */
     @PostMapping("/proposals/{id}/apply")
     Proposals.Done apply(@PathVariable UUID id, @RequestBody(required = false) ApplyRequest body) {
-        return proposals.apply(id, body == null || body.chosen() == null ? Map.of() : body.chosen());
+        return proposals.apply(id, body == null || body.chosen() == null ? Map.of() : body.chosen(),
+                body == null ? null : body.dates());
     }
 
     /** "Undo", after a change: takes back what the proposal made. */

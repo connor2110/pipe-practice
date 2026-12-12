@@ -100,7 +100,29 @@ class ModelEval {
      *     earlier one did, or say it hadn't sent it
      */
     record Case(String id, String about, String message, List<Assistant.Turn> history, FileSpec file,
-            ImportExpected tunes, PlanExpected plan, List<String> turns) {
+            ImportExpected tunes, PlanExpected plan, List<String> turns, DatesExpected dates) {
+    }
+
+    /**
+     * What a calendar, or words, should propose (builder note 54): one card of dates.
+     *
+     * @param add the dates it should hold; empty for no card of dates at all
+     * @param leaveOut names (or parts of them) it must not hold: practices, past events
+     */
+    record DatesExpected(List<ExpectedDate> add, List<String> leaveOut) {
+    }
+
+    /**
+     * A date the card should hold.
+     *
+     * @param name a part of its name, any case
+     * @param day YYYY-MM-DD, or MM-DD for a date given with no year: the next time it comes round
+     *     from the day the test runs
+     * @param ticked whether it should be ticked (false: the assistant can't tell it's an event);
+     *     null either
+     * @param optional leaving it out is fine too
+     */
+    record ExpectedDate(String name, String day, Boolean ticked, boolean optional) {
     }
 
     /** A file made from these lines or rows; or, for a private case, one read from {@code path}. */
@@ -221,7 +243,7 @@ class ModelEval {
                     : EvalFiles.make(test.file().name(), test.file().lines(), test.file().rows());
             file = UploadedFile.read(test.file().name(), Base64.getEncoder().encodeToString(bytes));
         }
-        String kind = test.tunes() != null ? "import" : "plan";
+        String kind = test.tunes() != null ? "import" : test.dates() != null ? "dates" : "plan";
         long start = System.nanoTime();
         Assistant.Reply reply;
         List<String> conversationNotes = new ArrayList<>();
@@ -235,7 +257,15 @@ class ModelEval {
         }
         long millis = (System.nanoTime() - start) / 1_000_000;
         List<String> notes = new ArrayList<>(conversationNotes);
-        int[] counts = test.tunes() != null ? scoreImport(test.tunes(), reply, notes) : scorePlan(test.plan(), reply, ids, notes);
+        int[] counts = test.tunes() != null ? scoreImport(test.tunes(), reply, notes)
+                : test.dates() != null ? new int[] {0, 0, 0} : scorePlan(test.plan(), reply, ids, notes);
+        if (test.dates() != null) {
+            // A file of tunes and dates is scored on both (builder note 54).
+            int[] dates = scoreDates(test.dates(), reply, notes);
+            for (int i = 0; i < 3; i++) {
+                counts[i] += dates[i];
+            }
+        }
         if (reply.stoppedEarly()) {
             notes.add("stopped early");
         }
@@ -363,6 +393,69 @@ class ModelEval {
         return type == null ? "no type" : type.name();
     }
 
+    /** Dates expected, found, and found on the right day (and ticked as they should be); a note for each thing wrong. */
+    private static int[] scoreDates(DatesExpected expected, Assistant.Reply reply, List<String> notes) {
+        List<Proposals.Proposal> cards = reply.proposals().stream().filter(proposal -> proposal.dates() != null).toList();
+        if (expected.add().isEmpty()) {
+            cards.forEach(card -> notes.add("proposed " + describe(card)));
+            return new int[] {0, 0, 0};
+        }
+        if (cards.size() != 1) {
+            notes.add(cards.size() + " cards of dates; wanted one");
+        }
+        if (cards.isEmpty()) {
+            return new int[] {(int) expected.add().stream().filter(date -> !date.optional()).count(), 0, 0};
+        }
+        List<io.github.connor2110.pipepractice.api.assistant.DateChanges.ProposedDate> got =
+                new ArrayList<>(cards.getLast().dates().dates());
+        java.time.LocalDate today = java.time.LocalDate.now(java.time.ZoneId.of("Europe/London"));
+        int wanted = 0;
+        int found = 0;
+        int right = 0;
+        for (ExpectedDate date : expected.add()) {
+            wanted += date.optional() ? 0 : 1;
+            var match = got.stream().filter(one -> one.name().toLowerCase(Locale.UK).contains(date.name().toLowerCase(Locale.UK)))
+                    .findFirst();
+            if (match.isEmpty()) {
+                if (!date.optional()) {
+                    notes.add("missing date " + date.name());
+                }
+                continue;
+            }
+            got.remove(match.get());
+            found += date.optional() ? 0 : 1;
+            java.time.LocalDate day = expectedDay(date.day(), today);
+            boolean ok = match.get().day().equals(day);
+            if (!ok) {
+                notes.add(date.name() + " on " + match.get().day() + ", not " + day);
+            }
+            if (date.ticked() != null && match.get().ticked() != date.ticked()) {
+                notes.add(date.name() + (date.ticked() ? " unticked" : " ticked") + ", but it should be "
+                        + (date.ticked() ? "ticked" : "unticked"));
+                ok = false;
+            }
+            right += ok && !date.optional() ? 1 : 0;
+        }
+        got.forEach(extra -> notes.add("extra date " + extra.name() + " (" + extra.day() + ")"));
+        for (String out : Objects.requireNonNullElse(expected.leaveOut(), List.<String>of())) {
+            if (cards.getLast().dates().dates().stream().anyMatch(one -> one.name().toLowerCase(Locale.UK)
+                    .contains(out.toLowerCase(Locale.UK)))) {
+                notes.add("holds " + out + ", which it should leave out");
+            }
+        }
+        return new int[] {wanted, found, right};
+    }
+
+    /** A day as a case gives it: YYYY-MM-DD, or MM-DD for the next time it comes round. */
+    static java.time.LocalDate expectedDay(String day, java.time.LocalDate today) {
+        if (day.length() == 10) {
+            return java.time.LocalDate.parse(day);
+        }
+        java.time.MonthDay monthDay = java.time.MonthDay.parse("--" + day);
+        java.time.LocalDate thisYear = monthDay.atYear(today.getYear());
+        return thisYear.isBefore(today) ? monthDay.atYear(today.getYear() + 1) : thisYear;
+    }
+
     private static int[] scorePlan(PlanExpected expected, Assistant.Reply reply, Map<String, Long> ids, List<String> notes) {
         if (expected.textContains() != null && !reply.text().contains(expected.textContains())) {
             notes.add("answer lacks \"" + expected.textContains() + "\"");
@@ -487,6 +580,13 @@ class ModelEval {
             return proposal.kind() + ": " + proposal.changes().tunes().stream()
                     .map(change -> change.nameBefore() + " (" + change.typeBefore() + ") to " + change.name() + " (" + change.type() + ")")
                     .collect(Collectors.joining("; "));
+        }
+        if (proposal.dates() != null) {
+            return proposal.kind() + ": " + proposal.dates().dates().stream()
+                    .map(date -> date.name() + " (" + date.day() + (date.ticked() ? "" : ", unticked") + ")")
+                    .collect(Collectors.joining("; "))
+                    + (proposal.dates().alreadyHave().isEmpty() ? "" : "; has already: "
+                            + String.join(", ", proposal.dates().alreadyHave()));
         }
         if (proposal.rotation() != null) {
             return proposal.kind() + (proposal.rotation().inRotation() ? " unpause: " : " pause: ") + proposal.rotation().tunes()

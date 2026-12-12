@@ -90,6 +90,8 @@ public class Assistant {
      */
     static final String SYSTEM = resource("assistant/instructions.md");
     static final String IMPORT_GUIDE = resource("assistant/import-guide.md");
+    /** The guide to the dates in a calendar the piper sent (builder note 54): only with a file, like the import guide. */
+    static final String CALENDAR_GUIDE = resource("assistant/calendar-guide.md");
 
     private static String resource(String path) {
         try {
@@ -166,6 +168,7 @@ public class Assistant {
                 .format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", java.util.Locale.UK)) + ".").build());
         if (file != null) {
             system.add(TextBlockParam.builder().text(IMPORT_GUIDE).build());
+            system.add(TextBlockParam.builder().text(CALENDAR_GUIDE).build());
         }
         MessageCreateParams.Builder request = MessageCreateParams.builder()
                 .model(modelId)
@@ -340,7 +343,7 @@ public class Assistant {
         return java.util.Objects.equals(a.kind(), b.kind()) && java.util.Objects.equals(a.tunes(), b.tunes())
                 && java.util.Objects.equals(a.plan(), b.plan()) && java.util.Objects.equals(a.rotation(), b.rotation())
                 && java.util.Objects.equals(a.changes(), b.changes()) && java.util.Objects.equals(a.change(), b.change())
-                && java.util.Objects.equals(a.tonight(), b.tonight());
+                && java.util.Objects.equals(a.tonight(), b.tonight()) && java.util.Objects.equals(a.dates(), b.dates());
     }
 
     /** Notes how many calls to Claude one message took (builder note 51, C), and passes the reply on. */

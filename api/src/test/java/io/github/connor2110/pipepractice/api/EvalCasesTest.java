@@ -40,10 +40,18 @@ class EvalCasesTest {
                 assertThat(test.message()).as(test.id()).isNull();
                 assertThat(test.turns()).as(test.id()).hasSizeGreaterThan(1).allSatisfy(turn -> assertThat(turn).isNotBlank());
             }
-            assertThat(test.tunes() == null).as(test.id() + " expects tunes or a plan, not both").isNotEqualTo(test.plan() == null);
+            // Tunes, dates (or both, from one file), or a plan.
+            boolean fromAFile = test.tunes() != null || test.dates() != null;
+            assertThat(fromAFile).as(test.id() + " expects tunes or dates, or a plan, not both").isNotEqualTo(test.plan() != null);
+            if (test.dates() != null) {
+                for (ModelEval.ExpectedDate date : test.dates().add()) {
+                    assertThat(date.name()).as(test.id()).isNotBlank();
+                    assertThat(ModelEval.expectedDay(date.day(), java.time.LocalDate.of(2026, 12, 12))).as(test.id()).isNotNull();
+                }
+            }
             if (test.tunes() != null) {
                 assertThat(test.tunes().add()).as(test.id()).isNotEmpty().allSatisfy(tune -> assertThat(tune.name()).isNotBlank());
-            } else {
+            } else if (test.plan() != null) {
                 assertThat(test.plan().kind()).as(test.id()).isIn("ADD_PLAN", "CHANGE_PLAN", "SET_ROTATION", "CHANGE_TUNES",
                         "ARCHIVE", "PLAN_ORDER", "SETTINGS", "FIXED_SETS", "FORMATS", "LOG", "TONIGHT", "NONE");
                 if (List.of("ARCHIVE", "PLAN_ORDER", "SETTINGS", "FIXED_SETS", "FORMATS").contains(test.plan().kind())) {

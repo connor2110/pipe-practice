@@ -211,8 +211,8 @@ class AssistantImportDatabaseTest {
         assertThat(post("/assistant/messages", """
                 {"history": [], "message": "Add these", "file": {"name": "tunes.pages", "data": "%s"}}
                 """.formatted(file("made up")))).hasStatus(HttpStatus.BAD_REQUEST).bodyJson().extractingPath("$.detail")
-                .isEqualTo("I can't read that kind of file. I can read Word (.docx), PDF, Excel (.xlsx), CSV or plain text "
-                        + "files, up to 5 MB.");
+                .isEqualTo("I can't read that kind of file. I can read Word (.docx), PDF, Excel (.xlsx), CSV, plain text "
+                        + "or calendar (.ics) files, up to 5 MB.");
         assertThat(SENT).isEmpty();
     }
 

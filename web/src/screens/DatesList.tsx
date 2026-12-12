@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { api, friendlyError, type ReadyDate } from '../api'
+import { ACCEPTED_FILES, AssistantImport } from './Assistant'
 import { longDate } from '../format'
 import { useLoad } from '../useLoad'
 import { Failed, PlaceholderRows } from '../Waiting'
@@ -8,8 +9,9 @@ import { DateNote, daysBetween } from './Settings'
 /**
  * Settings' Dates tab (builder note 54; DESIGN.md, "Several dates to be ready for" and "Settings in
  * three tabs"): the dates to be ready for, soonest first, each with its days away. A row opens the
- * date to change or remove; "Add a date" opens an empty one. No Save on the list: each change saves
- * itself. A date that has passed isn't shown.
+ * date to change or remove; "Add a date" opens an empty one; "Send a calendar" sends one to the
+ * assistant, which proposes its dates (builder note 54, part 3). No Save on the list: each change
+ * saves itself. A date that has passed isn't shown.
  */
 export function DatesList({ date }: { date: string }) {
   // Read again after each change, so the list is what the server kept.
@@ -17,6 +19,10 @@ export function DatesList({ date }: { date: string }) {
   const loaded = useLoad(() => api.dates(), `dates-${round}`)
   // The date open to change: a kept one, a new one, or none (the list).
   const [open, setOpen] = useState<ReadyDate | 'new' | null>(null)
+  // "Send a calendar": only with the assistant on. Unknown, it isn't offered.
+  const assistant = useLoad(() => api.assistant().catch(() => null), 'dates-assistant')
+  const [calendar, setCalendar] = useState<File | null>(null)
+  const picker = useRef<HTMLInputElement>(null)
 
   if (loaded.state === 'loading') {
     return <PlaceholderRows rows={2} />
@@ -57,6 +63,19 @@ export function DatesList({ date }: { date: string }) {
         </ul>
       )}
       <button type="button" className="second-button" onClick={() => setOpen('new')}>Add a date</button>
+      {assistant.state === 'ready' && assistant.value?.enabled === true && (
+        <>
+          <button type="button" className="second-button" onClick={() => picker.current?.click()}>Send a calendar</button>
+          <input ref={picker} type="file" accept={ACCEPTED_FILES} hidden aria-label="Calendar" onChange={(event) => {
+            setCalendar(event.target.files?.[0] ?? null)
+            event.target.value = ''
+          }} />
+        </>
+      )}
+      {calendar !== null && assistant.state === 'ready' && (
+        <AssistantImport file={calendar} allowance={assistant.value?.allowance ?? null}
+          onChanged={() => setRound((n) => n + 1)} onClose={() => setCalendar(null)} />
+      )}
     </section>
   )
 }

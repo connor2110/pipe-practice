@@ -8,8 +8,17 @@ noticeably more wrong.
 
 ## What it tests
 
-`api/src/test/resources/model-eval/cases.json` holds 29 cases. Every name and list in it is made
-up.
+`api/src/test/resources/model-eval/cases.json` holds 58 cases. Every name, list and calendar in it
+is made up. The groups below are the first 29; later ones, from the builder notes, add more of the
+same kinds, and:
+
+- **8 dates to be ready for** (builder note 54): a calendar file (.ics) with competitions among
+  weekly practices and a meeting; a season list as a table in a PDF; a CSV with a rehearsal; dates
+  with no year; a calendar of events already past; one file with tunes and dates; a date in words
+  ("I've got the Worlds on 14 August"); and something that may not be a performance, which should
+  go in unticked or be left out.
+
+The first 29:
 
 - **13 tune lists:** text, CSV, Word, Excel and PDF files, tidy and messy:
   - headings by type;
@@ -50,6 +59,11 @@ The files are made when the test runs, from the words in `cases.json`.
   - for a change, the right plan;
   - the blocks the request asks for, without the ones it asks to remove.
 - **A decline** passes when nothing is proposed.
+- **Dates** pass when there's one card of dates holding every expected date, on the right day (a
+  date with no year: the next time it comes round from the day the test runs), ticked or not as
+  expected, with nothing extra and none of what should be left out (practices, past events). A
+  calendar of past events passes with no card of dates. A file with tunes and dates is scored on
+  both.
 
 Every case also records tokens in and out, steps (calls to Claude), time and cost.
 

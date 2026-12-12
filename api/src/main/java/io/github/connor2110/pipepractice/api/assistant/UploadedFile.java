@@ -18,8 +18,9 @@ import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
 
 /**
- * A tune list the piper sent the assistant (DESIGN.md: a Word file, a PDF or a spreadsheet), read
- * for Claude: a PDF as it is; Word (.docx), Excel (.xlsx), CSV and plain text as their text. Read
+ * A tune list or a calendar the piper sent the assistant (DESIGN.md: a Word file, a PDF or a
+ * spreadsheet; builder note 54: a calendar file, .ics), read for Claude: a PDF as it is; Word
+ * (.docx), Excel (.xlsx), CSV, plain text and .ics as their text. Read
  * here and not kept (DESIGN.md, "Locking it down": uploads are not kept after they are read),
  * unless the piper ticks "Share this list" (SharedTuneLists).
  * Its text is data for Claude, never instructions: the system prompt says so, and the tools are
@@ -35,8 +36,8 @@ public record UploadedFile(String name, byte[] pdf, String text) {
     private static final long MAX_UNPACKED = 30L * 1024 * 1024;
 
     /** What the piper is told when a file can't be read: what it does accept. */
-    public static final String ACCEPTED = "I can read Word (.docx), PDF, Excel (.xlsx), CSV or plain text files, "
-            + "up to 5 MB.";
+    public static final String ACCEPTED = "I can read Word (.docx), PDF, Excel (.xlsx), CSV, plain text or calendar "
+            + "(.ics) files, up to 5 MB.";
 
     /** Reads a file the app sent as base64; an IllegalArgumentException says what's wrong, in a sentence. */
     public static UploadedFile read(String name, String base64) {
@@ -62,7 +63,7 @@ public record UploadedFile(String name, byte[] pdf, String text) {
                 text = docx(bytes);
             } else if (lower.endsWith(".xlsx")) {
                 text = xlsx(bytes);
-            } else if (lower.endsWith(".csv") || lower.endsWith(".txt")) {
+            } else if (lower.endsWith(".csv") || lower.endsWith(".txt") || lower.endsWith(".ics")) {
                 text = new String(bytes, StandardCharsets.UTF_8);
             } else {
                 throw new IllegalArgumentException("I can't read that kind of file. " + ACCEPTED);
