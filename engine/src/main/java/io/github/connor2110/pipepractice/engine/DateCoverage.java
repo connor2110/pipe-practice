@@ -29,10 +29,13 @@ final class DateCoverage {
     private DateCoverage() {
     }
 
-    /** The first of the final 14 days, if {@code date} falls within them. */
+    /**
+     * The first of the final 14 days of the date in charge (the nearest still to come), if
+     * {@code date} falls within them. With dates close together the next one's fortnight begins
+     * before the last one, so plays since then count for it: nothing is asked for twice.
+     */
     static Optional<LocalDate> finalDaysStart(Settings settings, LocalDate date) {
-        return settings.targetDate()
-                .filter(target -> !date.isAfter(target))
+        return settings.inCharge(date)
                 .map(target -> target.minusDays(FINAL_DAYS - 1))
                 .filter(start -> !date.isBefore(start));
     }
@@ -47,7 +50,7 @@ final class DateCoverage {
         if (start.isEmpty()) {
             return Optional.empty();
         }
-        LocalDate target = request.settings().targetDate().orElseThrow();
+        LocalDate target = request.settings().inCharge(request.date()).orElseThrow();
         Repertoire repertoire = request.repertoire();
         PlayHistory history = PlayHistory.of(request.log(), request.date());
 
@@ -110,6 +113,10 @@ final class DateCoverage {
                 .plus(setsStillToPlay.stream().map(repertoire::lengthOf).reduce(Duration.ZERO, Duration::plus));
         boolean fits = stillToPlay.compareTo(timeLeft) <= 0;
 
-        return Optional.of(new DateReport(target, daysLeft, offered, tunesStillToPlay, setsStillToPlay, fits));
+        // The next date after this one, when it falls in the same fortnight, for Tonight's small line.
+        Optional<LocalDate> next = request.settings().dates().stream()
+                .filter(other -> other.isAfter(target) && other.isBefore(target.plusDays(FINAL_DAYS)))
+                .findFirst();
+        return Optional.of(new DateReport(target, daysLeft, offered, tunesStillToPlay, setsStillToPlay, fits, next));
     }
 }
