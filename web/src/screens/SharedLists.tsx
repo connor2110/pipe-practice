@@ -22,14 +22,14 @@ export function proposedLine(proposals: string): string {
  * do on real lists: newest first, each with its file, what the assistant said, and what it
  * proposed. Who shared it isn't shown: the list is what matters. The admin's alone.
  */
-export function SharedListsReview({ onClose }: { onClose: () => void }) {
+export function SharedListsReview() {
   const loaded = useLoad(() => api.sharedLists(), 'shared-lists')
   const [open, setOpen] = useState<ReadonlySet<number>>(new Set())
 
   return (
-    <main className="screen">
-      <button type="button" className="link-button" onClick={onClose}>Back to Settings</button>
-      <h1 className="title">Shared tune lists</h1>
+    // A column of the Admin tab (builder note 56): its own heading, and a long list scrolls inside it.
+    <section className="admin-column" aria-label="Shared tune lists">
+      <h2 className="block-label group-heading">Shared tune lists</h2>
       <p className="secondary">Lists pipers chose to share, newest first, with what the assistant made of each.</p>
       {loaded.state === 'loading' && <PlaceholderRows rows={3} />}
       {loaded.state === 'failed' && <Failed message={loaded.message} retry={loaded.retry} />}
@@ -54,6 +54,6 @@ export function SharedListsReview({ onClose }: { onClose: () => void }) {
           ))}
         </ul>
       )}
-    </main>
+    </section>
   )
 }

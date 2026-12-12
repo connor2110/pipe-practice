@@ -4,8 +4,10 @@ import { friendlyError, api, type PiobaireachdSize, type Settings as SettingsDat
 import { longDate, minutesAndSeconds } from '../format'
 import { Sheet } from '../Sheet'
 import { useLoad } from '../useLoad'
+import { useWide } from '../useWide'
 import { useInstall } from '../install'
 import { AddToHomeScreen } from './Installed'
+import { PipersAdmin } from './PipersAdmin'
 import { SharedListsReview } from './SharedLists'
 import { TuneNameReview } from './TuneNameReview'
 import { readInProgress, sendLeftovers, unsaved } from './tonightInProgress'
@@ -32,10 +34,14 @@ export function daysBefore(date: string, days: number): string {
  * length of each tune type and of a short, medium and long piobaireachd (what a new tune starts
  * with), and the version. Opened from Progress.
  */
-/** Settings' three tabs (builder note 55; DESIGN.md, "Settings in three tabs"). */
-export type SettingsTab = 'practice' | 'dates' | 'account'
+/**
+ * Settings' tabs (builder note 55; DESIGN.md, "Settings in three tabs"), and a fourth, Admin, for an
+ * admin on a wide screen alone (builder note 56).
+ */
+export type SettingsTab = 'practice' | 'dates' | 'account' | 'admin'
 
 const TABS: [SettingsTab, string][] = [['practice', 'Practice'], ['dates', 'Dates'], ['account', 'Account']]
+const WITH_ADMIN: [SettingsTab, string][] = [...TABS, ['admin', 'Admin']]
 
 export function Settings({ date, backTo = 'Progress', onClose, initialTab = 'practice' }: {
   date: string
@@ -46,17 +52,12 @@ export function Settings({ date, backTo = 'Progress', onClose, initialTab = 'pra
   initialTab?: SettingsTab
 }) {
   const loaded = useLoad(() => Promise.all([api.settings(), api.tuneTypes()]), 'settings')
-  // The admin's jobs (the review of tune names pipers added, and the lists they shared), at the
-  // foot of Settings for the admin alone. Unknown, they're not shown.
+  // The Admin tab (builder note 56): for an admin, and only in the wide layout, where the side bar
+  // replaces the bottom bar; on a phone an admin sees the three tabs like anyone. Unknown, no tab.
+  // Hiding it isn't the check: the server checks the admin on every admin endpoint.
   const account = useLoad(() => api.account().catch(() => null), 'settings-admin')
-  const admin = account.state === 'ready' && account.value?.admin === true
-  const [viewing, setViewing] = useState<'review' | 'shared' | null>(null)
-  if (viewing === 'review') {
-    return <TuneNameReview onClose={() => setViewing(null)} />
-  }
-  if (viewing === 'shared') {
-    return <SharedListsReview onClose={() => setViewing(null)} />
-  }
+  const wide = useWide()
+  const admin = wide && account.state === 'ready' && account.value?.admin === true
   if (loaded.state === 'loading') {
     return <main className="screen" aria-busy="true"><h1 className="title">Settings</h1><PlaceholderRows rows={4} /></main>
   }
@@ -70,24 +71,22 @@ export function Settings({ date, backTo = 'Progress', onClose, initialTab = 'pra
   }
   const [settings, types] = loaded.value
   return <SettingsForm settings={settings} types={types} date={date} backTo={backTo} onClose={onClose}
-    admin={admin} onReview={() => setViewing('review')} onShared={() => setViewing('shared')} initialTab={initialTab} />
+    admin={admin} initialTab={initialTab} />
 }
 
-function SettingsForm({ settings, types, date, backTo, onClose, admin, onReview, onShared, initialTab }: {
+function SettingsForm({ settings, types, date, backTo, onClose, admin, initialTab }: {
   settings: SettingsData
   types: TuneTypeInfo[]
   date: string
   backTo: string
   onClose: () => void
-  /** Whether the admin's jobs are shown. */
+  /** Whether the Admin tab is shown: an admin, on a wide screen. */
   admin: boolean
-  /** Opens the review of tune names pipers added (the admin's). */
-  onReview: () => void
-  /** Opens the tune lists pipers shared (the admin's). */
-  onShared: () => void
   initialTab: SettingsTab
 }) {
-  const [tab, setTab] = useState<SettingsTab>(initialTab)
+  const [chosen, setTab] = useState<SettingsTab>(initialTab)
+  // Admin on a screen narrowed since: Practice, as the tab is gone.
+  const tab = !admin && chosen === 'admin' ? 'practice' : chosen
   const [usualMinutes, setUsualMinutes] = useState(settings.usualMinutes)
   const [targetName, setTargetName] = useState(settings.targetName ?? '')
   const [targetDate, setTargetDate] = useState(settings.targetDate ?? '')
@@ -171,10 +170,11 @@ function SettingsForm({ settings, types, date, backTo, onClose, admin, onReview,
   )
 
   return (
-    <main className="screen">
+    // The Admin tab's table and two columns need the width a wide screen has (builder note 56).
+    <main className={tab === 'admin' ? 'screen screen-admin' : 'screen'}>
       <button type="button" className="link-button" onClick={onClose}>Back to {backTo}</button>
       <h1 className="title">Settings</h1>
-      <Tabs tab={tab} onTab={setTab} />
+      <Tabs tabs={admin ? WITH_ADMIN : TABS} tab={tab} onTab={setTab} />
 
       {/* Every tab stays in the page, hidden when it isn't showing, so a change not yet saved on
           Practice (a length half typed, say) is kept while another tab is open (builder note 55). */}
@@ -284,13 +284,22 @@ function SettingsForm({ settings, types, date, backTo, onClose, admin, onReview,
         <AccountRow date={date} />
         <HomeScreen />
         <p className="secondary">Version {__APP_VERSION__}</p>
-        {admin && (
-          <>
-            <button type="button" className="link-button" onClick={onReview}>Tune names to review</button>
-            <button type="button" className="link-button" onClick={onShared}>Shared tune lists</button>
-          </>
-        )}
       </div>
+
+      {admin && (
+        <div role="tabpanel" id="settings-admin" aria-labelledby="settings-tab-admin" hidden={tab !== 'admin'}>
+          {/* Read when the tab is first opened, not with Settings. */}
+          {tab === 'admin' && (
+            <>
+              <PipersAdmin />
+              <div className="admin-columns">
+                <TuneNameReview />
+                <SharedListsReview />
+              </div>
+            </>
+          )}
+        </div>
+      )}
     </main>
   )
 }
@@ -299,20 +308,24 @@ function SettingsForm({ settings, types, date, backTo, onClose, admin, onReview,
  * The tab row under Settings' title: three words with a line under the one showing, not the
  * bottom bar's icons. A screen reader hears tabs; the arrow keys, Home and End move between them.
  */
-function Tabs({ tab, onTab }: { tab: SettingsTab; onTab: (tab: SettingsTab) => void }) {
+function Tabs({ tabs, tab, onTab }: {
+  tabs: [SettingsTab, string][]
+  tab: SettingsTab
+  onTab: (tab: SettingsTab) => void
+}) {
   function key(event: React.KeyboardEvent, index: number) {
-    const to = event.key === 'ArrowRight' ? (index + 1) % TABS.length
-      : event.key === 'ArrowLeft' ? (index + TABS.length - 1) % TABS.length
-        : event.key === 'Home' ? 0 : event.key === 'End' ? TABS.length - 1 : null
+    const to = event.key === 'ArrowRight' ? (index + 1) % tabs.length
+      : event.key === 'ArrowLeft' ? (index + tabs.length - 1) % tabs.length
+        : event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : null
     if (to === null) return
     event.preventDefault()
-    const next = TABS[to]?.[0] ?? 'practice'
+    const next = tabs[to]?.[0] ?? 'practice'
     onTab(next)
     document.getElementById(`settings-tab-${next}`)?.focus()
   }
   return (
     <div className="settings-tabs" role="tablist" aria-label="Settings">
-      {TABS.map(([name, word], index) => (
+      {tabs.map(([name, word], index) => (
         <button key={name} type="button" role="tab" id={`settings-tab-${name}`} aria-controls={`settings-${name}`}
           aria-selected={tab === name} tabIndex={tab === name ? 0 : -1} className="settings-tab"
           onClick={() => onTab(name)} onKeyDown={(event) => key(event, index)}>
