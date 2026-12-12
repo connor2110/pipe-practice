@@ -34,6 +34,8 @@ dependencies {
     testImplementation(libs.testcontainers.postgresql)
     testImplementation(libs.testcontainers.junit.jupiter)
     testImplementation(libs.embedded.postgres)
+    // Package rules (builder note 51, D).
+    testImplementation(libs.archunit)
     testImplementation(platform(libs.embedded.postgres.binaries))
     testRuntimeOnly(libs.junit.platform.launcher)
 }

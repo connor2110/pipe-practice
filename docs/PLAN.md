@@ -766,9 +766,8 @@ Decided by Connor on 5 Dec 2026, going through the builder's questions:
 - **Type words in a message** (Connor, 11 Dec 2026): "jig on its own is a 6/8 jig", in a
   message as in a list, so the assistant doesn't ask which kind; it asks only when the
   catalogue has that tune as a 9/8 or 12/8 jig. "6/8" on its own, with no type word, is a
-  6/8 march (he confirmed). Not yet put to him: "9/8" or "12/8" on their own. In a list the
-  import guide reads them as marches (9/8 march, 12/8 march); in a message the instructions
-  say nothing, so the assistant decides, and may ask.
+  6/8 march (he confirmed), and so are "9/8" and "12/8" on their own: marches (Connor, 11 Dec
+  2026: "Yes on their own means marches"), in a message as in a list.
 - **A plan short of its length is filled with tunes** (Connor, 11 Dec 2026, asked "When a
   plan's tunes fall short of the time asked for, should the assistant pad it with a
   warm-up?": "No, add more tunes"). The assistant adds more blocks of tunes, of what was
@@ -791,6 +790,14 @@ Decided by Connor on 5 Dec 2026, going through the builder's questions:
   assistant message at a time for each piper: another sent while one is being answered is
   refused, and takes nothing from the month's allowance. Kept in the API's memory, which is right
   while there's one API container. Only with sign-in on, as on the server.
+- **Several dates to be ready for** (Connor, 11 Dec 2026: pipers "should be able to upload a
+  calendar to the agent where it's all of the events they're building towards and it'll make
+  sure they play everything in the two weeks leading up to each of these. rather than building
+  towards one single event"). A piper has a list of dates; the one in charge on a night is the
+  nearest still to come, and the 14-day rule for it is unchanged. Close together, the next
+  date's fortnight has already begun, so plays since then count and nothing is asked for
+  twice. Not decided, so not built: a date with its own tunes, practices counting, photos of a
+  calendar (DESIGN.md, "Several dates to be ready for"; builder note 54).
 
 ## 10. Open questions
 

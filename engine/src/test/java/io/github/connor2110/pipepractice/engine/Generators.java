@@ -180,7 +180,7 @@ final class Generators {
 
         /** The same scenario with another rest between items. */
         Scenario withRest(Duration rest) {
-            return new Scenario(repertoire, plans, new Settings(settings.usualLength(), settings.targetDate(), rest), log);
+            return new Scenario(repertoire, plans, new Settings(settings.usualLength(), settings.dates(), rest), log);
         }
     }
 }
