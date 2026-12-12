@@ -257,7 +257,7 @@ class ModelEval {
         }
         long millis = (System.nanoTime() - start) / 1_000_000;
         List<String> notes = new ArrayList<>(conversationNotes);
-        int[] counts = test.tunes() != null ? scoreImport(test.tunes(), reply, notes)
+        int[] counts = test.tunes() != null ? scoreImport(test.tunes(), reply, notes, test.dates() != null)
                 : test.dates() != null ? new int[] {0, 0, 0} : scorePlan(test.plan(), reply, ids, notes);
         if (test.dates() != null) {
             // A file of tunes and dates is scored on both (builder note 54).
@@ -324,8 +324,12 @@ class ModelEval {
                 reply.proposals());
     }
 
-    /** Expected, found and with the right type; a note for each thing wrong. */
-    private static int[] scoreImport(ImportExpected expected, Assistant.Reply reply, List<String> notes) {
+    /**
+     * Expected, found and with the right type; a note for each thing wrong.
+     *
+     * @param datesToo the case expects a card of dates as well, scored on its own (scoreDates)
+     */
+    private static int[] scoreImport(ImportExpected expected, Assistant.Reply reply, List<String> notes, boolean datesToo) {
         Map<String, TuneImport.Tune> got = new LinkedHashMap<>();
         // The piper should be shown one tune proposal: more is a fault even when the last is right.
         long tuneProposals = reply.proposals().stream().filter(proposal -> proposal.tunes() != null).count();
@@ -352,8 +356,11 @@ class ModelEval {
             }
         }
         for (Proposals.Proposal proposal : reply.proposals()) {
+            // A card of dates is scored on its own (scoreDates), for a file of tunes and dates.
             if (proposal.tunes() == null) {
-                notes.add("proposed something other than tunes: " + proposal.kind());
+                if (proposal.dates() == null || !datesToo) {
+                    notes.add("proposed something other than tunes: " + proposal.kind());
+                }
                 continue;
             }
             proposal.tunes().tunes().forEach(tune -> got.put(key(tune.name()), tune));

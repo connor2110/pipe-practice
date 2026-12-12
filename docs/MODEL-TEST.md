@@ -145,3 +145,12 @@ the first run.
   Birl sends neither, so each runs at its default, as it would in use.
 - **Prices:** EvalReport.java holds the prices. Check them against Anthropic's price list before
   trusting the cost columns.
+
+## Runs since the first
+
+- **The dates cases, 12 Dec 2026** (Connor's go-ahead; Haiku 5.5, 3 runs each): 24 of 24. Seven
+  cases passed first time. `csv-tunes-and-dates` proposed the right two cards each time (the two
+  reels, and Strathaird Games on 22 May) but was scored as failing: the tune scoring counted the
+  card of dates as an extra. Fixed, and its 3 runs again passed. Each run kept the weekly
+  practices, the meeting, the rehearsal and the past events out, read dates with no year as the
+  next time they come round, and left the dinner unticked or out.
