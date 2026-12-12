@@ -115,6 +115,36 @@ class AssistantDatesDatabaseTest {
         assertThat(kept()).containsExactly("Spring Competition " + TODAY.plusDays(90));
     }
 
+    // drone's review of #177: a date the piper has changed since the yes is theirs, and Undo leaves it.
+    @Test
+    void undoLeavesAnAddedDateThePiperHasChangedSince() {
+        Proposals.Proposal card = dates.proposeDates(List.of(new Asked("Spring competition", TODAY.plusDays(90), true),
+                new Asked("Summer games", TODAY.plusDays(150), true)), TODAY);
+        apply(card.id(), "{}");
+        long spring = jdbc.queryForObject("SELECT id FROM ready_date WHERE name = 'Spring competition'", Long.class);
+        mvc.put().uri("/dates/" + spring).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\": \"Spring championship\", \"day\": \"" + TODAY.plusDays(91) + "\"}").exchange();
+
+        assertThat(undo(card.id())).bodyJson().extractingPath("$.text")
+                .isEqualTo("Removed 1 date again. 1 left as you've changed it since.");
+        assertThat(kept()).containsExactly("Spring championship " + TODAY.plusDays(91));
+    }
+
+    // drone's review of #177: checked when proposed, so the piper never confirms a card that fails.
+    @Test
+    void aChangeThatWouldFailIsRefusedWhenProposed() {
+        have("Winter competition", TODAY.plusDays(20));
+        have("Spring competition", TODAY.plusDays(90));
+        long winter = jdbc.queryForObject("SELECT id FROM ready_date WHERE name = 'Winter competition'", Long.class);
+
+        assertThatIllegalArgumentException().isThrownBy(() -> dates.proposeChange(winter, "a".repeat(101), null, false))
+                .withMessageContaining("at most 100");
+        assertThatIllegalArgumentException().isThrownBy(() -> dates.proposeChange(winter, "spring  Competition",
+                TODAY.plusDays(90), false)).withMessageContaining("already has");
+        // The same name on another day is fine.
+        assertThat(dates.proposeChange(winter, "Spring competition", TODAY.plusDays(30), false).kind()).isEqualTo("CHANGE_DATE");
+    }
+
     @Test
     void aPastDateANamelessOneOrTooManyAreRefusedForTheAssistantToMend() {
         assertThatIllegalArgumentException().isThrownBy(() -> dates.proposeDates(
