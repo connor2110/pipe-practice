@@ -14,7 +14,8 @@
 // browser installs it, it waits, and the app offers "A new version of Birl is ready".
 const VERSION = '__BIRL_BUILD__'
 const CACHE = `birl-app-${VERSION}`
-const SHELL = ['/', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png']
+const SHELL = ['/', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png', '/icon-round.svg',
+  '/icon-round-192.png', '/icon-round-512.png']
 // A kept file answers whatever headers the request carries: a module script asks with an Origin
 // header, and a server that answers "Vary: Origin" would otherwise never match the kept copy.
 const MATCH = { ignoreVary: true }
