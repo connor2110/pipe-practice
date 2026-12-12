@@ -107,7 +107,7 @@ export function LongerNight({ recommendation, onAdd, onDecline }: {
       <ul className="hairline-list">
         {suggestion.items.filter((_, i) => added.has(i)).map((item, i) => (
           <li key={i} className="tune-row">
-            <span className="block-label item-heading">{item.name}</span>
+            <span className="block-label type-heading">{item.name}</span>
             <span className="secondary">{item.tunes.map((tune) => tune.name).join(', ')}</span>
           </li>
         ))}
