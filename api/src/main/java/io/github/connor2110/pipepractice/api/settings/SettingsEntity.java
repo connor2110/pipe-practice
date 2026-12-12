@@ -9,10 +9,10 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Duration;
 import java.time.LocalDate;
-import java.util.Optional;
+import java.util.List;
 import org.hibernate.annotations.TenantId;
 
-/** A piper's settings, one row per account: the usual session length, the optional target date, and the rest. */
+/** A piper's settings, one row per account: the usual session length, the rest between items, and the rest. */
 @Entity
 @Table(name = "settings")
 public class SettingsEntity {
@@ -33,10 +33,16 @@ public class SettingsEntity {
     @Column(name = "usual_minutes", nullable = false)
     private int usualMinutes;
 
-    @Column(name = "target_date")
+    /*
+     * The one date before several (migration V27): kept filled with the date in charge, for the
+     * release before and an app that hasn't reloaded, by ReadyDateRepository.fillOldColumns alone.
+     * Never written from here, so a save here can't put back an old date. Read nothing from them:
+     * the dates are in ready_date.
+     */
+    @Column(name = "target_date", insertable = false, updatable = false)
     private LocalDate targetDate;
 
-    @Column(name = "target_name")
+    @Column(name = "target_name", insertable = false, updatable = false)
     private String targetName;
 
     /** Advanced: focus tunes, and later warm-up blocks and tune keys (Connor, 5 Dec 2026). */
@@ -57,14 +63,8 @@ public class SettingsEntity {
         this.restSeconds = 120;
     }
 
-    /** The date and its name come together: both or neither. */
-    void update(int usualMinutes, LocalDate targetDate, String targetName) {
-        if ((targetDate == null) != (targetName == null)) {
-            throw new IllegalArgumentException("A date to be ready for needs a name, and a name needs a date");
-        }
+    void setUsualMinutes(int usualMinutes) {
         this.usualMinutes = usualMinutes;
-        this.targetDate = targetDate;
-        this.targetName = targetName;
     }
 
     void setAdvanced(boolean advanced) {
@@ -98,20 +98,16 @@ public class SettingsEntity {
         return restSeconds;
     }
 
-    public Settings toEngine() {
-        return new Settings(Duration.ofMinutes(usualMinutes), Optional.ofNullable(targetDate),
-                Duration.ofSeconds(restSeconds));
+    /** @param dates the piper's dates to be ready for (ReadyDateEntity), in any order */
+    public Settings toEngine(List<LocalDate> dates) {
+        return new Settings(Duration.ofMinutes(usualMinutes), dates, Duration.ofSeconds(restSeconds));
+    }
+
+    public Long getId() {
+        return id;
     }
 
     public int getUsualMinutes() {
         return usualMinutes;
-    }
-
-    public LocalDate getTargetDate() {
-        return targetDate;
-    }
-
-    public String getTargetName() {
-        return targetName;
     }
 }

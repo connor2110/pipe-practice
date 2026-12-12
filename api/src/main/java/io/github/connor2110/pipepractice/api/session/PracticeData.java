@@ -28,9 +28,16 @@ public class PracticeData {
      *
      * @param log the log up to and including the date (later sessions are left out, so a past
      *     date can be looked at)
+     * @param dates the dates to be ready for, soonest first, for their names (the engine has their days)
      */
     public record Snapshot(Repertoire repertoire, List<SessionPlan> plans, Settings settings, PracticeLog log,
-            SettingsEntity settingsRow) {
+            SettingsEntity settingsRow, List<io.github.connor2110.pipepractice.api.settings.DatesService.DateBody> dates) {
+
+        /** The name of the date on this day (the first by name if two share it), or null. */
+        public String nameOf(java.time.LocalDate day) {
+            return dates.stream().filter(date -> date.day().equals(day)).findFirst()
+                    .map(io.github.connor2110.pipepractice.api.settings.DatesService.DateBody::name).orElse(null);
+        }
     }
 
     private final TuneRepository tunes;
@@ -39,15 +46,18 @@ public class PracticeData {
     private final SessionPlanRepository plans;
     private final SettingsRepository settings;
     private final PracticeSessionRepository sessions;
+    private final io.github.connor2110.pipepractice.api.settings.DatesService dates;
 
     PracticeData(TuneRepository tunes, FormatRepository formats, FixedSetRepository fixedSets,
-            SessionPlanRepository plans, SettingsRepository settings, PracticeSessionRepository sessions) {
+            SessionPlanRepository plans, SettingsRepository settings, PracticeSessionRepository sessions,
+            io.github.connor2110.pipepractice.api.settings.DatesService dates) {
         this.tunes = tunes;
         this.formats = formats;
         this.fixedSets = fixedSets;
         this.plans = plans;
         this.settings = settings;
         this.sessions = sessions;
+        this.dates = dates;
     }
 
     @Transactional // A new account's settings are made on first use.
@@ -65,8 +75,11 @@ public class PracticeData {
         PracticeLog log = new PracticeLog(sessions.findAllByDateLessThanEqualOrderByDateAscIdAsc(date).stream()
                 .map(PracticeSessionEntity::toEngine)
                 .toList());
+        var readyDates = dates.list();
         return new Snapshot(repertoire,
                 plans.findAllByArchivedFalseOrderByRotationOrder().stream().map(SessionPlanEntity::toEngine).toList(),
-                settingsRow.toEngine(), log, settingsRow);
+                settingsRow.toEngine(readyDates.stream()
+                        .map(io.github.connor2110.pipepractice.api.settings.DatesService.DateBody::day).toList()),
+                log, settingsRow, readyDates);
     }
 }

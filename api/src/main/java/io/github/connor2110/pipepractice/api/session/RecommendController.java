@@ -53,8 +53,15 @@ public class RecommendController {
     record Suggestion(List<Change> changes, List<ItemBody> items, int totalSeconds) {
     }
 
+    /**
+     * @param targetDate the date in charge tonight, and {@code targetName} its name
+     * @param nextDate the next date after it, when it falls inside the same fortnight (fewer than 14
+     *     days later), and {@code nextName} its name; both null otherwise. For Tonight's small line:
+     *     "Then Christmas concert, 3 days later" (builder note 54).
+     */
     record DateBody(LocalDate targetDate, String targetName, long daysLeft, List<ItemBody> offeredAdditions,
-            List<Long> tunesStillToPlay, List<Long> fixedSetsStillToPlay, boolean fitsInTimeLeft) {
+            List<Long> tunesStillToPlay, List<Long> fixedSetsStillToPlay, boolean fitsInTimeLeft,
+            LocalDate nextDate, String nextName) {
     }
 
     record StreaksBody(int current, int longest) {
@@ -182,11 +189,12 @@ public class RecommendController {
     }
 
     private static DateBody date(DateReport report, PracticeData.Snapshot snapshot) {
-        return new DateBody(report.targetDate(), snapshot.settingsRow().getTargetName(), report.daysLeft(),
+        LocalDate next = report.nextDate().orElse(null);
+        return new DateBody(report.targetDate(), snapshot.nameOf(report.targetDate()), report.daysLeft(),
                 items(report.offeredAdditions()),
                 report.tunesStillToPlay().stream().map(Tune::id).map(Long::parseLong).toList(),
                 report.setsStillToPlay().stream().map(FixedSet::id).map(Long::parseLong).toList(),
-                report.fitsInTimeLeft());
+                report.fitsInTimeLeft(), next, next == null ? null : snapshot.nameOf(next));
     }
 
     private static StreaksBody streaks(Streaks streaks) {

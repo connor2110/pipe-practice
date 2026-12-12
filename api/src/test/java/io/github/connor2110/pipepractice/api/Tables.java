@@ -12,7 +12,7 @@ public final class Tables {
         jdbc.execute("""
                 TRUNCATE played_tune, played_item, practice_session, plan_block, session_plan, fixed_set_tune,
                     fixed_set, format_slot, format, tune, tune_name, unlisted_tune_name, tune_name_key, usual_length, piobaireachd_length,
-                    assistant_proposal, assistant_month, shared_tune_list
+                    assistant_proposal, assistant_month, shared_tune_list, ready_date
                 RESTART IDENTITY CASCADE
                 """);
         // Then accounts other than the first (their data went above: an account's cascade can't

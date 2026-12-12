@@ -228,6 +228,73 @@ still only compared with other sets.
   to Progress. In the running order, an item holding a tune that still needs a play
   says so in a line of small text under it.
 
+## Several dates to be ready for (11 Dec 2026)
+
+Asked for by Connor (11 Dec 2026): pipers "should be able to upload a calendar to the
+agent where it's all of the events they're building towards and it'll make sure they
+play everything in the two weeks leading up to each of these. rather than building
+towards one single event". This replaces the single date above; the fortnight rule
+itself does not change.
+
+- **A piper has a list of dates, not one.** Each is a name and a date ("Winter
+  competition", 14 February). No limit a piper would meet (50 is plenty).
+- **The rule for each date is the one already there:** in the 14 days up to and
+  including it, every tune and fixed set in rotation gets at least one play. Birl
+  suggests and never forces.
+- **One date is in charge at a time: the nearest one still to come.** Tonight works
+  towards it exactly as it does for the single date today. When it passes, the next
+  one takes over.
+- **Dates close together.** If the next date is less than a fortnight after the one
+  before, its fortnight has already begun, and plays made since it began count. So
+  the day after a competition, a piper with another a week later is only asked for
+  what they haven't played in the last week. Nothing is asked for twice.
+- **Settings.** The "date to be ready for" row becomes "Dates to be ready for": the
+  list, soonest first, each with its days away. Add, change and remove one at a time.
+  A date that has passed leaves the list on its own.
+- **Tonight.** The block is as now, for the date in charge. If another date falls
+  inside the same fortnight, one small line names it: "Then Christmas concert, 3 days
+  later."
+- **From a calendar.** The piper sends the assistant a calendar and it proposes the
+  dates as one card: each with its name and date, each with a tick the piper can
+  clear, and what it left out said in a sentence. Nothing is saved until the piper
+  confirms, and Undo takes them all back. The same works in words: "I've got the
+  Worlds on 14 August".
+- **What it picks out of a calendar:** competitions and performances. Not weekly
+  practices, rehearsals or meetings, and not anything already past. A date with no
+  year is the next time that date comes round. If it can't tell whether something is
+  an event to be ready for, it leaves it in the card unticked and says so.
+- **Files:** what the assistant reads today (PDF, Word, Excel, CSV, plain text) and
+  calendar files (.ics), which is what phone and web calendars export. Not photos or
+  screenshots for now.
+
+Not decided, so not built (the defaults above stand until Connor says):
+- A date with its own tunes (a competition that only needs the MSR, say). For now
+  every date covers everything in rotation, as his words ask.
+- Whether practices should ever count.
+- Photos or screenshots of a calendar.
+
+## Settings in three tabs (11 Dec 2026)
+
+Settings has three tabs in a row under its title: **Practice**, **Dates** and **Account**.
+Canvas screens: `SettingsPractice`, `SettingsDates`, `SettingsAccount`.
+
+- **Practice:** usual session length, rest between items, usual lengths by type, Advanced
+  and Tune keys. Save sits here and nowhere else.
+- **Dates:** the dates to be ready for, "Add a date" and "Send a calendar". This is the
+  list itself, not a row that opens a list.
+- **Account:** who is signed in, sign out, download my data, privacy notice, delete my
+  account, add to home screen, the version.
+- Settings opens on Practice. Tonight's date block links straight to Dates.
+- An unsaved change on Practice is kept while another tab is open. No warning.
+- The tab row must not look like the bottom bar.
+
+**Admin (wide screens, admins only).** A fourth tab, shown only to an admin and only in the
+wide layout. Canvas screen: `SettingsAdmin`. Two columns: "Tune names to review" on the
+left, "Shared tune lists" on the right, each as its own screen is today. The two admin
+links at the foot of Settings go. Above them, full width, "Pipers": one plain sentence of totals (no row of figure boxes, here or on any screen) and a table of
+who signed up and how much they use Birl (counts and days only, never which tunes or what
+was played).
+
 ## What's new (11 Dec 2026)
 
 After an update, Tonight's overview shows one block, styled like "A new version of Birl is

@@ -20,7 +20,7 @@ public class AccountData {
 
     /**
      * Everything kept for the account, as one JSON document: the account, settings and usual
-     * lengths, tunes, fixed sets with their tunes, own formats with their slots, plans with their
+     * lengths, the dates to be ready for, tunes, fixed sets with their tunes, own formats with their slots, plans with their
      * blocks, the log with its items and tunes, the assistant's proposals and monthly counts, and any tune lists shared. PostgreSQL writes it (to_jsonb), so every
      * column is there as stored; the account's id is left out of each row.
      */
@@ -41,6 +41,8 @@ public class AccountData {
                                    FROM usual_length u WHERE u.account_id = ?1),
                   'piobaireachdLengths', (SELECT coalesce(jsonb_agg(to_jsonb(p) - 'id' - 'account_id' ORDER BY p.size), '[]')
                                           FROM piobaireachd_length p WHERE p.account_id = ?1),
+                  'datesToBeReadyFor', (SELECT coalesce(jsonb_agg(to_jsonb(d) - 'account_id' ORDER BY d.day, d.id), '[]')
+                                        FROM ready_date d WHERE d.account_id = ?1),
                   'tunes', (SELECT coalesce(jsonb_agg(to_jsonb(t) - 'account_id' ORDER BY t.id), '[]')
                             FROM tune t WHERE t.account_id = ?1),
                   'fixedSets', (SELECT coalesce(jsonb_agg(to_jsonb(f) - 'account_id'
@@ -85,7 +87,7 @@ public class AccountData {
     @Transactional
     public void delete(long account) {
         for (String table : new String[] {"practice_session", "session_plan", "fixed_set", "format", "tune", "settings",
-                "usual_length", "piobaireachd_length"}) {
+                "usual_length", "piobaireachd_length", "ready_date"}) {
             jdbc.update("DELETE FROM " + table + " WHERE account_id = ?", account);
         }
         jdbc.update("DELETE FROM account WHERE id = ?", account);

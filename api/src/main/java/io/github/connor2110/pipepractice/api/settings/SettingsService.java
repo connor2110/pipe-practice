@@ -18,8 +18,11 @@ public class SettingsService {
 
     /**
      * @param usualMinutes the usual session length, which tonight's length defaults to
-     * @param targetDate optional: everything gets a play in the 14 days up to it
-     * @param targetName the date's name ("Winter competition"), at most 100 characters once
+     * @param targetDate the date in charge today, from the dates to be ready for (DatesService),
+     *     as an app from before several dates knows it. A PUT that gives another one changes the
+     *     date in charge (or adds one if none is), and one with none removes it; the same date
+     *     changes nothing. The app since several dates sends back what it was given.
+     * @param targetName that date's name ("Winter competition"), at most 100 characters once
      *     stripped: given with a date, and only then
      * @param usualLengths each tune type's usual length in seconds, what a new tune starts with
      *     (every type but the piobaireachd, which is short, medium or long). Optional in a PUT:
@@ -35,22 +38,29 @@ public class SettingsService {
      *     {@code advanced}.
      * @param version the settings' version (Versions), in an answer; a PUT's is ignored (the
      *     If-Match header carries the one the change was made from)
+     * @param datesSeparately in a PUT, true from the app since several dates, which changes dates
+     *     one at a time (/dates): then {@code targetDate} and {@code targetName} are ignored, so a
+     *     save can't put back a date removed since the settings were read. Left out (an app from
+     *     before, and the assistant until it has date tools of its own), they set the date in charge.
+     *     Never in an answer.
      */
     public record SettingsBody(@Min(1) @Max(600) int usualMinutes, LocalDate targetDate, String targetName,
             Map<TuneType, Integer> usualLengths, Map<PiobaireachdLength, Integer> piobaireachdLengths,
-            Boolean advanced, Boolean tuneKeys, @Min(0) @Max(600) Integer restSeconds, Long version) {
+            Boolean advanced, Boolean tuneKeys, @Min(0) @Max(600) Integer restSeconds, Long version,
+            @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+            Boolean datesSeparately) {
     }
-
-    /** The target_name column's size. */
-    private static final int MAX_NAME_LENGTH = 100;
 
     private final SettingsRepository settings;
     private final UsualLengths usualLengths;
+    private final DatesService dates;
     private final jakarta.persistence.EntityManager entities;
 
-    SettingsService(SettingsRepository settings, UsualLengths usualLengths, jakarta.persistence.EntityManager entities) {
+    SettingsService(SettingsRepository settings, UsualLengths usualLengths, DatesService dates,
+            jakarta.persistence.EntityManager entities) {
         this.settings = settings;
         this.usualLengths = usualLengths;
+        this.dates = dates;
         this.entities = entities;
     }
 
@@ -59,22 +69,36 @@ public class SettingsService {
         return body(only());
     }
 
+    /**
+     * The assistant's settings change, which the piper confirmed from a card showing before and
+     * after: without {@code datesSeparately} it may move or remove the date in charge.
+     */
     @Transactional
     public SettingsBody replace(SettingsBody body) {
-        return replace(body, null);
+        return replace(body, null, true);
     }
 
-    /** @param expected the version the change was made from (Versions); null checks nothing */
+    /**
+     * A save from the app. Without {@code datesSeparately} (an app from before several dates), its
+     * date may add one when none is in charge, but not change or remove the date in charge: that's
+     * refused as changed on another device (DatesService.setInCharge).
+     *
+     * @param expected the version the change was made from (Versions); null checks nothing
+     */
     @Transactional
     public SettingsBody replace(SettingsBody body, Long expected) {
+        return replace(body, expected, false);
+    }
+
+    private SettingsBody replace(SettingsBody body, Long expected, boolean mayMoveTheDate) {
         SettingsEntity row = only();
         io.github.connor2110.pipepractice.api.Versions.check(expected, row.getVersion());
+        boolean oneDate = !Boolean.TRUE.equals(body.datesSeparately());
         String name = body.targetName() == null || body.targetName().isBlank() ? null : body.targetName().strip();
-        // Checked once stripped, so spaces round a name that fits don't count against it.
-        if (name != null && name.length() > MAX_NAME_LENGTH) {
-            throw new IllegalArgumentException("A date's name can be at most " + MAX_NAME_LENGTH + " characters");
+        if (oneDate && (body.targetDate() == null) != (name == null)) {
+            throw new IllegalArgumentException("A date to be ready for needs a name, and a name needs a date");
         }
-        row.update(body.usualMinutes(), body.targetDate(), name);
+        row.setUsualMinutes(body.usualMinutes());
         if (body.advanced() != null) {
             row.setAdvanced(body.advanced());
         }
@@ -99,12 +123,18 @@ public class SettingsService {
             entities.lock(row, jakarta.persistence.LockModeType.PESSIMISTIC_FORCE_INCREMENT);
             entities.flush();
         }
+        // The date after the row: its old columns are filled with the date in charge, never by the row.
+        if (oneDate) {
+            dates.setInCharge(body.targetDate(), name, mayMoveTheDate);
+        }
         return body(row);
     }
 
     private SettingsBody body(SettingsEntity row) {
-        return new SettingsBody(row.getUsualMinutes(), row.getTargetDate(), row.getTargetName(), usualLengths.all(),
-                usualLengths.piobaireachd(), row.isAdvanced(), row.isTuneKeys(), row.getRestSeconds(), row.getVersion());
+        java.util.Optional<ReadyDateEntity> inCharge = dates.inChargeToday();
+        return new SettingsBody(row.getUsualMinutes(), inCharge.map(ReadyDateEntity::getDay).orElse(null),
+                inCharge.map(ReadyDateEntity::getName).orElse(null), usualLengths.all(),
+                usualLengths.piobaireachd(), row.isAdvanced(), row.isTuneKeys(), row.getRestSeconds(), row.getVersion(), null);
     }
 
     /** The current account's, made with the defaults the first time. */
