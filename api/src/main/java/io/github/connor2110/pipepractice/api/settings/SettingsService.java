@@ -69,14 +69,28 @@ public class SettingsService {
         return body(only());
     }
 
+    /**
+     * The assistant's settings change, which the piper confirmed from a card showing before and
+     * after: without {@code datesSeparately} it may move or remove the date in charge.
+     */
     @Transactional
     public SettingsBody replace(SettingsBody body) {
-        return replace(body, null);
+        return replace(body, null, true);
     }
 
-    /** @param expected the version the change was made from (Versions); null checks nothing */
+    /**
+     * A save from the app. Without {@code datesSeparately} (an app from before several dates), its
+     * date may add one when none is in charge, but not change or remove the date in charge: that's
+     * refused as changed on another device (DatesService.setInCharge).
+     *
+     * @param expected the version the change was made from (Versions); null checks nothing
+     */
     @Transactional
     public SettingsBody replace(SettingsBody body, Long expected) {
+        return replace(body, expected, false);
+    }
+
+    private SettingsBody replace(SettingsBody body, Long expected, boolean mayMoveTheDate) {
         SettingsEntity row = only();
         io.github.connor2110.pipepractice.api.Versions.check(expected, row.getVersion());
         boolean oneDate = !Boolean.TRUE.equals(body.datesSeparately());
@@ -111,7 +125,7 @@ public class SettingsService {
         }
         // The date after the row: its old columns are filled with the date in charge, never by the row.
         if (oneDate) {
-            dates.setInCharge(body.targetDate(), name);
+            dates.setInCharge(body.targetDate(), name, mayMoveTheDate);
         }
         return body(row);
     }

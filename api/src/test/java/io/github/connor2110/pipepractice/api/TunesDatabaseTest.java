@@ -128,10 +128,7 @@ class TunesDatabaseTest {
         assertThat(mvc.put().uri("/settings").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"usualMinutes\": 30, \"usualLengths\": {\"REEL\": 3601}}").exchange())
                 .hasStatus(HttpStatus.BAD_REQUEST);
-        // A name's length is counted without the spaces round it.
-        assertThat(mvc.put().uri("/settings").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"usualMinutes\": 30, \"targetDate\": \"2027-03-14\", \"targetName\": \"  " + "a".repeat(100) + "  \"}")
-                .exchange()).hasStatusOk();
+        // A name's length is counted without the spaces round it (the dates themselves: DatesDatabaseTest).
         assertThat(mvc.put().uri("/settings").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"usualMinutes\": 30, \"targetDate\": \"2027-03-14\", \"targetName\": \"" + "a".repeat(101) + "\"}")
                 .exchange()).hasStatus(HttpStatus.BAD_REQUEST);

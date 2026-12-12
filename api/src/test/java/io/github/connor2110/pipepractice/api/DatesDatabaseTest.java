@@ -121,7 +121,7 @@ class DatesDatabaseTest {
     }
 
     @Test
-    void anAppFromBeforeSeveralDatesStillSetsItsOneDate() {
+    void anAppFromBeforeSeveralDatesAddsItsOneDateButNeverMovesTheDateInCharge() {
         // None in charge: its date is added.
         putSettings(TODAY.plusDays(30), "Winter competition");
         assertThat(names()).containsExactly("Winter competition");
@@ -131,15 +131,45 @@ class DatesDatabaseTest {
         putSettings(TODAY.plusDays(30), "Winter competition");
         assertThat(names()).containsExactly("Winter competition", "Spring competition");
 
-        // Another one changes the date in charge, and leaves the rest.
-        putSettings(TODAY.plusDays(31), "Winter championship");
-        assertThat(jdbc.queryForList("SELECT name || ' ' || day FROM ready_date ORDER BY day", String.class))
-                .containsExactly("Winter championship " + TODAY.plusDays(31), "Spring competition " + TODAY.plusDays(90));
+        // Another one, or none, would change or remove the date in charge, which may have changed on
+        // another device since it loaded: refused, nothing saved, and the piper reloads.
+        assertThat(saveSettings(40, TODAY.plusDays(31), "Winter championship")).hasStatus(HttpStatus.CONFLICT);
+        assertThat(saveSettings(40, null, null)).hasStatus(HttpStatus.CONFLICT);
+        assertThat(names()).containsExactly("Winter competition", "Spring competition");
+        assertThat(mvc.get().uri("/settings").exchange()).bodyJson().extractingPath("$.usualMinutes").isEqualTo(30);
+    }
 
-        // None removes the date in charge; the next takes over.
-        putSettings(null, null);
+    // drone's review of #171: the two ways a page loaded before several dates could undo another device's change.
+    @Test
+    void aStalePageCantUndoADateRemovedOrAddedOnAnotherDevice() {
+        post("Winter competition", TODAY.plusDays(20));
+        post("Spring competition", TODAY.plusDays(60));
+        // A laptop loads Settings with Winter competition in charge; on the phone it's removed.
+        long winter = jdbc.queryForObject("SELECT id FROM ready_date WHERE name = 'Winter competition'", Long.class);
+        mvc.delete().uri("/dates/" + winter).exchange();
+        // The laptop saves a new usual length, sending Winter competition back: refused, and Spring
+        // competition isn't turned into it.
+        assertThat(saveSettings(45, TODAY.plusDays(20), "Winter competition")).hasStatus(HttpStatus.CONFLICT);
         assertThat(names()).containsExactly("Spring competition");
-        assertThat(oldColumns().get("target_name")).isEqualTo("Spring competition");
+
+        // A page loaded with no date, saving after one was added: the new date stays.
+        assertThat(saveSettings(45, null, null)).hasStatus(HttpStatus.CONFLICT);
+        assertThat(names()).containsExactly("Spring competition");
+    }
+
+    @Test
+    void aPastDateMovedToComeCountsTowardsTheFifty() {
+        jdbc.update("INSERT INTO ready_date (account_id, name, day) VALUES (1, 'Last year', ?)", TODAY.minusDays(300));
+        for (int day = 1; day <= 50; day++) {
+            post("Date " + day, TODAY.plusDays(day));
+        }
+        long past = jdbc.queryForObject("SELECT id FROM ready_date WHERE name = 'Last year'", Long.class);
+        assertThat(mvc.put().uri("/dates/" + past).contentType(MediaType.APPLICATION_JSON)
+                .content(json("Last year", TODAY.plusDays(60))).exchange()).hasStatus(HttpStatus.BAD_REQUEST);
+        // A date already to come can still be moved.
+        long first = jdbc.queryForObject("SELECT id FROM ready_date WHERE name = 'Date 1'", Long.class);
+        assertThat(mvc.put().uri("/dates/" + first).contentType(MediaType.APPLICATION_JSON)
+                .content(json("Date 1", TODAY.plusDays(70))).exchange()).hasStatusOk();
     }
 
     @Test
@@ -218,6 +248,14 @@ class DatesDatabaseTest {
         assertThat(mvc.put().uri("/settings").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"usualMinutes\": 30, \"targetDate\": " + date + ", \"targetName\": " + named + "}")
                 .exchange()).hasStatusOk();
+    }
+
+    private MvcTestResult saveSettings(int minutes, LocalDate day, String name) {
+        String date = day == null ? "null" : "\"" + day + "\"";
+        String named = name == null ? "null" : "\"" + name + "\"";
+        return mvc.put().uri("/settings").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"usualMinutes\": " + minutes + ", \"targetDate\": " + date + ", \"targetName\": " + named + "}")
+                .exchange();
     }
 
     private MvcTestResult recommend(long plan) {
