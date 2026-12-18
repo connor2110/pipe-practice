@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@fontsource/geist": "5.3.1",
-    "@fontsource/google-sans": "5.3.4",
+    "@fontsource/google-sans": "5.3.5",
     "lucide-react": "1.89.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
